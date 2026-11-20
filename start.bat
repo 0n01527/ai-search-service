@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
+if not exist .env copy .env.example .env >nul
 echo [DropMyInfo] 컨테이너를 빌드하고 실행합니다...
 docker compose up -d --build
 if errorlevel 1 (
