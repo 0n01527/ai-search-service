@@ -35,6 +35,9 @@ export function httpApiClient(base = ''): ApiClient {
       uploadFile: async (id, file) => { await call<void>(`/api/items/${encodeURIComponent(id)}/file`, { method: 'PUT', body: file, headers: { 'content-type': file.type || 'application/octet-stream' } }); },
       list: (q = {}) => call(`/api/items?limit=${q.limit ?? 30}${q.cursor ? `&cursor=${encodeURIComponent(q.cursor)}` : ''}`),
       get: async (id) => (await call<{ item: ItemDto }>(`/api/items/${encodeURIComponent(id)}`)).item,
+      chunks: async (id) => (await call<{ chunks: { id: string; ord: number; text: string; locator: Record<string, string | number> }[] }>(`/api/items/${encodeURIComponent(id)}/chunks`)).chunks,
+      related: async (id) => (await call<{ related: { item: ItemDto; score: number | null }[] }>(`/api/items/${encodeURIComponent(id)}/related`)).related,
+      fileUrl: (id, download) => `${base}/api/items/${encodeURIComponent(id)}/file${download ? '?download=1' : ''}`,
     },
     search: (q) => {
       const p = new URLSearchParams();

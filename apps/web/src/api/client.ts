@@ -14,6 +14,10 @@ export interface ApiClient {
     uploadFile(id: string, file: Blob): Promise<void>;
     list(q?: { limit?: number; cursor?: string | null }): Promise<{ items: ItemDto[]; nextCursor: string | null }>;
     get(id: string): Promise<ItemDto>;
+    chunks(id: string): Promise<{ id: string; ord: number; text: string; locator: Record<string, string | number> }[]>;
+    related(id: string): Promise<{ item: ItemDto; score: number | null }[]>;
+    /** 원본 주소 (미리보기·내려받기) */
+    fileUrl(id: string, download?: boolean): string;
   };
   search(q: { q: string; kind?: string; from?: number; to?: number; category?: string; tag?: string }): Promise<SearchResponse>;
   categories(): Promise<CategoryDto[]>;

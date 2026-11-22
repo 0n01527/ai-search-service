@@ -13,11 +13,11 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   const status = new Map<string, MemberDto['status']>();
   let settings: AdminSettingsDto = { signupOpen: true, aiEnabled: true };
   let aiMode: AiModeDto = 'auto';
-  const items: (ItemDto & { owner: string; sha256: string; readyAt: number; chunks: { text: string; locator: Record<string, unknown> }[] })[] = [];
+  const items: (ItemDto & { owner: string; sha256: string; readyAt: number; chunks: { text: string; locator: Record<string, unknown> }[]; file?: Blob })[] = [];
   const me = () => { if (!current) throw new ApiError('UNAUTHENTICATED', {}, 401); return current; };
   /** 가짜 처리: processMs가 지나면 분류가 끝난 것으로 */
   const view = (i: (typeof items)[number]): ItemDto => {
-    const { owner: _o, sha256: _s, readyAt, chunks: _c, ...dto } = i;
+    const { owner: _o, sha256: _s, readyAt, chunks: _c, file: _f, ...dto } = i;
     if (dto.status === 'processing' && Date.now() >= readyAt) {
       Object.assign(i, { status: 'ready', summaryShort: `${dto.title}의 요약`, tags: ['예시'], aiProvider: 'fake' });
       return view(i);
@@ -84,8 +84,17 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         return { item: view(it), duplicate: false, needsFile: a.storeOriginal };
       },
       async appendChunks(id, _start, cs) { await wait(); me(); items.find((i) => i.id === id)?.chunks.push(...cs.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } }))); },
-      async uploadFile() { await wait(); me(); },
+      async uploadFile(id, file) { await wait(); me(); const it = items.find((i) => i.id === id); if (it) it.file = file; },
       async list(q = {}) { await wait(); const u = me(); return { items: items.filter((i) => i.owner === u).sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit ?? 30).map(view), nextCursor: null }; },
+      async chunks(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return i.chunks.map((c, k) => ({ id: `${id}:${k}`, ord: k, text: c.text, locator: c.locator as Record<string, string | number> })); },
+      async related(id) {
+        await wait(); const u = me();
+        const base = items.find((x) => x.id === id && x.owner === u);
+        if (!base) return [];
+        const words = base.title.split(/\s+/u).concat(base.chunks.map((c) => c.text).join(' ').split(/\s+/u).slice(0, 30));
+        return items.filter((x) => x.owner === u && x.id !== id && !x.trashedAt).map((x) => ({ item: view(x), score: keywordScoreText(x.chunks.map((c) => c.text).join(' '), words) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
+      },
+      fileUrl(id) { const f = items.find((x) => x.id === id)?.file; return f ? URL.createObjectURL(f) : ''; },
       async get(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return view(i); },
     },
     /** 가짜 검색: core의 검색어 해석·형광펜을 그대로 쓰고 점수는 낱말 일치로 */

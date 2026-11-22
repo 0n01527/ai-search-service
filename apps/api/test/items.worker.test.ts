@@ -73,3 +73,36 @@ describe('업로드 API (Day 12)', () => {
     cookie = save;
   });
 });
+
+describe('항목 상세 API (Day 26)', () => {
+  it('원본은 inline·attachment로 내려받고, 한글 파일 이름을 지킨다', async () => {
+    const r = await call('/api/items', { body: { meta: meta({ sha256: sha('9'), fileName: '소켓 강의.pdf', size: 3 }), chunks: [{ text: '본문' }] } });
+    const id = r.json.item.id;
+    await call(`/api/items/${id}/file`, { method: 'PUT', raw: new Uint8Array([7, 8, 9]), headers: { 'content-type': 'application/pdf', 'content-length': '3' } });
+    const res = await SELF.fetch(`${BASE}/api/items/${id}/file?download=1`, { headers: { cookie } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toContain("filename*=UTF-8''%EC%86%8C%EC%BC%93%20%EA%B0%95%EC%9D%98.pdf");
+    expect(res.headers.get('cache-control')).toBe('private, max-age=300');
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([7, 8, 9]));
+    const chunks = await call(`/api/items/${id}/chunks`);
+    expect(chunks.json.chunks[0].text).toBe('본문');
+    expect((await call(`/api/items/${id}/related`)).json.related).toBeInstanceOf(Array);
+  });
+  it('HTML 원본은 sandbox로 가두고, 다른 사용자는 404', async () => {
+    const r = await call('/api/items', { body: { meta: meta({ sha256: sha('8'), fileName: 'evil.html', mime: 'text/html', size: 8, kind: 'text' }), chunks: [{ text: 'x' }] } });
+    const id = r.json.item.id;
+    await call(`/api/items/${id}/file`, { method: 'PUT', raw: '<b>x</b>', headers: { 'content-type': 'text/html', 'content-length': '8' } });
+    const res = await SELF.fetch(`${BASE}/api/items/${id}/file`, { headers: { cookie } });
+    expect(res.headers.get('content-security-policy')).toMatch(/^sandbox/u);
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    await res.arrayBuffer();
+    const save = cookie;
+    await e.DB.prepare("INSERT INTO invites (code, created_by, created_at, expires_at) VALUES ('OTHER-001', 'x', 0, 9999999999999)").run();
+    const other = await call('/api/auth/signup', { body: { code: 'OTHER-001', email: 'other@ex.com', password: 'password2' } });
+    cookie = `__Host-sid=${other.sid}`;
+    expect((await call(`/api/items/${id}`)).status).toBe(404);
+    expect((await SELF.fetch(`${BASE}/api/items/${id}/file`, { headers: { cookie } })).status).toBe(404);
+    expect((await call(`/api/items/${id}/chunks`)).status).toBe(404);
+    cookie = save;
+  });
+});

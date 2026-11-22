@@ -118,7 +118,7 @@ export function SearchPage() {
                 <span className="muted" role="status"><FormattedMessage id="search.count" values={{ n: res.data.results.length }} /></span>
               </div>
               <div aria-busy={res.isFetching}>
-                {res.data.results.map((h) => <ResultCard key={h.item.id} hit={h} words={words} onOpen={() => nav(`/items/${h.item.id}${h.evidence ? `?chunk=${encodeURIComponent(h.evidence.chunkId)}` : ''}`)} />)}
+                {res.data.results.map((h) => <ResultCard key={h.item.id} hit={h} words={words} onOpen={() => nav(`/items/${h.item.id}?q=${encodeURIComponent(words.join(' '))}${h.evidence ? `&chunk=${encodeURIComponent(h.evidence.chunkId)}` : ''}`)} />)}
               </div>
             </>
           )}

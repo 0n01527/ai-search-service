@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { appendChunks, asItemId, attachFile, createItem, LIMITS, precheck } from '@dmi/core';
+import { appendChunks, asItemId, attachFile, createItem, getItemChunks, getRelatedItems, LIMITS, precheck } from '@dmi/core';
 import { kickItemJobs } from '../jobs';
 import type { Item } from '@dmi/core';
 import { appendChunksBody, createItemBody, itemKind, precheckBody } from '@dmi/api-contract';
@@ -70,4 +70,39 @@ export const itemRoutes = new Hono<AppEnv>()
   .get('/items/:id', async (c) => {
     const it = await c.get('deps').items.get(c.get('user')!.id, asItemId(c.req.param('id')));
     return it ? c.json({ item: toItemDto(it) }) : fail(c, { code: 'not_found' });
+  });
+
+/** 파일 이름을 Content-Disposition에 안전하게 (RFC 5987) */
+function disposition(kind: 'inline' | 'attachment', name: string): string {
+  const ascii = name.replace(/[^\x20-\x7e]/gu, '_').replace(/["\\]/gu, '_');
+  return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}
+/** 브라우저가 실행할 수 있는 형식은 미리보기에서 sandbox로 가둔다 (9장: 원본은 신뢰하지 않는 데이터) */
+const ACTIVE = /html|xml|svg|javascript|ecmascript/iu;
+
+export const itemDetailRoutes = new Hono<AppEnv>()
+  .get('/items/:id/chunks', requireUser, async (c) => {
+    const cs = await getItemChunks(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')));
+    return cs ? c.json({ chunks: cs.map((x) => ({ id: x.id, ord: x.ord, text: x.text, locator: x.locator })) }) : fail(c, { code: 'not_found' });
+  })
+  .get('/items/:id/related', requireUser, async (c) => {
+    const r = await getRelatedItems(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')));
+    return c.json({ related: r.map((x) => ({ item: toItemDto(x.item), score: x.score })) });
+  })
+  .get('/items/:id/file', requireUser, async (c) => {
+    const d = c.get('deps');
+    const it = await d.items.get(c.get('user')!.id, asItemId(c.req.param('id')));
+    if (!it?.blobKey) return fail(c, { code: 'not_found' });
+    const blob = await d.blobs.get(it.blobKey);
+    if (!blob) return fail(c, { code: 'not_found' });
+    const download = c.req.query('download') === '1';
+    const name = it.kind === 'url' ? `${it.title || 'page'}.html` : it.fileName;
+    const headers = new Headers({
+      'content-type': blob.mime,
+      'content-disposition': disposition(download ? 'attachment' : 'inline', name),
+      'cache-control': 'private, max-age=300',
+      'x-content-type-options': 'nosniff',
+    });
+    if (ACTIVE.test(blob.mime) || it.kind === 'url') headers.set('content-security-policy', "sandbox; default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:");
+    return new Response(blob.data, { headers });
   });
