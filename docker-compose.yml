@@ -1,0 +1,6 @@
+# 노트북 개발용. 배포는 Cloudflare(wrangler deploy)로 한다.
+services:
+  dev:
+    build: { context: ., dockerfile: docker/dev.Dockerfile }
+    volumes: [".:/app", "/app/node_modules"]
+    ports: ["127.0.0.1:8787:8787"]
