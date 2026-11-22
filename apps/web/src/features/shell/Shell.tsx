@@ -5,6 +5,7 @@ import { BrandMark, IconLibrary, IconLogout, IconPlus, IconSearch, IconSettings,
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { IngestProvider } from '../ingest/IngestProvider';
+import { QuotaGauge } from './QuotaGauge';
 
 const NAV = [
   { to: '/', id: 'nav.home', Icon: IconSearch, end: true },
@@ -43,6 +44,7 @@ export function Shell() {
           ))}
         </nav>
         <div className="spacer" />
+        <QuotaGauge />
         <div className="me">
           <span className="avatar" aria-hidden="true">{u.displayName.slice(0, 1)}</span>
           <div><b>{u.displayName}</b><br /><small><FormattedMessage id={`shell.role.${u.role}`} /></small></div>

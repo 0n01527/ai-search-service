@@ -8,6 +8,7 @@ import { itemRoutes } from './routes/items';
 import { searchRoutes } from './routes/search';
 import { categoryRoutes } from './routes/categories';
 import { runnerRoutes } from './routes/runner';
+import { usageRoutes } from './routes/usage';
 
 export type { AppEnv } from './env';
 
@@ -28,6 +29,7 @@ export function createApp(makeDeps: (env: Record<string, unknown>) => Deps) {
   app.route('/', searchRoutes);
   app.route('/', categoryRoutes);
   app.route('/', runnerRoutes);
+  app.route('/', usageRoutes);
   app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404));
   app.onError((e, c) => {
     console.error(e);

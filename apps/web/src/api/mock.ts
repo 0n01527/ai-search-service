@@ -1,4 +1,4 @@
-import type { AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
+import type { AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
 import { highlight, keywordScoreText, parseQuery, plainForSnippet } from '@dmi/core';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
@@ -12,6 +12,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   const inviteRows: InviteDto[] = [{ code: 'HOSEO-7K2F', createdAt: Date.UTC(2026, 10, 20), expiresAt: Date.UTC(2026, 10, 27), usedAt: null, state: 'open', usedByEmail: null }];
   const status = new Map<string, MemberDto['status']>();
   let settings: AdminSettingsDto = { signupOpen: true, aiEnabled: true };
+  let aiMode: AiModeDto = 'auto';
   const items: (ItemDto & { owner: string; sha256: string; readyAt: number; chunks: { text: string; locator: Record<string, unknown> }[] })[] = [];
   const me = () => { if (!current) throw new ApiError('UNAUTHENTICATED', {}, 401); return current; };
   /** 가짜 처리: processMs가 지나면 분류가 끝난 것으로 */
@@ -109,6 +110,16 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       return { parsed: { words: p.words, semantic: p.semantic, from: p.from, to: p.to, kinds: p.kinds }, results, semantic: 'used', tookMs: Date.now() - t0 };
     },
     async categories() { await wait(); me(); return []; },
+    async usage(): Promise<UsageSummaryDto> {
+      await wait();
+      const u = me();
+      const mine = items.filter((i) => i.owner === u);
+      const owner = users.find((x) => x.id === u)?.role === 'owner';
+      return { items: mine.length, bytes: mine.reduce((s, i) => s + i.size, 0), storageCap: (owner ? 600 : 20) * 1024 * 1024, vectors: mine.length * 3, vectorCap: owner ? 12000 : 300, aiCallsToday: 0, aiCallsCap: owner ? null : 30, serviceNeuronsToday: 0, neuronBudget: 9000, extraCostKrw: 0, aiMode, runnerOnline: false };
+    },
+    async setAiMode(m) { await wait(); me(); aiMode = m; return m; },
+    async jobs(): Promise<JobDto[]> { await wait(); const u = me(); return items.filter((i) => i.owner === u).slice(-10).reverse().map((i) => ({ id: `${i.id}:classify:0`, kind: 'classify', status: view(i).status === 'ready' ? 'done' : 'queued', attempts: 1, error: null, itemId: i.id, itemTitle: i.title, createdAt: i.createdAt, runAfter: i.createdAt })); },
+    async retryJob() { await wait(); me(); },
     admin: {
       async invites() { await wait(); owner(); return inviteRows.map((r) => ({ ...r })); },
       async createInvite() {

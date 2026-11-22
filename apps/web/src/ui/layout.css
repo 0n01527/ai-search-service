@@ -57,3 +57,4 @@
   .result{grid-template-columns:1fr}
   .result .thumb{display:none}
 }
+.settings{align-items:start}

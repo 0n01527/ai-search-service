@@ -7,7 +7,7 @@ import type { CategoryRepository, ChunkRepository, DailyCounters, ItemRepository
 import type { RunnerPresence } from '../ports/io';
 import type { QuotaPolicy } from '../policy/quota';
 import { routeAi } from '../policy/ai-routing';
-import type { AiRoute } from '../policy/ai-routing';
+import type { AiMode, AiRoute } from '../policy/ai-routing';
 import { matchCategory } from '../policy/category-matcher';
 import { estimateNeurons, estimateTokens, LIMITS } from '../policy/limits';
 import { buildClassifyPrompt } from '../ai/prompts';
@@ -87,11 +87,23 @@ export async function applyClassification(d: Pick<ClassifyDeps, 'items' | 'categ
 async function decideRoute(d: ClassifyDeps, user: User, purpose: 'classify' | 'answer', estimate: number): Promise<AiRoute> {
   const now = d.clock.now();
   const day = utcDay(now);
-  const [service, mine, aiSetting, online] = await Promise.all([d.counters.get(day, '*'), d.counters.get(day, user.id), d.settings.get(SETTING.aiEnabled), d.presence.isOnline(now)]);
+  const [service, mine, aiSetting, online, mode] = await Promise.all([d.counters.get(day, '*'), d.counters.get(day, user.id), d.settings.get(SETTING.aiEnabled), d.presence.isOnline(now), getAiMode(d, user.id)]);
   return routeAi({
-    purpose, role: user.role, runnerOnline: online, aiEnabled: aiSetting !== 'false',
+    purpose, role: user.role, runnerOnline: online, aiEnabled: aiSetting !== 'false', mode,
     llmAllowed: d.quota.canUseLlm({ role: user.role, serviceNeuronsToday: service.neurons, estimatedNeurons: estimate, memberCallsToday: mine.aiCalls }),
   });
+}
+
+const MODES: AiMode[] = ['auto', 'workers-ai', 'off'];
+/** 사용자별 AI 처리 방식 (FR-30). 설정 저장소 키 ai_mode:<userId> */
+export async function getAiMode(d: Pick<ClassifyDeps, 'settings'>, userId: User['id']): Promise<AiMode> {
+  const v = await d.settings.get(`ai_mode:${userId}`);
+  return MODES.includes(v as AiMode) ? (v as AiMode) : 'auto';
+}
+export async function setAiMode(d: Pick<ClassifyDeps, 'settings'>, userId: User['id'], mode: AiMode): Promise<AiMode> {
+  if (!MODES.includes(mode)) throw new Error('bad_mode');
+  await d.settings.set(`ai_mode:${userId}`, mode);
+  return mode;
 }
 
 export type ClassifyOutcome = 'ai' | 'rules' | 'runner' | 'waiting' | 'skipped' | 'failed';

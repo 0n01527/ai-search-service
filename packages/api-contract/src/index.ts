@@ -126,3 +126,14 @@ export const runnerCompleteBody = z.object({
   ]),
 });
 export const runnerFailBody = z.object({ runnerId: z.string().min(1).max(64), version: z.number().int().min(0), error: z.string().max(1000) });
+
+export const aiMode = z.enum(['auto', 'workers-ai', 'off']);
+export const putAiModeBody = z.object({ mode: aiMode });
+export const jobDto = z.object({ id: z.string(), kind: z.string(), status: z.string(), attempts: z.number(), error: z.string().nullable(), itemId: z.string().nullable(), itemTitle: z.string().nullable(), createdAt: z.number(), runAfter: z.number() });
+export const usageSummaryDto = z.object({
+  items: z.number(), bytes: z.number(), storageCap: z.number(), vectors: z.number(), vectorCap: z.number(), aiCallsToday: z.number(), aiCallsCap: z.number().nullable(),
+  serviceNeuronsToday: z.number(), neuronBudget: z.number(), extraCostKrw: z.literal(0), aiMode: aiMode, runnerOnline: z.boolean(),
+});
+export type AiModeDto = z.infer<typeof aiMode>;
+export type JobDto = z.infer<typeof jobDto>;
+export type UsageSummaryDto = z.infer<typeof usageSummaryDto>;

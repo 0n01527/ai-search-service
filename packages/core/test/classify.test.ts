@@ -131,3 +131,20 @@ describe('회원 AI 한도 (FR-35, NFR-05·06)', () => {
     expect(rest).toBeGreaterThan(500);
   });
 });
+
+describe('AI 처리 방식 (FR-30)', () => {
+  it('"끄기"를 고르면 새 자료는 규칙으로만 정리된다', async () => {
+    const { d, model, job } = await setup('member');
+    const { setAiMode, getAiMode } = await import('@dmi/core');
+    expect(await getAiMode(d, U)).toBe('auto');
+    await setAiMode(d, U, 'off');
+    expect(await runClassifyJob(d, job)).toBe('rules');
+    expect(model.calls).toHaveLength(0);
+  });
+  it('소유자가 Workers AI를 고르면 러너 없이 바로 정리된다', async () => {
+    const { d, job } = await setup('owner');
+    const { setAiMode } = await import('@dmi/core');
+    await setAiMode(d, U, 'workers-ai');
+    expect(await runClassifyJob(d, job)).toBe('ai');
+  });
+});

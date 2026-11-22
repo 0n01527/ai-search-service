@@ -6,3 +6,4 @@ export * from './embed';
 export * from './search';
 export * from './classify';
 export * from './runner';
+export * from './queue';

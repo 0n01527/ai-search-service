@@ -1,4 +1,4 @@
-import type { AdminSettingsDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
+import type { AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -42,6 +42,10 @@ export function httpApiClient(base = ''): ApiClient {
       return call<SearchResponse>(`/api/search?${p}`);
     },
     categories: async () => (await call<{ categories: CategoryDto[] }>('/api/categories')).categories,
+    usage: () => call<UsageSummaryDto>('/api/usage/summary'),
+    setAiMode: async (mode) => (await call<{ mode: AiModeDto }>('/api/me/ai-mode', { method: 'PUT', body: JSON.stringify({ mode }) })).mode,
+    jobs: async () => (await call<{ jobs: JobDto[] }>('/api/jobs')).jobs,
+    retryJob: async (id) => { await call<void>(`/api/jobs/${encodeURIComponent(id)}/retry`, { method: 'POST' }); },
     admin: {
       invites: async () => (await call<{ invites: InviteDto[] }>('/api/admin/invites')).invites,
       createInvite: async () => (await call<{ invite: InviteDto }>('/api/admin/invites', { method: 'POST' })).invite,

@@ -22,6 +22,8 @@ describe('AiRoutingPolicy (설계서 12장 케이스 표)', () => {
     ['회원 예산 소진 분류 → 규칙', { role: 'member', llmAllowed: { ok: false, reason: 'SERVICE_BUDGET' } }, 'rules'],
     ['회원 일일 한도 답변 → 없음', { role: 'member', purpose: 'answer', llmAllowed: { ok: false, reason: 'MEMBER_DAILY_LIMIT' } }, 'none'],
     ['소유자 러너 켜짐이면 예산과 무관', { llmAllowed: { ok: false, reason: 'SERVICE_BUDGET' } }, 'runner'],
+    ['소유자가 Workers AI를 고르면 러너가 켜져 있어도 Workers AI', { mode: 'workers-ai' }, 'workers-ai'],
+    ['처리 방식 끄기 → 규칙', { mode: 'off', role: 'member' }, 'rules'],
   ])('%s', (_n, over, route) => {
     expect(routeAi({ ...base, ...over }).route).toBe(route);
   });

@@ -4,7 +4,7 @@ import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { MS } from '../domain/util';
 import type { Clock } from '../ports/system';
-import type { BlobStorage, CategoryRepository, ChunkRepository, DailyCounters, ItemRepository, JobQueue, UsageLedger, UserRepository } from '../ports/storage';
+import type { BlobStorage, SettingsStore, CategoryRepository, ChunkRepository, DailyCounters, ItemRepository, JobQueue, UsageLedger, UserRepository } from '../ports/storage';
 import type { KeywordIndex } from '../ports/search';
 import type { RunnerPresence } from '../ports/io';
 import type { IdGenerator } from '../ports/system';
@@ -13,9 +13,10 @@ import { parseClassifyOutput } from '../ai/outputs';
 import { classifyByRules } from '../ai/rules-classifier';
 import { chunkBlocks } from '../search/chunker';
 import { LIMITS } from '../policy/limits';
-import { applyClassification, classifyInput, recordLlmUsage } from './classify';
+import { applyClassification, classifyInput, getAiMode, recordLlmUsage } from './classify';
 
 export interface RunnerDeps {
+  settings: SettingsStore;
   items: ItemRepository;
   chunks: ChunkRepository;
   users: UserRepository;
@@ -35,15 +36,20 @@ export type RunnerTask =
   | { jobId: JobId; version: number; kind: 'classify'; system: string; prompt: string; locale: User['locale'] }
   | { jobId: JobId; version: number; kind: 'extract'; fileName: string; mime: string; size: number };
 
-const RUNNER_KINDS = ['classify', 'reclassify', 'extract'] as const;
-
 /** 소유자 작업만 임대한다 (D-28: 회원 자료는 러너가 가져가지 못함) */
 export async function leaseRunnerTasks(d: RunnerDeps, a: { runnerId: string; limit: number }): Promise<RunnerTask[]> {
   const now = d.clock.now();
   await d.presence.heartbeat(a.runnerId, now);
   const owners = (await d.users.list()).filter((u) => u.role === 'owner').map((u) => u.id);
   if (!owners.length) return [];
-  const jobs = await d.jobs.lease({ kinds: [...RUNNER_KINDS], userIds: owners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit: Math.min(a.limit, 5) });
+  // 분류는 처리 방식이 '구독(auto)'인 소유자 것만, 추출은 소유자 것 모두
+  const autoOwners: typeof owners = [];
+  for (const o of owners) if ((await getAiMode(d, o)) === 'auto') autoOwners.push(o);
+  const limit = Math.min(a.limit, 5);
+  const jobs = [
+    ...await d.jobs.lease({ kinds: ['extract'], userIds: owners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit }),
+    ...(autoOwners.length ? await d.jobs.lease({ kinds: ['classify', 'reclassify'], userIds: autoOwners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit }) : []),
+  ].slice(0, limit * 2);
   const tasks: RunnerTask[] = [];
   for (const j of jobs) {
     const item = j.itemId ? await d.items.get(j.userId, j.itemId) : null;

@@ -7,8 +7,8 @@ import { runCloudJobs } from '../src/jobs';
 
 const e = env as unknown as { DB: D1Database; TEST_MIGRATIONS: D1Migration[] };
 const deps = () => buildDeps(e as unknown as Record<string, unknown>);
-async function call(path: string, body: unknown, cookie = '') {
-  const res = await SELF.fetch(`https://dmi.test${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-dmi-csrf': '1', cookie }, body: JSON.stringify(body) });
+async function call(path: string, body: unknown, cookie = '', method = 'POST') {
+  const res = await SELF.fetch(`https://dmi.test${path}`, { method, headers: { 'content-type': 'application/json', 'x-dmi-csrf': '1', cookie }, body: JSON.stringify(body) });
   return { json: (await res.json()) as { item?: { id: string } }, sid: (res.headers.get('set-cookie') ?? '').match(/__Host-sid=([^;]*)/u)?.[1] };
 }
 /** 응답 뒤 waitUntil로 도는 작업을 기다린다 */
@@ -57,5 +57,16 @@ describe('분류 파이프라인 통합 (로컬 규칙 모델 + D1 작업 큐)',
     const stats = await runCloudJobs(deps());
     expect(stats.released).toBeGreaterThanOrEqual(1);
     expect((await e.DB.prepare('SELECT status FROM items WHERE id = ?').bind(id).first<{ status: string }>())?.status).toBe('ready');
+  });
+  it('처리 방식을 "끄기"로 바꾸면 새 드롭은 규칙으로만 정리된다 (FR-30)', async () => {
+    const s = await call('/api/auth/login', { email: 'm@ex.com', password: 'password2' });
+    const cookie = `__Host-sid=${s.sid}`;
+    await call('/api/me/ai-mode', { mode: 'off' }, cookie, 'PUT');
+    const count = async () => (await e.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE purpose = 'classify'").first<{ n: number }>())?.n ?? 0;
+    const before = await count();
+    const r = await call('/api/items', item('d'), cookie);
+    const row = await until(() => e.DB.prepare('SELECT status, ai_provider FROM items WHERE id = ?').bind(r.json.item!.id).first<{ status: string; ai_provider: string }>(), (x) => x?.status === 'ready');
+    expect(row).toEqual({ status: 'ready', ai_provider: 'rules' });
+    expect(await count()).toBe(before);
   });
 });

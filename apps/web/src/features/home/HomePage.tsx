@@ -22,6 +22,7 @@ export function HomePage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [paste, setPaste] = useState(false);
   const recent = useQuery({ queryKey: ['items', 'recent'], queryFn: () => api.items.list({ limit: 8 }) });
+  const usage = useQuery({ queryKey: ['usage'], queryFn: () => api.usage(), staleTime: 30_000 });
   const waiting = tasks.filter((t) => t.stage === 'waiting').length;
   const [sheet, setSheet] = useState(false);
   const camRef = useRef<HTMLInputElement>(null);
@@ -81,9 +82,9 @@ export function HomePage() {
 
       <div className="section-h"><h2><FormattedMessage id="home.stats" /></h2></div>
       <div className="stats">
-        <div className="stat"><b><FormattedMessage id="home.stat.count" values={{ n: recent.data?.items.length ?? 0, more: recent.data?.nextCursor ? '+' : '' }} /></b><span><FormattedMessage id="home.stat.countLabel" /></span></div>
-        <div className="stat"><b>0</b><span><FormattedMessage id="home.stat.searchAi" /></span></div>
-        <div className="stat"><b>0</b><span><FormattedMessage id="home.stat.cost" /></span></div>
+        <div className="stat"><b><FormattedMessage id="home.stat.count" values={{ n: usage.data?.items ?? recent.data?.items.length ?? 0, more: '' }} /></b><span><FormattedMessage id="home.stat.countLabel" /></span></div>
+        <div className="stat"><b><FormattedMessage id="home.stat.zeroTimes" /></b><span><FormattedMessage id="home.stat.searchAi" /></span></div>
+        <div className="stat"><b><FormattedMessage id="home.stat.won" values={{ n: usage.data?.extraCostKrw ?? 0 }} /></b><span><FormattedMessage id="home.stat.cost" /></span></div>
       </div>
       <PasteModal open={paste} onClose={() => setPaste(false)} />
       <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { q.add(Array.from(e.target.files ?? []).map((file) => ({ type: 'file' as const, file }))); e.target.value = ''; }} />

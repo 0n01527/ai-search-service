@@ -1,14 +1,14 @@
 import { asChunkId, asItemId, asJobId, asUserId, completeRunnerTask, failRunnerTask, leaseRunnerTasks, runnerBlob, LIMITS } from '@dmi/core';
 import type { Job, RunnerDeps } from '@dmi/core';
 import { aChunk, anItem, aUser, fixedClock, sequentialIds } from '@dmi/core/testing';
-import { memoryBlobs, memoryCategories, memoryChunks, memoryDailyCounters, memoryItems, memoryJobs, memoryKeywordIndex, memoryPresence, memoryUsage, memoryUsers } from '@dmi/adapters-local';
+import { memorySettings, memoryBlobs, memoryCategories, memoryChunks, memoryDailyCounters, memoryItems, memoryJobs, memoryKeywordIndex, memoryPresence, memoryUsage, memoryUsers } from '@dmi/adapters-local';
 
 const O = asUserId('owner'), M = asUserId('member');
 const job = (id: string, user: typeof O, kind: Job['kind']): Job => ({ id: asJobId(`${id}:${kind}:0`), userId: user, itemId: asItemId(id), kind, status: 'queued', attempts: 0, runAfter: 0, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: 0 });
 
 async function setup() {
   const items = memoryItems();
-  const d: RunnerDeps = { items, chunks: memoryChunks(), users: memoryUsers(), categories: memoryCategories(items), keywordIndex: memoryKeywordIndex(), blobs: memoryBlobs(), jobs: memoryJobs(), usage: memoryUsage(), counters: memoryDailyCounters(), presence: memoryPresence(), ids: sequentialIds('c'), clock: fixedClock() };
+  const d: RunnerDeps = { items, chunks: memoryChunks(), users: memoryUsers(), categories: memoryCategories(items), keywordIndex: memoryKeywordIndex(), blobs: memoryBlobs(), jobs: memoryJobs(), usage: memoryUsage(), counters: memoryDailyCounters(), presence: memoryPresence(), settings: memorySettings(), ids: sequentialIds('c'), clock: fixedClock() };
   await d.users.create(aUser({ id: O, role: 'owner', email: 'o@x.com' }));
   await d.users.create(aUser({ id: M, role: 'member', email: 'm@x.com' }));
   await items.create(anItem({ id: asItemId('o1'), userId: O, fileName: '소켓.pdf', status: 'awaiting_ai' }));
@@ -74,5 +74,13 @@ describe('노트북 러너 (D-28)', () => {
     expect((await d.items.get(O, asItemId('o2')))?.status).toBe('failed');
     await failRunnerTask(d, { jobId: cl.jobId, version: cl.version, runnerId: 'laptop', error: 'claude 없음' });
     expect((await d.jobs.get(cl.jobId))?.status).toBe('queued');
+  });
+});
+
+describe('러너와 처리 방식', () => {
+  it('소유자가 Workers AI를 고르면 러너는 분류를 가져가지 않는다 (추출은 그대로)', async () => {
+    const d = await setup();
+    await d.settings.set(`ai_mode:${O}`, 'workers-ai');
+    expect((await leaseRunnerTasks(d, { runnerId: 'laptop', limit: 10 })).map((t) => t.kind)).toEqual(['extract']);
   });
 });

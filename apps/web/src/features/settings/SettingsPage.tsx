@@ -1,6 +1,8 @@
 import { FormattedMessage } from 'react-intl';
 import { useMe, useAuthActions } from '../auth/session';
 import { AdminBox } from './AdminBox';
+import { AiBox } from './AiBox';
+import { QueueBox } from './QueueBox';
 import { SUPPORTED_LOCALES } from '@dmi/i18n';
 import type { SupportedLocale } from '@dmi/i18n';
 import { useLocale } from '../../i18n/I18n';
@@ -27,6 +29,8 @@ export function SettingsPage() {
             </select>
           </div>
         </div>
+        <AiBox />
+        <QueueBox />
         {u.role === 'owner' && <AdminBox />}
       </div>
     </div>
