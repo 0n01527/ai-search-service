@@ -1,0 +1,13 @@
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - name: 비밀값이 커밋되지 않았는지 확인 (NFR-09)
+        run: "! git ls-files | grep -E '(^|/)(\\.env|\\.dev\\.vars)$'"

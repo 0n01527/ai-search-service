@@ -1,0 +1,17 @@
+import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
+const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@dmi/core': r('./packages/core/src/index.ts'),
+      '@dmi/contracts': r('./packages/contracts/src/index.ts'),
+      '@dmi/adapters-local': r('./packages/adapters-local/src/index.ts'),
+      '@dmi/adapters-cloudflare': r('./packages/adapters-cloudflare/src/index.ts'),
+      '@dmi/extractors': r('./packages/extractors/src/index.ts'),
+      '@dmi/i18n': r('./packages/i18n/src/index.ts'),
+      '@dmi/api-contract': r('./packages/api-contract/src/index.ts'),
+    },
+  },
+  test: { globals: true, include: ['packages/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts', 'apps/*/test/**/*.test.tsx'], passWithNoTests: false },
+});
