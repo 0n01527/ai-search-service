@@ -64,6 +64,7 @@ export interface ItemRepository {
   update(userId: UserId, id: ItemId, patch: Partial<Omit<Item, 'id' | 'userId' | 'createdAt'>>): Promise<void>;
   delete(userId: UserId, id: ItemId): Promise<void>;
   list(userId: UserId, q: ItemQuery): Promise<{ items: Item[]; nextCursor: string | null }>;
+  /** 용량 계산용: 휴지통 항목도 비울 때까지 용량을 차지한다 */
   stats(userId: UserId): Promise<{ count: number; bytes: number }>;
   trashedBefore(at: number, limit: number): Promise<Item[]>;
 }

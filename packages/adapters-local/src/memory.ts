@@ -1,0 +1,243 @@
+/** 메모리 어댑터: 테스트·로컬 시연용. 모든 계약을 통과해야 한다 (P4) */
+import { cosine, decodeCursor, encodeCursor, utcDay } from '@dmi/core';
+import type {
+  BlobStorage, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
+  ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
+  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence,
+} from '@dmi/core';
+
+const clone = <T>(v: T): T => structuredClone(v);
+
+export function memoryUsers(): UserRepository {
+  const m = new Map<string, User>();
+  return {
+    async create(u) {
+      if ([...m.values()].some((x) => x.email.toLowerCase() === u.email.toLowerCase())) throw new Error('email_taken');
+      m.set(u.id, clone(u));
+    },
+    async findByEmail(e) { const u = [...m.values()].find((x) => x.email.toLowerCase() === e.toLowerCase()); return u ? clone(u) : null; },
+    async findById(id) { const u = m.get(id); return u ? clone(u) : null; },
+    async update(id, p) { const u = m.get(id); if (u) m.set(id, { ...u, ...clone(p) }); },
+    async list() { return [...m.values()].map(clone).sort((a, b) => a.createdAt - b.createdAt); },
+    async count() { return m.size; },
+    async delete(id) { m.delete(id); },
+  };
+}
+
+export function memorySessions(): SessionRepository {
+  const m = new Map<string, Session>();
+  return {
+    async create(s) { m.set(s.idHash, clone(s)); },
+    async find(h) { const s = m.get(h); return s ? clone(s) : null; },
+    async delete(h) { m.delete(h); },
+    async deleteForUser(u, except) { for (const [k, s] of m) if (s.userId === u && k !== except) m.delete(k); },
+  };
+}
+
+export function memoryInvites(): InviteRepository {
+  const m = new Map<string, Invite>();
+  return {
+    async create(i) { m.set(i.code, clone(i)); },
+    async find(c) { const i = m.get(c); return i ? clone(i) : null; },
+    async markUsed(c, u, at) { const i = m.get(c); if (!i || i.usedBy) return false; m.set(c, { ...i, usedBy: u, usedAt: at }); return true; },
+    async list() { return [...m.values()].map(clone).sort((a, b) => b.createdAt - a.createdAt); },
+  };
+}
+
+export function matchesItemQuery(i: Item, q: ItemQuery): boolean {
+  if (Boolean(q.trashed) !== (i.trashedAt !== null)) return false;
+  if (q.categoryId !== undefined && i.categoryId !== q.categoryId) return false;
+  if (q.kinds && q.kinds.length && !q.kinds.includes(i.kind)) return false;
+  if (q.from !== undefined && i.createdAt < q.from) return false;
+  if (q.to !== undefined && i.createdAt > q.to) return false;
+  if (q.tag && !i.tags.includes(q.tag)) return false;
+  return true;
+}
+
+export function memoryItems(): ItemRepository & { _all(): Item[] } {
+  const m = new Map<string, Item>();
+  const mine = (u: UserId, id: ItemId) => { const i = m.get(id); return i && i.userId === u ? i : null; };
+  return {
+    _all: () => [...m.values()],
+    async create(i) { m.set(i.id, clone(i)); },
+    async get(u, id) { const i = mine(u, id); return i ? clone(i) : null; },
+    async getMany(u, ids) { return ids.map((id) => mine(u, id)).filter((i): i is Item => !!i).map(clone); },
+    async findBySha(u, sha) { const i = [...m.values()].find((x) => x.userId === u && x.sha256 === sha && x.trashedAt === null) ?? [...m.values()].find((x) => x.userId === u && x.sha256 === sha); return i ? clone(i) : null; },
+    async update(u, id, p) { const i = mine(u, id); if (i) m.set(id, { ...i, ...clone(p) }); },
+    async delete(u, id) { if (mine(u, id)) m.delete(id); },
+    async list(u, q) {
+      const limit = q.limit ?? 50;
+      const cur = decodeCursor(q.cursor);
+      const all = [...m.values()].filter((i) => i.userId === u && matchesItemQuery(i, q))
+        .sort((a, b) => b.createdAt - a.createdAt || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0))
+        .filter((i) => !cur || i.createdAt < cur.createdAt || (i.createdAt === cur.createdAt && i.id < cur.id));
+      const items = all.slice(0, limit).map(clone);
+      const last = items[items.length - 1];
+      return { items, nextCursor: all.length > limit && last ? encodeCursor(last.createdAt, last.id) : null };
+    },
+    async stats(u) { const xs = [...m.values()].filter((i) => i.userId === u); return { count: xs.length, bytes: xs.reduce((s, i) => s + i.size, 0) }; },
+    async trashedBefore(at, limit) { return [...m.values()].filter((i) => i.trashedAt !== null && i.trashedAt < at).slice(0, limit).map(clone); },
+  };
+}
+
+export function memoryChunks(): ChunkRepository {
+  const m = new Map<string, Chunk>();
+  return {
+    async insertMany(cs) { for (const c of cs) m.set(c.id, clone(c)); },
+    async listByItem(u, it) { return [...m.values()].filter((c) => c.userId === u && c.itemId === it).sort((a, b) => a.ord - b.ord).map(clone); },
+    async getMany(u, ids) { return ids.map((id) => m.get(id)).filter((c): c is Chunk => !!c && c.userId === u).map(clone); },
+    async deleteByItem(u, it) { for (const [k, c] of m) if (c.userId === u && c.itemId === it) m.delete(k); },
+  };
+}
+
+export function memoryCategories(items: ReturnType<typeof memoryItems>): CategoryRepository {
+  const m = new Map<string, Category>();
+  return {
+    async list(u) { return [...m.values()].filter((c) => c.userId === u).map(clone).sort((a, b) => a.createdAt - b.createdAt || a.name.localeCompare(b.name)); },
+    async create(c) { m.set(c.id, clone(c)); },
+    async rename(u, id, name) { const c = m.get(id); if (c && c.userId === u) m.set(id, { ...c, name }); },
+    async delete(u, id) {
+      const c = m.get(id);
+      if (!c || c.userId !== u) return;
+      m.delete(id);
+      for (const i of items._all()) if (i.userId === u && i.categoryId === id) await items.update(u, i.id, { categoryId: null });
+    },
+    async counts(u) {
+      const r = new Map<CategoryId, number>();
+      for (const i of items._all()) if (i.userId === u && i.categoryId && i.trashedAt === null) r.set(i.categoryId, (r.get(i.categoryId) ?? 0) + 1);
+      return r;
+    },
+    async moveItems(u, from, to) {
+      let n = 0;
+      for (const i of items._all()) if (i.userId === u && i.categoryId === from) { await items.update(u, i.id, { categoryId: to }); n++; }
+      return n;
+    },
+  };
+}
+
+export function memoryBlobs(): BlobStorage {
+  const m = new Map<string, { data: Uint8Array; mime: string }>();
+  return {
+    async put(k, d, meta) { m.set(k, { data: new Uint8Array(d), mime: meta.mime }); },
+    async get(k) { const v = m.get(k); return v ? { data: new Uint8Array(v.data), mime: v.mime } : null; },
+    async delete(k) { m.delete(k); },
+  };
+}
+
+export function memoryJobs(): JobQueue {
+  const m = new Map<string, Job>();
+  const swap = (id: string, version: number, patch: Partial<Job>) => {
+    const j = m.get(id);
+    if (!j || j.version !== version) return false;
+    m.set(id, { ...j, ...patch, version: j.version + 1 });
+    return true;
+  };
+  return {
+    async enqueue(j) { m.set(j.id, clone(j)); },
+    async lease({ kinds, userIds, now, leaseMs, by, limit }) {
+      const ready = [...m.values()]
+        .filter((j) => (j.status === 'queued' || j.status === 'deferred') && j.runAfter <= now && kinds.includes(j.kind) && (!userIds || userIds.includes(j.userId)))
+        .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
+        .slice(0, limit);
+      return ready.map((j) => {
+        const n: Job = { ...j, status: 'leased', attempts: j.attempts + 1, leaseUntil: now + leaseMs, leasedBy: by, version: j.version + 1 };
+        m.set(j.id, n);
+        return clone(n);
+      });
+    },
+    async complete(id, v) { return swap(id, v, { status: 'done', leaseUntil: null }); },
+    async fail(id, v, error, retryAt) { return swap(id, v, retryAt === null ? { status: 'failed', error, leaseUntil: null } : { status: 'queued', error, runAfter: retryAt, leaseUntil: null, leasedBy: null }); },
+    async defer(id, v, runAfter) { return swap(id, v, { status: 'deferred', runAfter, leaseUntil: null, leasedBy: null }); },
+    async releaseExpired(now) {
+      let n = 0;
+      for (const j of m.values()) if (j.status === 'leased' && (j.leaseUntil ?? 0) < now) { m.set(j.id, { ...j, status: 'queued', leaseUntil: null, version: j.version + 1 }); n++; }
+      return n;
+    },
+    async get(id) { const j = m.get(id); return j ? clone(j) : null; },
+    async list(u, limit) { return [...m.values()].filter((j) => j.userId === u).sort((a, b) => b.createdAt - a.createdAt).slice(0, limit).map(clone); },
+  };
+}
+
+export function memoryUsage(): UsageLedger {
+  const rows: UsageRecord[] = [];
+  return {
+    async record(r) { rows.push(clone(r)); },
+    async daily(day, u) {
+      const xs = rows.filter((r) => utcDay(r.at) === day && (!u || r.userId === u));
+      return { calls: xs.length, neurons: xs.reduce((s, r) => s + r.neurons, 0), inputTokens: xs.reduce((s, r) => s + r.inputTokens, 0), outputTokens: xs.reduce((s, r) => s + r.outputTokens, 0) };
+    },
+    async range(u, from, to) {
+      const g = new Map<string, { day: string; provider: string; calls: number; inputTokens: number; outputTokens: number; neurons: number }>();
+      for (const r of rows) {
+        const day = utcDay(r.at);
+        if (day < from || day > to || (u && r.userId !== u)) continue;
+        const k = `${day}|${r.provider}`;
+        const a = g.get(k) ?? { day, provider: r.provider, calls: 0, inputTokens: 0, outputTokens: 0, neurons: 0 };
+        a.calls++; a.inputTokens += r.inputTokens; a.outputTokens += r.outputTokens; a.neurons += r.neurons;
+        g.set(k, a);
+      }
+      return [...g.values()].sort((a, b) => a.day.localeCompare(b.day) || a.provider.localeCompare(b.provider));
+    },
+  };
+}
+
+/** 낱말 포함 점수: 담은 낱말 수가 먼저, 다음은 등장 횟수 */
+export function keywordScore(text: string, words: string[]): number {
+  const t = text.toLowerCase();
+  let distinct = 0, total = 0;
+  for (const w of words) {
+    const q = w.toLowerCase();
+    if (!q) continue;
+    let n = 0, i = t.indexOf(q);
+    while (i >= 0) { n++; i = t.indexOf(q, i + q.length); }
+    if (n) { distinct++; total += n; }
+  }
+  return distinct ? distinct + Math.min(total, 20) / 100 : 0;
+}
+
+export function memoryKeywordIndex(): KeywordIndex {
+  const m = new Map<string, { userId: UserId; itemId: ItemId; text: string }>();
+  return {
+    async index(u, cs) { for (const c of cs) m.set(c.id, { userId: u, itemId: c.itemId, text: c.text }); },
+    async remove(u, it) { for (const [k, c] of m) if (c.userId === u && c.itemId === it) m.delete(k); },
+    async search(u, words, limit) {
+      if (!words.length) return [];
+      const hits: KeywordHit[] = [];
+      for (const [id, c] of m) {
+        if (c.userId !== u) continue;
+        const score = keywordScore(c.text, words);
+        if (score > 0) hits.push({ chunkId: id as KeywordHit['chunkId'], itemId: c.itemId, score });
+      }
+      return hits.sort((a, b) => b.score - a.score || (a.chunkId < b.chunkId ? -1 : 1)).slice(0, limit);
+    },
+  };
+}
+
+export function memoryVectorIndex(): VectorIndex {
+  const ns = new Map<UserId, Map<string, VectorRecord>>();
+  const space = (u: UserId) => { let s = ns.get(u); if (!s) { s = new Map(); ns.set(u, s); } return s; };
+  return {
+    async upsert(u, rs) { const s = space(u); for (const r of rs) s.set(r.id, { ...r, vector: new Float32Array(r.vector) }); },
+    async removeItem(u, it, ids) { const s = space(u); for (const id of ids) s.delete(id); for (const [k, r] of s) if (r.itemId === it) s.delete(k); },
+    async removeUser(u) { ns.delete(u); },
+    async query(u, vec, { topK, kind }) {
+      const hits: VectorHit[] = [];
+      for (const r of space(u).values()) if (!kind || r.kind === kind) hits.push({ id: r.id, itemId: r.itemId, kind: r.kind, score: cosine(vec, r.vector) });
+      return hits.sort((a, b) => b.score - a.score).slice(0, topK);
+    },
+    async getItemVectors(u, ids) {
+      const s = space(u);
+      const out = new Map<ItemId, Float32Array>();
+      for (const id of ids) { const r = s.get(`item:${id}`); if (r) out.set(id, new Float32Array(r.vector)); }
+      return out;
+    },
+  };
+}
+
+export function memoryPresence(windowMs = 90_000): RunnerPresence {
+  let last = -Infinity;
+  return {
+    async heartbeat(_id, at) { last = at; },
+    async isOnline(now) { return now - last <= windowMs; },
+  };
+}

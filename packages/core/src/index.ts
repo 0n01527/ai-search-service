@@ -1,4 +1,5 @@
 export * from './domain/types';
+export * from './domain/util';
 export * from './ports/system';
 export * from './ports/ai';
 export * from './ports/search';
