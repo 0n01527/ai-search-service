@@ -1,4 +1,4 @@
-import type { GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
+import type { AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
 export interface ApiClient {
@@ -24,6 +24,9 @@ export interface ApiClient {
     purge(id: string): Promise<void>;
     listTrash(): Promise<ItemDto[]>;
   };
+  /** 요약 답변 (FR-20): 러너에 맡겨졌으면 pending + jobId */
+  answer(b: AnswerBody): Promise<AnswerDto>;
+  answerJob(id: string): Promise<AnswerJobDto>;
   search(q: { q: string; kind?: string; from?: number; to?: number; category?: string; tag?: string }): Promise<SearchResponse>;
   categories(): Promise<CategoryDto[]>;
   categoryTree(): Promise<{ tree: CategoryNodeDto[]; uncategorized: number; all: number }>;

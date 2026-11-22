@@ -10,6 +10,8 @@ import { Thumb } from '../ingest/ItemRow';
 import { useErrorText } from '../../i18n/errors';
 import { formatLocator } from './locator';
 import { ShareButton } from '../share/ShareModal';
+import { wantsAnswer } from '@dmi/core';
+import { AnswerPanel } from './AnswerPanel';
 
 const KIND_GROUPS = [
   { id: 'doc', kinds: 'pdf,doc,hwp,ppt,xls' },
@@ -34,6 +36,9 @@ export function SearchPage() {
   const [draft, setDraft] = useState(q);
   const [filtersOpen, setFiltersOpen] = useState(false);
   useEffect(() => setDraft(q), [q]);
+  // 질문 모드("요약해줘")면 결과와 함께 바로 요약을 만든다. 검색어·필터가 바뀌면 다시 정한다
+  const [asking, setAsking] = useState(() => wantsAnswer(q));
+  useEffect(() => setAsking(wantsAnswer(q)), [q, kinds, period, category]);
 
   const from = useMemo(() => (period === 'all' ? undefined : Date.now() - Number(period) * DAY), [period]);
   const res = useQuery({
@@ -59,6 +64,16 @@ export function SearchPage() {
   };
   const parsed = res.data?.parsed;
   const words = parsed?.words ?? [];
+  /** 근거 번호를 누르면 그 결과 카드로 (목록에 없으면 원문의 그 위치로) */
+  const cite = (itemId: string, chunkId: string) => {
+    const el = document.getElementById(`result-${itemId}`);
+    if (!el) { nav(`/items/${encodeURIComponent(itemId)}?chunk=${encodeURIComponent(chunkId)}&q=${encodeURIComponent(words.join(' '))}`); return; }
+    el.scrollIntoView?.({ block: 'center', behavior: matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    el.focus({ preventScroll: true });
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+  };
 
   return (
     <div className="page">
@@ -115,8 +130,14 @@ export function SearchPage() {
             <div className="empty"><h3><FormattedMessage id="search.none.title" /></h3><p><FormattedMessage id="search.none.body" /></p></div>
           ) : (
             <>
+              {asking && <AnswerPanel request={{ q, kind: kinds || undefined, from, category: category || undefined, locale: intl.locale }} onCite={(s) => cite(s.itemId, s.chunkId)} />}
               <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
                 <span className="muted" role="status"><FormattedMessage id="search.count" values={{ n: res.data.results.length }} /></span>
+                {!asking && (
+                  <button type="button" className="btn" onClick={() => setAsking(true)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z" /></svg><FormattedMessage id="answer.ask" />
+                  </button>
+                )}
               </div>
               <div aria-busy={res.isFetching}>
                 {res.data.results.map((h) => <ResultCard key={h.item.id} hit={h} words={words} onOpen={() => nav(`/items/${h.item.id}?q=${encodeURIComponent(words.join(' '))}${h.evidence ? `&chunk=${encodeURIComponent(h.evidence.chunkId)}` : ''}`)} />)}
@@ -134,7 +155,7 @@ function ResultCard({ hit, words, onOpen }: { hit: SearchHitDto; words: string[]
   const it = hit.item;
   const where = hit.evidence ? formatLocator(intl, hit.evidence.locator) : '';
   return (
-    <article className="result" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }} aria-label={it.title}>
+    <article className="result" id={`result-${it.id}`} tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }} aria-label={it.title}>
       <div>
         <div className="head">
           <span className="chip">{intl.formatMessage({ id: `kind.${it.kind}` })}</span>

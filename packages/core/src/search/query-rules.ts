@@ -44,7 +44,9 @@ const ko: QueryRules = {
     { re: /^(메일|이메일)$/u, kinds: ['mail'] },
     { re: /^(영상|동영상|유튜브)$/u, kinds: ['video'] },
   ],
-  stopwords: new Set(['찾아줘', '찾아', '보여줘', '알려줘', '좀', '그', '저', '그거', '그것', '관련', '관련된', '자료', '파일', '내용', '있던', '있었던', '했던', '봤던', '받은', '받았던', '어디', '뭐', '무엇', '거', '것', '나', '내', '제', '때', '에', '쯤', '정도', '같은', '대한', '대해', '찾기', '검색']),
+  stopwords: new Set(['찾아줘', '찾아', '보여줘', '알려줘', '좀', '그', '저', '그거', '그것', '관련', '관련된', '자료', '파일', '내용', '있던', '있었던', '했던', '봤던', '받은', '받았던', '어디', '뭐', '무엇', '거', '것', '나', '내', '제', '때', '에', '쯤', '정도', '같은', '대한', '대해', '찾기', '검색',
+    // 질문 모드의 말 (Day 41): 검색어에서는 뺀다
+    '요약', '요약해', '요약해줘', '정리해', '정리해줘', '설명', '설명해', '설명해줘', '비교해', '비교해줘', '해줘', '해', '줘', '주세요', '해주세요', '줄래']),
   particles: ['에서는', '으로는', '이랑', '에서', '으로', '에게', '한테', '까지', '부터', '이나', '처럼', '보다', '하고', '을', '를', '이', '가', '은', '는', '에', '의', '로', '과', '와', '랑', '도', '만', '나'],
 };
 
@@ -75,8 +77,20 @@ const en: QueryRules = {
     { re: /^(emails?|mails?)$/iu, kinds: ['mail'] },
     { re: /^(videos?|youtube)$/iu, kinds: ['video'] },
   ],
-  stopwords: new Set(['find', 'show', 'me', 'my', 'the', 'a', 'an', 'about', 'on', 'of', 'for', 'to', 'in', 'from', 'with', 'that', 'this', 'what', 'where', 'which', 'file', 'files', 'stuff', 'thing', 'things', 'i', 'saw', 'had', 'got', 'please', 'search', 'related', 'notes', 'is', 'was', 'were', 'and', 'or']),
+  stopwords: new Set(['find', 'show', 'me', 'my', 'the', 'a', 'an', 'about', 'on', 'of', 'for', 'to', 'in', 'from', 'with', 'that', 'this', 'what', 'where', 'which', 'file', 'files', 'stuff', 'thing', 'things', 'i', 'saw', 'had', 'got', 'please', 'search', 'related', 'notes', 'is', 'was', 'were', 'and', 'or',
+    'summarize', 'summarise', 'summary', 'explain', 'sum', 'up', 'compare', 'how', 'why', 'are', 'do', 'does', 'did', 'short']),
   particles: [],
 };
 
 export const QUERY_RULES: Partial<Record<Locale, QueryRules>> = { ko, en };
+
+/**
+ * 질문 모드 (Day 41): "요약해줘·정리해줘·설명해줘", "summarize·explain·sum up"이면
+ * 검색 결과와 함께 요약 답변을 바로 만든다. 그냥 찾는 말("찾아줘")은 해당하지 않는다.
+ */
+const ASK_KO = /(요약|정리|설명|비교)\s*(해\s*줘|해\s*주세요|해\s*줄래|해\s*봐|하면|좀)?\s*[?？.!~]*$/u;
+const ASK_EN = /^\s*(summari[sz]e|explain|sum\s+up|compare|what\s+(is|are|was|were)|how\s+(do|does|did|to)|why)\b|\b(summary|summari[sz]e|in\s+short)\s*[?.!]*$/iu;
+export function wantsAnswer(raw: string): boolean {
+  const q = raw.trim();
+  return q.length >= 4 && (ASK_KO.test(q) || ASK_EN.test(q));
+}

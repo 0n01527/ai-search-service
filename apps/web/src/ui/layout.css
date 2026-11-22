@@ -102,3 +102,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
 /* 모바일: 알림은 하단 탭 위에 뜨게 (기본 .toast 규칙보다 뒤에 둔다) */
 @media (max-width:639px){.toast{bottom:calc(84px + env(safe-area-inset-bottom))}}
+
+/* 요약 답변 (Day 41) */
+.answer .cite{background:none;border:0;padding:0 1px;color:var(--mark);font-weight:700;font-size:11px;cursor:pointer;min-height:0}
+.answer .cite:hover,.answer .cite:focus-visible{text-decoration:underline;outline-offset:1px}
+.answer .foot .src{background:none;border:0;padding:0 4px 0 0;color:#CFE0F2;font:inherit;cursor:pointer;min-height:0}
+.answer .foot .src:hover,.answer .foot .src:focus-visible{color:#fff;text-decoration:underline}
+.answer .btn.sm{background:#E9EEF3;color:var(--ink);border-color:#E9EEF3}
+.result.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 3px var(--mark)}100%{box-shadow:0 0 0 0 transparent}}

@@ -129,3 +129,23 @@ describe('Chunker 구역', () => {
     expect(cs.map((c) => [c.text, c.locator.section])).toEqual([['a\nb', '결정'], ['c', '다음']]);
   });
 });
+
+describe('질문 모드 감지 (Day 41)', () => {
+  it.each([
+    ['RAG 개념 요약해줘', true], ['소켓 경계 정리해 줘', true], ['TCP UDP 비교해줘?', true], ['파이프 설명해 주세요', true],
+    ['summarize the meeting notes', true], ['what is a socket?', true], ['UDP in short', true],
+    ['소켓 찾아줘', false], ['지난주 강의자료', false], ['정리', false], ['socket notes', false],
+  ])('%s → %s', async (q, yes) => {
+    const { wantsAnswer } = await import('@dmi/core');
+    expect(wantsAnswer(q)).toBe(yes);
+  });
+});
+
+describe('질문 모드의 말은 검색어에서 빠진다', () => {
+  it('ko·en', async () => {
+    const { parseQuery } = await import('@dmi/core');
+    expect(parseQuery('RAG 개념 요약해줘', { locale: 'ko', now: 0, categories: [] }).words).toEqual(['rag', '개념']);
+    expect(parseQuery('소켓 경계 정리해 줘', { locale: 'ko', now: 0, categories: [] }).words).toEqual(['소켓', '경계']);
+    expect(parseQuery('summarize the meeting', { locale: 'en', now: 0, categories: [] }).words).toEqual(['meeting']);
+  });
+});

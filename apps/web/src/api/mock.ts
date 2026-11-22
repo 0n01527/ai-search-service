@@ -1,4 +1,4 @@
-import type { GuestItemDto, ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
+import type { AnswerDto, GuestItemDto, ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
 import { cosine, getUniverse, hashUnit, highlight, keywordScoreText, nearNeighbours, parseQuery, plainForSnippet, quantize, spherePoint, UNIVERSE } from '@dmi/core';
 import type { CategoryId, ItemId, Layout, UniverseDeps, UserId } from '@dmi/core';
 import type { ApiClient } from './client';
@@ -30,6 +30,8 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   let current: string | null = opts.signedIn ? 'u_owner' : null;
   const wait = () => new Promise((r) => setTimeout(r, opts.delayMs ?? 0));
   // ── 지식 우주 가짜 데이터: 글자 3개 해시 벡터로 실제와 같은 core 배치 규칙을 돌린다 ──
+  const answers = new Map<string, Extract<AnswerDto, { status: 'done' }>>();
+  const answerJobs = new Map<string, { at: number; result: Extract<AnswerDto, { status: 'done' }> }>();
   const shares: (ShareDto & { owner: string; token: string; members: string[] })[] = [];
   const shareDto = ({ owner: _o, token: _t, members: _m, ...s }: (typeof shares)[number]): ShareDto => ({ ...s, state: s.revokedAt ? 'revoked' : s.expiresAt !== null && s.expiresAt <= Date.now() ? 'expired' : 'active' });
   /** 공유 범위 안 항목 (실제 서버의 resolveShare + inShare와 같은 규칙) */
@@ -194,6 +196,31 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       async get(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return view(i); },
     },
     /** 가짜 검색: core의 검색어 해석·형광펜을 그대로 쓰고 점수는 낱말 일치로 */
+    async answer(b) {
+      await wait(); const u = me();
+      const res = await api.search({ q: b.q, kind: b.kind, from: b.from, to: b.to, category: b.category, tag: b.tag });
+      const hits = res.results.filter((h) => h.evidence).slice(0, 3);
+      if (!hits.length) return { status: 'no_sources', sources: [] };
+      const sources = hits.map((h, i) => ({ n: i + 1, chunkId: h.evidence!.chunkId, itemId: h.item.id, title: h.item.title, locator: h.evidence!.locator, snippet: h.evidence!.snippet.slice(0, 160) }));
+      const key = `${b.q.replace(/[\s?？!.]+/gu, ' ').trim()}|${sources.map((s) => s.chunkId).join(',')}`;
+      const text = (lang: string) => (lang === 'en' ? `Based on ${hits.length} saved files: ` : `저장한 자료 ${hits.length}건을 근거로 정리했어요. `) + hits.map((h, i) => `${h.evidence!.snippet.replace(/^… |…$/gu, '').slice(0, 90).replace(/[.。]?\s*$/u, '')} [${i + 1}]`).join('. ') + '.';
+      const owner = users.find((x) => x.id === u)?.role === 'owner';
+      const hit = answers.get(key);
+      if (hit) return { ...hit, sources, cached: true };
+      const done = { status: 'done' as const, answer: text(b.locale ?? users.find((x) => x.id === u)!.locale), citations: sources.map((s) => s.n), sources, provider: owner && b.prefer !== 'workers-ai' ? 'runner' : 'workers-ai', model: owner && b.prefer !== 'workers-ai' ? 'claude-sonnet' : '@cf/qwen/qwen3-30b-a3b-fp8', cached: false, inputTokens: 1240, outputTokens: 180 };
+      answers.set(key, done);
+      // 소유자는 구독 러너에 맡겨진 것처럼 잠깐 기다리게 (화면의 기다림 상태를 보이려고)
+      if (owner && b.prefer !== 'workers-ai') { const id = `ans_${answerJobs.size + 1}`; answerJobs.set(id, { at: Date.now() + (opts.processMs === 0 ? 0 : 1200), result: done }); return { status: 'pending', jobId: id, sources }; }
+      return done;
+    },
+    async answerJob(id) {
+      await wait(); me();
+      const j = answerJobs.get(id);
+      if (!j) throw new ApiError('not_found', {}, 404);
+      if (Date.now() < j.at) return { status: 'pending' };
+      const { sources: _s, ...rest } = j.result;
+      return rest;
+    },
     async search(q): Promise<SearchResponse> {
       await wait();
       const u = me();

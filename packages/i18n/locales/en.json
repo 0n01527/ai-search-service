@@ -368,5 +368,19 @@
   "errors.AI_DISABLED": "AI processing is turned off. Turn it on in Settings to get summarized answers.",
   "errors.SERVICE_BUDGET": "Today's free AI budget for the service is used up. Search still works, and answers are back tomorrow.",
   "errors.MEMBER_DAILY_LIMIT": "You've used AI {limit} times today. Search still works, and you can use AI again tomorrow.",
-  "errors.AI_FAILED": "The AI couldn't produce a proper answer. Please try again in a moment."
+  "errors.AI_FAILED": "The AI couldn't produce a proper answer. Please try again in a moment.",
+  "answer.ask": "Summarize these results",
+  "answer.title": "Summary from your files",
+  "answer.loading": "Summarizing the files we found",
+  "answer.pending": "Your subscription AI is writing the summary",
+  "answer.useFree": "Get it now from the free AI",
+  "answer.none": "Nothing to summarize from. Try different words.",
+  "answer.failed": "Couldn't make a summary. Please try again in a moment.",
+  "answer.cite": "Source {n}: {title}",
+  "answer.sources": "<b>{n, plural, one {# source} other {# sources}}</b>",
+  "answer.via.cached": "<b>Reused a saved answer</b> · 0 AI calls",
+  "answer.via.runner": "Via <b>Claude subscription</b> · about {tokens} tokens · no extra cost",
+  "answer.via.workersAi": "Via <b>Cloudflare free AI</b> · no extra cost",
+  "answer.via.other": "Via <b>{name}</b>",
+  "answer.via.runnerWaiting": "Via <b>Claude subscription</b> (laptop)"
 }

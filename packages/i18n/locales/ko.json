@@ -368,5 +368,19 @@
   "errors.AI_DISABLED": "AI 처리를 꺼 두었어요. 설정에서 AI 처리 방식을 켜면 요약 답변을 받을 수 있어요.",
   "errors.SERVICE_BUDGET": "오늘 서비스의 무료 AI 한도를 다 썼어요. 검색은 그대로 되고, 내일 다시 답할 수 있어요.",
   "errors.MEMBER_DAILY_LIMIT": "오늘 AI를 {limit}번 다 썼어요. 검색은 그대로 되고, 내일 다시 쓸 수 있어요.",
-  "errors.AI_FAILED": "AI가 답을 제대로 만들지 못했어요. 잠시 뒤 다시 해 주세요."
+  "errors.AI_FAILED": "AI가 답을 제대로 만들지 못했어요. 잠시 뒤 다시 해 주세요.",
+  "answer.ask": "찾은 자료로 요약해줘",
+  "answer.title": "찾은 자료로 만든 요약",
+  "answer.loading": "찾은 자료로 정리하는 중이에요",
+  "answer.pending": "구독 AI가 정리하는 중이에요",
+  "answer.useFree": "기다리지 않고 무료 AI로 받기",
+  "answer.none": "요약할 근거를 찾지 못했어요. 다른 낱말로 찾아보세요.",
+  "answer.failed": "요약을 만들지 못했어요. 잠시 뒤 다시 해 주세요.",
+  "answer.cite": "근거 {n}: {title}",
+  "answer.sources": "근거 <b>{n}개</b>",
+  "answer.via.cached": "<b>저장된 답변 재사용</b> · AI 호출 0회",
+  "answer.via.runner": "처리: <b>Claude 구독</b> · 약 {tokens} 토큰 · 추가 비용 0원",
+  "answer.via.workersAi": "처리: <b>Cloudflare 무료 AI</b> · 추가 비용 0원",
+  "answer.via.other": "처리: <b>{name}</b>",
+  "answer.via.runnerWaiting": "처리: <b>Claude 구독</b> (노트북)"
 }
