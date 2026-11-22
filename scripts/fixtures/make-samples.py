@@ -36,3 +36,16 @@ d.save(f'{out}/meeting.docx')
 c = canvas.Canvas(f'{out}/scanned.pdf', pagesize=A4)  # 글자 없는 쪽: 그림만
 c.rect(100, 400, 300, 200, fill=1); c.showPage(); c.save()
 print('ok')
+
+# OCR용 한국어 스크린샷 (Day 16)
+html2 = """<html lang=ko><body style="margin:0;background:#fff;font-family:'Noto Sans CJK KR';padding:24px;width:760px">
+<div style="font-size:22px;font-weight:700">카카오톡 공지</div>
+<p style="font-size:18px">기말고사는 12월 15일 오후 2시에 본관 301호에서 봅니다.</p>
+<p style="font-size:18px">범위는 소켓 프로그래밍과 멀티스레드입니다. Network Programming</p></body></html>"""
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 800, 'height': 220}); pg.set_content(html2)
+    pg.screenshot(path=f'{out}/notice-screenshot.png'); b.close()
+
+# 스캔본 PDF: 글자 레이어 없이 그림만 (Day 16 OCR)
+c = canvas.Canvas(f'{out}/scanned-notice.pdf', pagesize=A4)
+c.drawImage(f'{out}/notice-screenshot.png', 40, 500, width=520, height=143); c.showPage(); c.save()

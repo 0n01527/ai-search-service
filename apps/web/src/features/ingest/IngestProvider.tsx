@@ -21,11 +21,11 @@ export function useTasks() {
 
 /** 화면 어디든 끌어다 놓기·붙여넣기를 받아 대기열에 넣는다 */
 export function IngestProvider({ children }: { children: ReactNode }) {
-  const { api, extractors } = useContainer();
+  const { api, extractors, ocr } = useContainer();
   const qc = useQueryClient();
   const toast = useToast();
   const intl = useIntl();
-  const queue = useMemo(() => new IngestQueue(api, extractors, () => void qc.invalidateQueries({ queryKey: ['items'] })), [api, extractors, qc]);
+  const queue = useMemo(() => new IngestQueue(api, extractors, () => void qc.invalidateQueries({ queryKey: ['items'] }), ocr ?? null), [api, extractors, qc, ocr]);
   const [over, setOver] = useState(false);
 
   useEffect(() => {

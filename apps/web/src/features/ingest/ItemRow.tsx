@@ -39,7 +39,7 @@ export function TaskRow({ task, onDismiss }: { task: Task; onDismiss: () => void
         ) : (
           <>
             <span className="proc" role="status">{label}</span>
-            <Steps stage={task.stage === 'waiting' ? 'read' : task.stage} />
+            <Steps stage={task.stage === 'waiting' || task.stage === 'ocr' ? 'read' : task.stage} />
           </>
         )}
       </div>

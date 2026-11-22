@@ -13,7 +13,19 @@ const registry = new ExtractorRegistry([
     // pdf.js 작업 스레드 코드를 이 Worker 안에서 바로 돌린다 (중첩 Worker 없이)
     await import('pdfjs-dist/build/pdf.worker.min.mjs');
     return (await import('pdfjs-dist')) as unknown as PdfLib;
-  }, { cMapUrl: `${origin}/pdfjs/cmaps/`, standardFontDataUrl: `${origin}/pdfjs/standard_fonts/` }),
+  }, {
+    cMapUrl: `${origin}/pdfjs/cmaps/`,
+    standardFontDataUrl: `${origin}/pdfjs/standard_fonts/`,
+    // Worker 안에서는 OffscreenCanvas로 그린다
+    render: async (draw, w, h) => {
+      const canvas = new OffscreenCanvas(w, h);
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, h);
+      await draw(ctx, canvas);
+      return canvas.convertToBlob({ type: 'image/png' });
+    },
+  }),
 ]);
 
 self.onmessage = async (e: MessageEvent<{ id: number; data: ArrayBuffer; name: string; mime: string }>) => {

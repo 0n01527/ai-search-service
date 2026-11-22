@@ -13,6 +13,8 @@ export interface ExtractResult {
   needsExtraction?: boolean;
   /** 글자가 없는 쪽 번호 (스캔본): OCR 대상 */
   emptyPages?: number[];
+  /** 글자 없는 쪽을 그린 그림 (OCR 대상) */
+  pageImages?: { page: number; image: Blob }[];
   docDate?: string | null;
 }
 export interface Extractor {

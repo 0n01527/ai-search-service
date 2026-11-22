@@ -130,5 +130,6 @@
   "ingest.paste.save": "Save",
   "ingest.waiting": "{n} waiting their turn",
   "ingest.waitingHelp": "Two are read at a time. You can keep working meanwhile.",
-  "home.drop.camera": "Take a photo"
+  "home.drop.camera": "Take a photo",
+  "ingest.stage.ocr": "Reading text in the image"
 }

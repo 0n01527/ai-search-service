@@ -7,7 +7,12 @@ export interface PdfLib {
     promise: Promise<{
       numPages: number;
       getMetadata(): Promise<{ info?: unknown }>;
-      getPage(n: number): Promise<{ getTextContent(): Promise<{ items: unknown[] }>; cleanup(): void }>;
+      getPage(n: number): Promise<{
+        getTextContent(): Promise<{ items: unknown[] }>;
+        getViewport(o: { scale: number }): { width: number; height: number };
+        render(o: { canvasContext: unknown; viewport: unknown; canvas?: unknown }): { promise: Promise<void> };
+        cleanup(): void;
+      }>;
       destroy(): Promise<void>;
     }>;
   };
@@ -94,7 +99,11 @@ function bodySize(all: Line[]): number {
 }
 
 /** assets: 한국어 PDF의 CID 글꼴(Adobe-Korea1)은 CMap이 있어야 글자를 뽑는다 */
-export function pdfExtractor(load: () => Promise<PdfLib>, assets: { cMapUrl?: string; standardFontDataUrl?: string } = {}): Extractor {
+/** 글자 없는 쪽을 그림으로 그리는 함수 (브라우저 Worker: OffscreenCanvas). 없으면 쪽 번호만 알린다 */
+export type PageRenderer = (draw: (ctx: unknown, canvas: unknown) => Promise<void>, width: number, height: number) => Promise<Blob>;
+export const MAX_OCR_PAGES = 20;
+
+export function pdfExtractor(load: () => Promise<PdfLib>, assets: { cMapUrl?: string; standardFontDataUrl?: string; render?: PageRenderer } = {}): Extractor {
   return {
     name: 'pdf',
     accepts: (n, mime) => ext(n) === 'pdf' || mime === 'application/pdf',
@@ -112,10 +121,23 @@ export function pdfExtractor(load: () => Promise<PdfLib>, assets: { cMapUrl?: st
         const body = bodySize(pages.flat());
         const blocks = pages.flatMap((ls, i) => toBlocks(ls, i + 1, body));
         const emptyPages = pages.map((ls, i) => (ls.reduce((s, l) => s + l.text.length, 0) < 20 ? i + 1 : 0)).filter(Boolean);
+        // 스캔본: 글자 없는 쪽을 2배로 그려 OCR에 넘긴다 (최대 20쪽)
+        const pageImages: { page: number; image: Blob }[] = [];
+        if (assets.render) {
+          for (const n of emptyPages.slice(0, MAX_OCR_PAGES)) {
+            try {
+              const p = await doc.getPage(n);
+              const vp = p.getViewport({ scale: 2 });
+              const image = await assets.render(async (ctx, canvas) => { await p.render({ canvasContext: ctx, viewport: vp, canvas }).promise; }, Math.ceil(vp.width), Math.ceil(vp.height));
+              pageImages.push({ page: n, image });
+              p.cleanup();
+            } catch { /* 그리지 못한 쪽은 건너뛴다 */ }
+          }
+        }
         const info = ((await doc.getMetadata().catch(() => ({ info: {} }))).info ?? {}) as { Title?: string };
         const first = blocks.find((b) => b.text.startsWith('#'));
         const title = (info.Title && info.Title.trim() && !/^(untitled|제목 없음|microsoft word)/iu.test(info.Title) ? info.Title.trim() : first?.text.replace(/^#+\s*/u, '')) || undefined;
-        return { title, blocks, emptyPages, markdown: blocks.map((b) => b.text).join('\n\n'), needsExtraction: blocks.length === 0 && emptyPages.length === 0 };
+        return { title, blocks, emptyPages, pageImages: pageImages.length ? pageImages : undefined, markdown: blocks.map((b) => b.text).join('\n\n'), needsExtraction: blocks.length === 0 && emptyPages.length === 0 };
       } finally {
         await doc.destroy();
       }

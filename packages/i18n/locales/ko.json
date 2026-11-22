@@ -130,5 +130,6 @@
   "ingest.paste.save": "저장",
   "ingest.waiting": "{n}개가 차례를 기다려요",
   "ingest.waitingHelp": "두 개씩 차례로 읽어요. 그동안 다른 일을 해도 돼요.",
-  "home.drop.camera": "사진 찍기"
+  "home.drop.camera": "사진 찍기",
+  "ingest.stage.ocr": "그림 속 글자 읽는 중"
 }

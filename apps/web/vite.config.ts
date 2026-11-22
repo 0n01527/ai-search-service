@@ -32,8 +32,35 @@ function pdfjsAssets(): Plugin {
   };
 }
 
+/** tesseract.js 작업 코드·LSTM 코어·한국어·영어 데이터를 /ocr/ 아래에 (외부 CDN 없이) */
+function ocrAssets(): Plugin {
+  const req = createRequire(import.meta.url);
+  const pkg = (n: string) => dirname(req.resolve(`${n}/package.json`));
+  const files: Record<string, string> = {
+    'ocr/worker.min.js': join(pkg('tesseract.js'), 'dist/worker.min.js'),
+    'ocr/lang/kor.traineddata.gz': join(pkg('@tesseract.js-data/kor'), '4.0.0_best_int/kor.traineddata.gz'),
+    'ocr/lang/eng.traineddata.gz': join(pkg('@tesseract.js-data/eng'), '4.0.0_best_int/eng.traineddata.gz'),
+  };
+  for (const f of ['tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js', 'tesseract-core-relaxedsimd-lstm.wasm.js']) files[`ocr/core/${f}`] = join(pkg('tesseract.js-core'), f);
+  return {
+    name: 'dmi-ocr-assets',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const key = (req.url ?? '').replace(/^\//u, '').split('?')[0]!;
+        const src = files[key];
+        if (!src) return next();
+        res.setHeader('Content-Type', key.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
+        res.end(readFileSync(src));
+      });
+    },
+    generateBundle() {
+      for (const [fileName, src] of Object.entries(files)) this.emitFile({ type: 'asset', fileName, source: readFileSync(src) });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), pdfjsAssets()],
+  plugins: [react(), pdfjsAssets(), ocrAssets()],
   worker: { format: 'es' },
   server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
 });
