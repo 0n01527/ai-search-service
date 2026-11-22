@@ -38,3 +38,15 @@ export const ERROR_CODES = [
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export interface ApiError { error: { code: string; params?: Record<string, string | number | boolean> } }
+
+export const inviteDto = z.object({
+  code: z.string(), createdAt: z.number(), expiresAt: z.number(), usedAt: z.number().nullable(),
+  state: z.enum(['open', 'used', 'expired']), usedByEmail: z.string().nullable(),
+});
+export const memberDto = publicUser.extend({ status: z.enum(['active', 'suspended']) });
+export const patchMemberBody = z.object({ status: z.enum(['active', 'suspended']) });
+export const adminSettings = z.object({ signupOpen: z.boolean(), aiEnabled: z.boolean() });
+export const patchAdminSettingsBody = adminSettings.partial().strict();
+export type InviteDto = z.infer<typeof inviteDto>;
+export type MemberDto = z.infer<typeof memberDto>;
+export type AdminSettingsDto = z.infer<typeof adminSettings>;

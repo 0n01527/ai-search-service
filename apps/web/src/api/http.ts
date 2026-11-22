@@ -1,3 +1,4 @@
+import type { AdminSettingsDto, InviteDto, MemberDto } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -27,5 +28,13 @@ export function httpApiClient(base = ''): ApiClient {
     async signup(b) { return (await call<{ user: Awaited<ReturnType<ApiClient['login']>> }>('/api/auth/signup', { method: 'POST', body: JSON.stringify(b) })).user; },
     async logout() { await call<void>('/api/auth/logout', { method: 'POST' }); },
     async patchMe(b) { return (await call<{ user: Awaited<ReturnType<ApiClient['login']>> }>('/api/me', { method: 'PATCH', body: JSON.stringify(b) })).user; },
+    admin: {
+      invites: async () => (await call<{ invites: InviteDto[] }>('/api/admin/invites')).invites,
+      createInvite: async () => (await call<{ invite: InviteDto }>('/api/admin/invites', { method: 'POST' })).invite,
+      members: async () => (await call<{ members: MemberDto[] }>('/api/admin/members')).members,
+      setMemberStatus: async (id, status) => (await call<{ member: MemberDto }>(`/api/admin/members/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) })).member,
+      settings: async () => (await call<{ settings: AdminSettingsDto }>('/api/admin/settings')).settings,
+      patchSettings: async (p) => (await call<{ settings: AdminSettingsDto }>('/api/admin/settings', { method: 'PATCH', body: JSON.stringify(p) })).settings,
+    },
   };
 }

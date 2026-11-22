@@ -37,3 +37,5 @@
 .auth.view.on{display:grid}
 .search:not(:has(.go)) input{padding-right:20px}
 @media (max-width:639px){.search input{font-size:17px;padding:15px 16px 15px 46px}.search > svg{left:16px}}
+.modal .linkbox input{min-width:0}
+.code{white-space:nowrap}

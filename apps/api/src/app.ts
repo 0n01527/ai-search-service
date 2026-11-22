@@ -3,6 +3,7 @@ import type { Deps } from './deps';
 import type { AppEnv } from './env';
 import { csrf, session } from './session';
 import { authRoutes } from './routes/auth';
+import { adminRoutes } from './routes/admin';
 
 export type { AppEnv } from './env';
 
@@ -18,6 +19,7 @@ export function createApp(makeDeps: (env: Record<string, unknown>) => Deps) {
   app.get('/health', (c) => c.json({ ok: true, service: 'dropmyinfo' }));
   app.use('*', csrf, session);
   app.route('/', authRoutes);
+  app.route('/', adminRoutes);
   app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404));
   app.onError((e, c) => {
     console.error(e);
