@@ -10,6 +10,7 @@ import { useErrorText } from '../../i18n/errors';
 import { ChunkText } from '../../ui/ChunkText';
 import { PdfViewer } from './PdfViewer';
 import { MetaEditor } from './MetaEditor';
+import { ShareButton } from '../share/ShareModal';
 
 type Tab = 'orig' | 'text';
 const PREVIEWABLE: ItemDto['kind'][] = ['pdf', 'img', 'url'];
@@ -81,6 +82,7 @@ export function ItemPage() {
             <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
               {it.hasFile && <a className="btn" href={api.items.fileUrl(it.id, true)} download={it.fileName}><FormattedMessage id="item.download" /></a>}
               {it.sourceUrl && <a className="btn ghost" href={it.sourceUrl} target="_blank" rel="noopener noreferrer"><FormattedMessage id="item.openSource" /></a>}
+              <ShareButton scope="item" targetId={it.id} label={it.title} />
             </div>
           </div>
           <MetaEditor item={it} />

@@ -1,6 +1,6 @@
-import { asCategoryId, asChunkId, asItemId, asJobId, asUserId, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
+import { asCategoryId, asChunkId, asItemId, asJobId, asShareId, asUserId, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
-  BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, CategoryId, DailyCounters, DailyField, Item, ItemKind, ItemLinks, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, UsageLedger,
+  BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, CategoryId, DailyCounters, DailyField, Item, ItemKind, ItemLinks, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Share, ShareRepository, UsageLedger,
 } from '@dmi/core';
 
 type Row = Record<string, unknown>;
@@ -329,5 +329,24 @@ export function d1ItemLinks(db: D1Database): ItemLinks {
       return results.map((r) => ({ itemId: asItemId(String(r.item_id)), otherId: asItemId(String(r.other_id)), score: Number(r.score) }));
     },
     async removeItem(u, it) { await db.prepare('DELETE FROM item_links WHERE user_id = ? AND (item_id = ? OR other_id = ?)').bind(u, it, it).run(); },
+  };
+}
+
+const shareFrom = (r: Row): Share => ({
+  id: asShareId(String(r.id)), token: String(r.token), ownerId: asUserId(String(r.owner_id)), scope: r.scope as Share['scope'], targetId: String(r.target_id),
+  access: r.access as Share['access'], memberIds: j<string[]>(r.member_ids, []).map(asUserId), canUpload: Number(r.can_upload) === 1,
+  expiresAt: n(r.expires_at), createdAt: Number(r.created_at), revokedAt: n(r.revoked_at),
+});
+export function d1Shares(db: D1Database): ShareRepository {
+  return {
+    async create(s) {
+      await db.prepare('INSERT INTO shares (id, token, owner_id, scope, target_id, access, member_ids, can_upload, expires_at, created_at, revoked_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(s.id, s.token, s.ownerId, s.scope, s.targetId, s.access, JSON.stringify(s.memberIds), s.canUpload ? 1 : 0, s.expiresAt, s.createdAt, s.revokedAt).run();
+    },
+    async byToken(t) { const r = await db.prepare('SELECT * FROM shares WHERE token = ?').bind(t).first<Row>(); return r ? shareFrom(r) : null; },
+    async get(o, id) { const r = await db.prepare('SELECT * FROM shares WHERE owner_id = ? AND id = ?').bind(o, id).first<Row>(); return r ? shareFrom(r) : null; },
+    async listByOwner(o) { const { results } = await db.prepare('SELECT * FROM shares WHERE owner_id = ? ORDER BY created_at DESC, id DESC').bind(o).all<Row>(); return results.map(shareFrom); },
+    async revoke(o, id, at) { const r = await db.prepare('UPDATE shares SET revoked_at = ? WHERE owner_id = ? AND id = ? AND revoked_at IS NULL').bind(at, o, id).run(); return (r.meta.changes ?? 0) > 0; },
+    async deleteByOwner(o) { await db.prepare('DELETE FROM shares WHERE owner_id = ?').bind(o).run(); },
   };
 }

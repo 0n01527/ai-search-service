@@ -4,6 +4,7 @@ import { useMe, useAuthActions } from '../auth/session';
 import { AdminBox } from './AdminBox';
 import { AiBox } from './AiBox';
 import { QueueBox } from './QueueBox';
+import { ShareBox } from './ShareBox';
 import { SUPPORTED_LOCALES } from '@dmi/i18n';
 import type { SupportedLocale } from '@dmi/i18n';
 import { useLocale } from '../../i18n/I18n';
@@ -33,6 +34,7 @@ export function SettingsPage() {
         </div>
         <AiBox />
         <QueueBox />
+        <ShareBox />
         {u.role === 'owner' && <AdminBox />}
       </div>
     </div>

@@ -36,6 +36,7 @@ export const ERROR_CODES = [
   'INVITE_INVALID', 'INVITE_USED', 'INVITE_EXPIRED', 'EMAIL_TAKEN', 'INVALID_EMAIL', 'WEAK_PASSWORD', 'UNSUPPORTED_LOCALE', 'INVALID_NAME',
   'SIGNUP_CLOSED', 'INVALID_CREDENTIALS', 'RATE_LIMITED', 'ACCOUNT_SUSPENDED', 'OWNER_EXISTS',
   'JOB_CONFLICT', 'CATEGORY_EXISTS', 'FILE_TOO_LARGE', 'STORAGE_QUOTA_EXCEEDED', 'DAILY_UPLOAD_LIMIT', 'TOO_MANY_CHUNKS', 'VECTOR_QUOTA_EXCEEDED',
+  'SHARE_MEMBER_NOT_FOUND', 'SHARE_LIMIT', 'SHARE_EXPIRED', 'SHARE_REVOKED', 'SHARE_LOGIN_REQUIRED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export interface ApiError { error: { code: string; params?: Record<string, string | number | boolean> } }
@@ -172,3 +173,32 @@ export const putLayoutBody = z.object({
   layouts: z.array(z.object({ id: z.string().min(1).max(64), layout: layoutDto })).min(1).max(1000),
 });
 export type PutLayoutBody = z.infer<typeof putLayoutBody>;
+
+// ── 공유 링크 (FR-26) ──
+export const shareScope = z.enum(['category', 'item']);
+export const shareAccess = z.enum(['members', 'link']);
+export const shareExpiry = z.enum(['7d', '30d', 'never']);
+export const createShareBody = z.object({
+  scope: shareScope,
+  targetId: z.string().min(1).max(64),
+  access: shareAccess,
+  emails: z.array(z.string().trim().max(254)).max(20).optional(),
+  expires: shareExpiry,
+}).strict();
+export type CreateShareBody = z.infer<typeof createShareBody>;
+export interface ShareDto {
+  id: string;
+  /** 사이트 안 경로 (/s/<토큰>): 화면이 앞에 주소를 붙인다 */
+  path: string;
+  scope: 'category' | 'item';
+  targetId: string;
+  targetName: string | null;
+  access: 'members' | 'link';
+  recipients: { email: string; displayName: string }[];
+  expiresAt: number | null;
+  createdAt: number;
+  revokedAt: number | null;
+  state: 'active' | 'expired' | 'revoked';
+}
+/** 공유로 연 화면의 머리 정보 (Day 34에서 항목 목록·검색이 붙는다) */
+export interface OpenShareDto { scope: 'category' | 'item'; title: string; ownerName: string; access: 'members' | 'link'; expiresAt: number | null; canUpload: boolean; isOwner: boolean }

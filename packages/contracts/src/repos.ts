@@ -1,5 +1,5 @@
-import { asCategoryId, asChunkId, asItemId, asUserId } from '@dmi/core';
-import type { CategoryRepository, ChunkRepository, InviteRepository, ItemRepository, SessionRepository, UserRepository } from '@dmi/core';
+import { asCategoryId, asChunkId, asItemId, asShareId, asUserId } from '@dmi/core';
+import type { CategoryRepository, ChunkRepository, InviteRepository, ItemRepository, SessionRepository, Share, ShareRepository, UserRepository } from '@dmi/core';
 import { aCategory, aChunk, anItem, aUser } from '@dmi/core/testing';
 
 const A = asUserId('u_a');
@@ -195,6 +195,36 @@ export function categoryRepositoryContract(name: string, make: () => Promise<{ c
       await r.categories.delete(A, c1);
       expect(await r.categories.list(A)).toHaveLength(1);
       expect(await r.categories.list(B)).toHaveLength(1);
+    });
+  });
+}
+
+export function shareRepositoryContract(name: string, make: () => Promise<ShareRepository>) {
+  describe(`ShareRepository 계약: ${name}`, () => {
+    let r: ShareRepository;
+    beforeEach(async () => { r = await make(); });
+    const S = (over: Partial<Share>): Share => ({ id: asShareId('s1'), token: 'tok-1'.padEnd(22, 'x'), ownerId: A, scope: 'category', targetId: 'c1', access: 'link', memberIds: [], canUpload: false, expiresAt: null, createdAt: 1, revokedAt: null, ...over });
+    it('토큰으로 찾고, 주인 범위로만 목록·조회한다', async () => {
+      await r.create(S({}));
+      await r.create(S({ id: asShareId('s2'), token: 'tok-2'.padEnd(22, 'x'), access: 'members', memberIds: [B], expiresAt: 99, createdAt: 2, scope: 'item', targetId: 'i9' }));
+      await r.create(S({ id: asShareId('s3'), token: 'tok-3'.padEnd(22, 'x'), ownerId: B }));
+      expect(await r.byToken('tok-2'.padEnd(22, 'x'))).toEqual(S({ id: asShareId('s2'), token: 'tok-2'.padEnd(22, 'x'), access: 'members', memberIds: [B], expiresAt: 99, createdAt: 2, scope: 'item', targetId: 'i9' }));
+      expect(await r.byToken('nope')).toBeNull();
+      expect((await r.listByOwner(A)).map((s) => s.id)).toEqual(['s2', 's1']);
+      expect(await r.get(B, asShareId('s1'))).toBeNull();
+    });
+    it('토큰은 겹칠 수 없다', async () => {
+      await r.create(S({}));
+      await expect(r.create(S({ id: asShareId('s9') }))).rejects.toThrow();
+    });
+    it('회수는 한 번만, 주인만', async () => {
+      await r.create(S({}));
+      expect(await r.revoke(B, asShareId('s1'), 5)).toBe(false);
+      expect(await r.revoke(A, asShareId('s1'), 5)).toBe(true);
+      expect(await r.revoke(A, asShareId('s1'), 6)).toBe(false);
+      expect((await r.get(A, asShareId('s1')))?.revokedAt).toBe(5);
+      await r.deleteByOwner(A);
+      expect(await r.listByOwner(A)).toEqual([]);
     });
   });
 }

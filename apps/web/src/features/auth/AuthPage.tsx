@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useAuthActions } from './session';
 import { useErrorText } from '../../i18n/errors';
 import { useLocale } from '../../i18n/I18n';
@@ -12,6 +12,9 @@ export function AuthPage() {
   const intl = useIntl();
   const { locale } = useLocale();
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  // 로그인 뒤 돌아갈 곳 (공유 링크 등). 같은 사이트 안 경로만 받는다 (열린 리디렉션 막기)
+  const next = (() => { const n = params.get('next') ?? ''; return /^\/(?![/\\])/u.test(n) ? n : null; })();
   const errText = useErrorText();
   const { login, signup } = useAuthActions();
   const [mode, setMode] = useState<'login' | 'signup'>(() => (new URLSearchParams(location.search).get('invite') ? 'signup' : 'login'));
@@ -27,7 +30,7 @@ export function AuthPage() {
     try {
       if (mode === 'login') {
         await login.mutateAsync({ email, password });
-        nav('/', { replace: true });
+        nav(next ?? '/', { replace: true });
       } else {
         await signup.mutateAsync({ code: invite, email, password, displayName, locale });
         nav('/welcome', { replace: true });

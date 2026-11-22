@@ -1,7 +1,7 @@
 /** 메모리 어댑터: 테스트·로컬 시연용. 모든 계약을 통과해야 한다 (P4) */
 import { classifyByRules, cosine, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
-  BlobStorage, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
+  BlobStorage, Share, ShareRepository, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
   ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
   UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, ItemLink, ItemLinks, RateLimiter, SettingsStore, DailyCounters, DailyField, LanguageModel, ItemKind,
 } from '@dmi/core';
@@ -327,5 +327,18 @@ export function memoryItemLinks(): ItemLinks {
     },
     async list(u) { return [...m.values()].filter((v) => v.userId === u).map(({ userId: _u, ...l }) => l); },
     async removeItem(u, it) { for (const [k, v] of m) if (v.userId === u && (v.itemId === it || v.otherId === it)) m.delete(k); },
+  };
+}
+
+export function memoryShares(): ShareRepository {
+  const m = new Map<string, Share>();
+  const copy = (s: Share): Share => ({ ...s, memberIds: [...s.memberIds] });
+  return {
+    async create(s) { if ([...m.values()].some((x) => x.token === s.token)) throw new Error('token 중복'); m.set(s.id, copy(s)); },
+    async byToken(t) { const s = [...m.values()].find((x) => x.token === t); return s ? copy(s) : null; },
+    async get(o, id) { const s = m.get(id); return s && s.ownerId === o ? copy(s) : null; },
+    async listByOwner(o) { return [...m.values()].filter((s) => s.ownerId === o).sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1)).map(copy); },
+    async revoke(o, id, at) { const s = m.get(id); if (!s || s.ownerId !== o || s.revokedAt !== null) return false; m.set(id, { ...s, revokedAt: at }); return true; },
+    async deleteByOwner(o) { for (const [k, s] of m) if (s.ownerId === o) m.delete(k); },
   };
 }

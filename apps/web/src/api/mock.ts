@@ -1,4 +1,4 @@
-import type { UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
+import type { ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
 import { cosine, getUniverse, hashUnit, highlight, keywordScoreText, nearNeighbours, parseQuery, plainForSnippet, quantize, spherePoint, UNIVERSE } from '@dmi/core';
 import type { CategoryId, ItemId, Layout, UniverseDeps, UserId } from '@dmi/core';
 import type { ApiClient } from './client';
@@ -30,6 +30,8 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   let current: string | null = opts.signedIn ? 'u_owner' : null;
   const wait = () => new Promise((r) => setTimeout(r, opts.delayMs ?? 0));
   // ── 지식 우주 가짜 데이터: 글자 3개 해시 벡터로 실제와 같은 core 배치 규칙을 돌린다 ──
+  const shares: (ShareDto & { owner: string; token: string; members: string[] })[] = [];
+  const shareDto = ({ owner: _o, token: _t, members: _m, ...s }: (typeof shares)[number]): ShareDto => ({ ...s, state: s.revokedAt ? 'revoked' : s.expiresAt !== null && s.expiresAt <= Date.now() ? 'expired' : 'active' });
   const layouts = new Map<string, Layout>();
   const mockSettings = new Map<string, string>();
   const vecCache = new Map<string, Float32Array>();
@@ -248,6 +250,47 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       const page = live.slice(start, start + limit);
       const b64 = (x: Int8Array) => btoa(String.fromCharCode(...new Uint8Array(x.buffer)));
       return { dim: MOCK_DIM, nextCursor: start + limit < live.length ? start + limit : null, items: page.map((i) => ({ id: i.id, layout: layouts.get(i.id) ?? null, q8: b64(quantize(vecOf(i))) })) };
+    },
+    shares: {
+      async create(b) {
+        await wait(); const u = me();
+        const target = b.scope === 'item' ? items.find((i) => i.id === b.targetId && i.owner === u && !i.trashedAt) : cats.find((c) => c.id === b.targetId);
+        if (!target) throw new ApiError('not_found', {}, 404);
+        if (shares.filter((s) => s.owner === u && s.state === 'active').length >= 50) throw new ApiError('SHARE_LIMIT', { limit: 50 }, 429);
+        const recipients: ShareDto['recipients'] = [];
+        if (b.access === 'members') {
+          const emails = [...new Set((b.emails ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+          if (!emails.length) throw new ApiError('VALIDATION', { field: 'emails' }, 400);
+          for (const e of emails) {
+            const m = users.find((x) => x.email === e);
+            if (!m || m.id === u || status.get(m.id) === 'suspended') throw new ApiError('SHARE_MEMBER_NOT_FOUND', { email: e }, 404);
+            recipients.push({ email: m.email, displayName: m.displayName });
+          }
+        }
+        const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+        const token = Array.from(crypto.getRandomValues(new Uint8Array(22)), (x) => A[x % 64]).join('');
+        const now = Date.now();
+        const s = { owner: u, token, members: recipients.map((r) => r.email), id: `sh_${shares.length + 1}`, path: `/s/${token}`, scope: b.scope, targetId: b.targetId, targetName: 'title' in target ? target.title : target.name, access: b.access, recipients, expiresAt: b.expires === 'never' ? null : now + (b.expires === '7d' ? 7 : 30) * 86_400_000, createdAt: now, revokedAt: null, state: 'active' as const };
+        shares.unshift(s);
+        return shareDto(s);
+      },
+      async list() { await wait(); const u = me(); return shares.filter((s) => s.owner === u).map(shareDto); },
+      async revoke(id) { await wait(); const u = me(); const s = shares.find((x) => x.id === id && x.owner === u); if (!s) throw new ApiError('not_found', {}, 404); if (!s.revokedAt) s.revokedAt = Date.now(); },
+      async open(token) {
+        await wait();
+        const s = shares.find((x) => x.token === token);
+        if (!s) throw new ApiError('not_found', {}, 404);
+        const st = shareDto(s).state;
+        if (st === 'revoked') throw new ApiError('SHARE_REVOKED', {}, 410);
+        if (st === 'expired') throw new ApiError('SHARE_EXPIRED', {}, 410);
+        const viewer = users.find((x) => x.id === current);
+        if (s.access === 'members' && viewer?.id !== s.owner) {
+          if (!viewer) throw new ApiError('SHARE_LOGIN_REQUIRED', {}, 401);
+          if (!s.members.includes(viewer.email)) throw new ApiError('not_found', {}, 404);
+        }
+        const o = users.find((x) => x.id === s.owner)!;
+        return { scope: s.scope, title: s.targetName ?? '', ownerName: o.displayName, access: s.access, expiresAt: s.expiresAt, canUpload: false, isOwner: viewer?.id === s.owner };
+      },
     },
     async usage(): Promise<UsageSummaryDto> {
       await wait();

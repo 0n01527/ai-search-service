@@ -10,6 +10,7 @@ import { categoryRoutes } from './routes/categories';
 import { runnerRoutes } from './routes/runner';
 import { usageRoutes } from './routes/usage';
 import { universeRoutes } from './routes/universe';
+import { openShareRoutes, shareRoutes } from './routes/shares';
 
 export type { AppEnv } from './env';
 
@@ -33,6 +34,8 @@ export function createApp(makeDeps: (env: Record<string, unknown>) => Deps) {
   app.route('/', runnerRoutes);
   app.route('/', usageRoutes);
   app.route('/', universeRoutes);
+  app.route('/', shareRoutes);
+  app.route('/', openShareRoutes);
   app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404));
   app.onError((e, c) => {
     console.error(e);

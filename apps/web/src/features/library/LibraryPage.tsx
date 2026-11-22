@@ -1,4 +1,5 @@
 import type React from 'react';
+import { ShareButton } from '../share/ShareModal';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
@@ -49,6 +50,7 @@ export function LibraryPage() {
       <div className="lib-head">
         <h1><FormattedMessage id="nav.library" /></h1>
         <div className="row">
+          {selected && <ShareButton scope="category" targetId={selected.id} label={selected.name} />}
           {selected && <button className="btn" onClick={() => setManage(true)}><FormattedMessage id="lib.manage" /></button>}
           <Link className="btn ghost" to="/trash"><FormattedMessage id="trash.title" /></Link>
         </div>

@@ -11,3 +11,4 @@ export * from './item';
 export * from './edit';
 export * from './library';
 export * from './universe';
+export * from './share';

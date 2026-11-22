@@ -137,3 +137,24 @@ export interface UsageRecord {
   ms: number;
   at: number;
 }
+
+/** 공유 링크 (FR-26). 토큰이 가리키는 범위만 읽기 전용으로 연다 (설계서 8장: 격리의 예외가 아니라 별도 유스케이스) */
+export type ShareScope = 'category' | 'item';
+/** members: 지정한 회원만(로그인 필요), link: 링크가 있는 누구나 읽기 */
+export type ShareAccess = 'members' | 'link';
+export interface Share {
+  id: ShareId;
+  /** 128비트 이상 난수. 다시 복사할 수 있어야 해서 그대로 저장한다 (D-40) */
+  token: string;
+  ownerId: UserId;
+  scope: ShareScope;
+  /** 카테고리 id 또는 항목 id */
+  targetId: string;
+  access: ShareAccess;
+  memberIds: UserId[];
+  /** 받은 자료함 (Day 44) */
+  canUpload: boolean;
+  expiresAt: number | null;
+  createdAt: number;
+  revokedAt: number | null;
+}

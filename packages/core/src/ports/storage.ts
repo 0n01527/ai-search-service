@@ -1,4 +1,4 @@
-import type { Category, CategoryId, Chunk, ChunkId, Item, ItemId, ItemKind, Job, JobId, JobKind, Layout, UsageRecord, User, UserId } from '../domain/types';
+import type { Category, CategoryId, Chunk, ChunkId, Item, ItemId, ItemKind, Job, JobId, JobKind, Layout, Share, ShareId, UsageRecord, User, UserId } from '../domain/types';
 
 /** 저장소는 바꾸기 쉬워야 한다: 원본 파일 포트 (KV ↔ R2 ↔ 메모리) */
 export interface BlobStorage {
@@ -142,4 +142,15 @@ export type DailyField = 'neurons' | 'aiCalls' | 'kvWrites' | 'uploads';
 export interface DailyCounters {
   add(day: string, userId: UserId | '*', inc: Partial<Record<DailyField, number>>): Promise<void>;
   get(day: string, userId: UserId | '*'): Promise<Record<DailyField, number>>;
+}
+
+/** 공유 링크 저장소. 주인은 자기 것만, 여는 쪽은 토큰으로만 찾는다 */
+export interface ShareRepository {
+  create(s: Share): Promise<void>;
+  byToken(token: string): Promise<Share | null>;
+  get(ownerId: UserId, id: ShareId): Promise<Share | null>;
+  listByOwner(ownerId: UserId): Promise<Share[]>;
+  revoke(ownerId: UserId, id: ShareId, at: number): Promise<boolean>;
+  /** 탈퇴 (Day 47) */
+  deleteByOwner(ownerId: UserId): Promise<void>;
 }

@@ -1,4 +1,4 @@
-import type { UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
+import type { OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -56,6 +56,12 @@ export function httpApiClient(base = ''): ApiClient {
     universe: (q) => call<UniverseDto>(`/api/universe?level=${q.level}${q.level === 'cluster' ? `&id=${encodeURIComponent(q.id)}` : ''}`),
     universeVectors: (q) => call<UniverseVectorsDto>(`/api/universe/vectors?cursor=${q.cursor ?? 0}&limit=${q.limit ?? 200}`),
     saveLayout: (b) => call<{ saved: number }>('/api/universe/layout', { method: 'PUT', body: JSON.stringify(b) }),
+    shares: {
+      create: async (b) => (await call<{ share: ShareDto }>('/api/shares', { method: 'POST', body: JSON.stringify(b) })).share,
+      list: async () => (await call<{ shares: ShareDto[] }>('/api/shares')).shares,
+      revoke: async (id) => { await call<void>(`/api/shares/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+      open: async (token) => (await call<{ share: OpenShareDto }>(`/api/s/${encodeURIComponent(token)}`)).share,
+    },
     library: (q) => {
       const p = new URLSearchParams();
       for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== '') p.set(k, String(v));
