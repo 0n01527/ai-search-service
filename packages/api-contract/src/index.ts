@@ -156,8 +156,9 @@ export interface Vec3Dto { x: number; y: number; z: number }
 export interface ClusterDto { id: string; name: string | null; color: string; center: Vec3Dto; center2: { x: number; y: number }; radius: number; count: number }
 export interface StarDto { id: string; title: string; kind: string; clusterId: string; color: string; pos: Vec3Dto; pos2: { x: number; y: number }; size: number; brightness: number; provisional: boolean }
 export interface LinkDto { a: string; b: string; score: number }
+export interface RelayoutDto { basedOn: number | null; at: number | null; method: 'umap' | 'pca' | null; suggested: boolean }
 export type UniverseDto =
-  | { level: 'universe'; clusters: ClusterDto[]; total: number; laidOut: number }
+  | { level: 'universe'; clusters: ClusterDto[]; total: number; laidOut: number; relayout: RelayoutDto }
   | { level: 'cluster' | 'stars'; clusters: ClusterDto[]; stars: StarDto[]; links: LinkDto[]; total: number; truncated: boolean };
 /** 재배치용 벡터: int8 양자화를 base64로 (256차원이면 344글자) */
 export interface UniverseVectorsDto { dim: number; items: { id: string; layout: { x: number; y: number; z: number; x2: number; y2: number } | null; q8: string }[]; nextCursor: number | null }
@@ -167,6 +168,7 @@ export const putLayoutBody = z.object({
   /** 몇 개 항목으로 계산했는지 (다음 재배치 시점 판단: 20% 늘면) */
   basedOn: z.number().int().min(0),
   method: z.enum(['umap', 'pca']),
-  layouts: z.array(z.object({ id: z.string().min(1).max(64), layout: layoutDto })).max(5000),
+  // 무료 플랜 CPU 10ms: 한 번에 1,000개까지 (브라우저가 나눠 보낸다)
+  layouts: z.array(z.object({ id: z.string().min(1).max(64), layout: layoutDto })).min(1).max(1000),
 });
 export type PutLayoutBody = z.infer<typeof putLayoutBody>;

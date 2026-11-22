@@ -1,7 +1,8 @@
 import type { Category, CategoryId, ItemId, Layout, User, UserId } from '../domain/types';
 import { MS } from '../domain/util';
 import type { Clock } from '../ports/system';
-import type { CategoryRepository, ItemRepository, UniverseRow } from '../ports/storage';
+import type { CategoryRepository, ItemRepository, SettingsStore, UniverseRow } from '../ports/storage';
+import { needsRelayout } from '../layout/math';
 import type { ItemLinks, VectorIndex } from '../ports/search';
 import { categoryColor } from './classify';
 
@@ -29,8 +30,12 @@ export interface UniverseDeps {
   categories: CategoryRepository;
   vectors: VectorIndex;
   links: ItemLinks;
+  settings: SettingsStore;
   clock: Clock;
 }
+
+/** 마지막 재배치 기록 (설정 저장소 universe_layout:<userId>) */
+export interface RelayoutInfo { basedOn: number | null; at: number | null; method: 'umap' | 'pca' | null; suggested: boolean }
 
 export interface Vec3 { x: number; y: number; z: number }
 export interface Cluster {
@@ -62,7 +67,7 @@ export interface Star {
 export interface Link { a: ItemId; b: ItemId; score: number }
 
 export type UniverseView =
-  | { level: 'universe'; clusters: Cluster[]; total: number; laidOut: number }
+  | { level: 'universe'; clusters: Cluster[]; total: number; laidOut: number; relayout: RelayoutInfo }
   | { level: 'cluster' | 'stars'; clusters: Cluster[]; stars: Star[]; links: Link[]; total: number; truncated: boolean };
 
 // ── 작은 수학 도우미 (결정적: 같은 입력이면 같은 좌표) ──
@@ -196,7 +201,9 @@ export async function getUniverse(d: UniverseDeps, user: User, q: { level: 'univ
   const [rows, cats] = await Promise.all([d.items.universeRows(user.id), d.categories.list(user.id)]);
   const built = buildClusters(rows, cats);
   if (q.level === 'universe') {
-    return { level: 'universe', clusters: built.clusters, total: rows.length, laidOut: rows.filter((r) => r.layout).length };
+    const laidOut = rows.filter((r) => r.layout).length;
+    const last = await lastRelayout(d, user.id);
+    return { level: 'universe', clusters: built.clusters, total: rows.length, laidOut, relayout: { ...last, suggested: needsRelayout({ total: rows.length, laidOut, basedOn: last.basedOn }) } };
   }
   let pick = built.rows;
   if (q.level === 'cluster') {
@@ -247,7 +254,7 @@ export function pickLinks(all: { itemId: ItemId; otherId: ItemId; score: number 
  * 이웃이 없으면 같은 성단 중심 근처, 그것도 없으면 id로 정한 구 위의 점.
  * 연결선(상위 3개, 0.75 이상)도 함께 기록한다. 임베딩 직후 한 번 부른다.
  */
-export async function placeInUniverse(d: Omit<UniverseDeps, 'clock'>, userId: UserId, itemId: ItemId, vector?: Float32Array): Promise<Layout | null> {
+export async function placeInUniverse(d: Omit<UniverseDeps, 'clock' | 'settings'>, userId: UserId, itemId: ItemId, vector?: Float32Array): Promise<Layout | null> {
   const item = await d.items.get(userId, itemId);
   if (!item || item.trashedAt !== null) return null;
   const vec = vector ?? (await d.vectors.getItemVectors(userId, [itemId])).get(itemId);
@@ -313,4 +320,22 @@ export function dequantize(q: Int8Array): Float32Array {
   for (const x of v) n += x * x;
   n = Math.sqrt(n) || 1;
   return v.map((x) => x / n);
+}
+
+const relayoutKey = (u: UserId) => `universe_layout:${u}`;
+async function lastRelayout(d: Pick<UniverseDeps, 'settings'>, u: UserId): Promise<Omit<RelayoutInfo, 'suggested'>> {
+  try {
+    const v = JSON.parse((await d.settings.get(relayoutKey(u))) ?? 'null') as { basedOn?: number; at?: number; method?: 'umap' | 'pca' } | null;
+    return { basedOn: v?.basedOn ?? null, at: v?.at ?? null, method: v?.method ?? null };
+  } catch { return { basedOn: null, at: null, method: null }; }
+}
+
+/**
+ * 브라우저가 계산한 전체 배치를 저장한다 (PUT /api/universe/layout).
+ * 다른 사용자 항목 id는 조용히 무시된다 (setLayouts가 사용자 범위로만 바꾼다, P9).
+ */
+export async function saveLayout(d: Pick<UniverseDeps, 'items' | 'settings' | 'clock'>, user: User, b: { basedOn: number; method: 'umap' | 'pca'; layouts: { id: string; layout: Layout }[] }): Promise<{ saved: number }> {
+  const saved = await d.items.setLayouts(user.id, b.layouts.map((l) => ({ id: l.id as ItemId, layout: l.layout })));
+  if (saved > 0) await d.settings.set(relayoutKey(user.id), JSON.stringify({ basedOn: b.basedOn, method: b.method, at: d.clock.now() }));
+  return { saved };
 }

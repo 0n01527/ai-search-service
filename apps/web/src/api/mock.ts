@@ -31,6 +31,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   const wait = () => new Promise((r) => setTimeout(r, opts.delayMs ?? 0));
   // ── 지식 우주 가짜 데이터: 글자 3개 해시 벡터로 실제와 같은 core 배치 규칙을 돌린다 ──
   const layouts = new Map<string, Layout>();
+  const mockSettings = new Map<string, string>();
   const vecCache = new Map<string, Float32Array>();
   const vecOf = (i: (typeof items)[number]) => {
     let v = vecCache.get(i.id);
@@ -192,11 +193,19 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         items: { universeRows: async () => live.map((i) => ({ id: i.id as ItemId, title: i.title, kind: i.kind, categoryId: i.categoryId as CategoryId | null, textLength: i.chunks.reduce((s, c) => s + c.text.length, 0), createdAt: i.createdAt, layout: layouts.get(i.id) ?? null })) },
         categories: { list: async () => cats.map((c) => ({ ...c, id: c.id as CategoryId, parentId: c.parentId as CategoryId | null, userId: u as UserId, createdAt: 0 })) },
         links: { list: async () => mockLinks(live) },
+        settings: { get: async (k: string) => mockSettings.get(k) ?? null, set: async (k: string, v: string) => { mockSettings.set(k, v); } },
         clock: { now: () => Date.now() },
       } as unknown as UniverseDeps;
       const v = await getUniverse(deps, { id: u } as never, q.level === 'cluster' ? { level: 'cluster', clusterId: q.id } : { level: q.level });
       if (!v) throw new ApiError('not_found', {}, 404);
       return v as UniverseDto;
+    },
+    async saveLayout(b) {
+      await wait(); const u = me();
+      let saved = 0;
+      for (const l of b.layouts) if (items.some((i) => i.id === l.id && i.owner === u)) { layouts.set(l.id, { ...l.layout }); saved++; }
+      if (saved) mockSettings.set(`universe_layout:${u}`, JSON.stringify({ basedOn: b.basedOn, method: b.method, at: Date.now() }));
+      return { saved };
     },
     async universeVectors(q) {
       await wait(); const u = me();

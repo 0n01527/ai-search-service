@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
-import { getUniverse, universeVectors } from '@dmi/core';
-import { universeLevel } from '@dmi/api-contract';
+import { getUniverse, saveLayout, universeVectors } from '@dmi/core';
+import { putLayoutBody, universeLevel } from '@dmi/api-contract';
 import type { UniverseDto, UniverseVectorsDto } from '@dmi/api-contract';
 import type { AppEnv } from '../env';
-import { fail } from '../http';
+import { body, fail } from '../http';
 import { requireUser } from '../session';
 
 /** Int8Array → base64 (Workers에 Buffer가 없어 btoa로) */
@@ -31,4 +31,9 @@ export const universeRoutes = new Hono<AppEnv>()
     const r = await universeVectors(c.get('deps'), c.get('user')!, { cursor: Number(c.req.query('cursor') ?? 0) || 0, limit: Number(c.req.query('limit') ?? 200) || 200 });
     const body: UniverseVectorsDto = { dim: r.dim, nextCursor: r.nextCursor, items: r.items.map((i) => ({ id: i.id, layout: i.layout, q8: b64(i.q8) })) };
     return c.json(body);
+  })
+  .put('/universe/layout', async (c) => {
+    const b = await body(c, putLayoutBody);
+    if (!b.ok) return b.res;
+    return c.json(await saveLayout(c.get('deps'), c.get('user')!, b.data));
   });

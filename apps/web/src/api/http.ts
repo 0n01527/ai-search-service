@@ -55,6 +55,7 @@ export function httpApiClient(base = ''): ApiClient {
     mergeCategory: (id, into) => call<{ moved: number }>(`/api/categories/${encodeURIComponent(id)}/merge`, { method: 'POST', body: JSON.stringify({ into }) }),
     universe: (q) => call<UniverseDto>(`/api/universe?level=${q.level}${q.level === 'cluster' ? `&id=${encodeURIComponent(q.id)}` : ''}`),
     universeVectors: (q) => call<UniverseVectorsDto>(`/api/universe/vectors?cursor=${q.cursor ?? 0}&limit=${q.limit ?? 200}`),
+    saveLayout: (b) => call<{ saved: number }>('/api/universe/layout', { method: 'PUT', body: JSON.stringify(b) }),
     library: (q) => {
       const p = new URLSearchParams();
       for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== '') p.set(k, String(v));

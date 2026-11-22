@@ -1,4 +1,4 @@
-import type { UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
+import type { PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
 export interface ApiClient {
@@ -32,6 +32,7 @@ export interface ApiClient {
   library(q: { category?: string; kind?: string; cursor?: string | null; limit?: number }): Promise<{ items: ItemDto[]; nextCursor: string | null }>;
   universe(q: { level: 'universe' } | { level: 'stars' } | { level: 'cluster'; id: string }): Promise<UniverseDto>;
   universeVectors(q: { cursor?: number; limit?: number }): Promise<UniverseVectorsDto>;
+  saveLayout(b: PutLayoutBody): Promise<{ saved: number }>;
   usage(): Promise<UsageSummaryDto>;
   setAiMode(mode: AiModeDto): Promise<AiModeDto>;
   jobs(): Promise<JobDto[]>;

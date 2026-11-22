@@ -6,12 +6,19 @@ import { ExtractorRegistry } from './features/ingest/extract';
 import type { Extractors } from './features/ingest/extract';
 import type { Ocr } from '@dmi/extractors';
 import { browserOcr } from './features/ingest/ocr';
+import { inlineLayoutRunner, workerLayoutRunner } from './features/universe/relayout';
+import type { LayoutRunner } from './features/universe/relayout';
 
 export interface Container {
   api: ApiClient;
   extractors: Extractors;
   ocr?: Ocr;
+  /** 지식 우주 재배치 (없으면 같은 스레드) */
+  layout?: LayoutRunner;
 }
+
+export const defaultLayoutRunner = (): LayoutRunner =>
+  typeof Worker === 'undefined' ? inlineLayoutRunner() : workerLayoutRunner(() => new Worker(new URL('./features/universe/layout.worker.ts', import.meta.url), { type: 'module' }));
 
 /** 브라우저에서는 Web Worker, 테스트(jsdom)에서는 같은 스레드 */
 export const defaultExtractors = () =>
@@ -21,5 +28,5 @@ export function createContainer(): Container {
   const mock = import.meta.env.VITE_API === 'mock' || new URLSearchParams(location.search).has('mock');
   const api = mock ? mockApiClient({ delayMs: 250 }) : httpApiClient();
   if (mock) (window as unknown as { __dmiMock: unknown }).__dmiMock = api;
-  return { api, extractors: defaultExtractors(), ocr: browserOcr() };
+  return { api, extractors: defaultExtractors(), ocr: browserOcr(), layout: defaultLayoutRunner() };
 }

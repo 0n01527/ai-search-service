@@ -1,7 +1,7 @@
 import { asCategoryId, asItemId, asUserId, dequantize, getUniverse, cosine, hashUnit, nearNeighbours, pickLinks, placeInUniverse, quantize, starBrightness, starSize, universeVectors, UNIVERSE, MS } from '@dmi/core';
 import type { Layout, UniverseDeps } from '@dmi/core';
 import { aCategory, anItem, aUser, fixedClock, hashVector } from '@dmi/core/testing';
-import { memoryCategories, memoryItemLinks, memoryItems, memoryVectorIndex } from '@dmi/adapters-local';
+import { memorySettings, memoryCategories, memoryItemLinks, memoryItems, memoryVectorIndex } from '@dmi/adapters-local';
 
 const U = asUserId('u1');
 const user = aUser({ id: U });
@@ -10,7 +10,7 @@ const L = (x: number, y: number, z: number): Layout => ({ x, y, z, x2: x, y2: y 
 
 function deps(): UniverseDeps {
   const items = memoryItems();
-  return { items, categories: memoryCategories(items), vectors: memoryVectorIndex(), links: memoryItemLinks(), clock: fixedClock(NOW) };
+  return { items, categories: memoryCategories(items), vectors: memoryVectorIndex(), links: memoryItemLinks(), settings: memorySettings(), clock: fixedClock(NOW) };
 }
 
 /** 방향이 정해진 단위 벡터 (유사도를 원하는 대로 맞추려고) */
