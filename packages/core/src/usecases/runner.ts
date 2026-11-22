@@ -4,7 +4,7 @@ import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { MS } from '../domain/util';
 import type { Clock } from '../ports/system';
-import type { BlobStorage, SettingsStore, CategoryRepository, ChunkRepository, DailyCounters, ItemRepository, JobQueue, UsageLedger, UserRepository } from '../ports/storage';
+import type { AnswerStore, BlobStorage, SettingsStore, CategoryRepository, ChunkRepository, DailyCounters, ItemRepository, JobQueue, UsageLedger, UserRepository } from '../ports/storage';
 import type { KeywordIndex } from '../ports/search';
 import type { RunnerPresence } from '../ports/io';
 import type { IdGenerator } from '../ports/system';
@@ -14,8 +14,10 @@ import { classifyByRules } from '../ai/rules-classifier';
 import { chunkBlocks } from '../search/chunker';
 import { LIMITS } from '../policy/limits';
 import { applyClassification, classifyInput, getAiMode, recordLlmUsage } from './classify';
+import { completeAnswerJob } from './answer';
 
 export interface RunnerDeps {
+  answers: AnswerStore;
   settings: SettingsStore;
   items: ItemRepository;
   chunks: ChunkRepository;
@@ -34,7 +36,9 @@ export interface RunnerDeps {
 /** 러너에게 넘기는 일감: 러너는 D1·KV를 모르고 이것만 보고 일한다 */
 export type RunnerTask =
   | { jobId: JobId; version: number; kind: 'classify'; system: string; prompt: string; locale: User['locale'] }
-  | { jobId: JobId; version: number; kind: 'extract'; fileName: string; mime: string; size: number };
+  | { jobId: JobId; version: number; kind: 'extract'; fileName: string; mime: string; size: number }
+  /** 요약 답변 (FR-20): 근거는 프롬프트 안에 이미 들어 있다 */
+  | { jobId: JobId; version: number; kind: 'answer'; system: string; prompt: string; locale: User['locale'] };
 
 /** 소유자 작업만 임대한다 (D-28: 회원 자료는 러너가 가져가지 못함) */
 export async function leaseRunnerTasks(d: RunnerDeps, a: { runnerId: string; limit: number }): Promise<RunnerTask[]> {
@@ -47,11 +51,19 @@ export async function leaseRunnerTasks(d: RunnerDeps, a: { runnerId: string; lim
   for (const o of owners) if ((await getAiMode(d, o)) === 'auto') autoOwners.push(o);
   const limit = Math.min(a.limit, 5);
   const jobs = [
+    // 사람이 기다리는 답변을 먼저
+    ...(autoOwners.length ? await d.jobs.lease({ kinds: ['answer'], userIds: autoOwners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit }) : []),
     ...await d.jobs.lease({ kinds: ['extract'], userIds: owners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit }),
     ...(autoOwners.length ? await d.jobs.lease({ kinds: ['classify', 'reclassify'], userIds: autoOwners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit }) : []),
   ].slice(0, limit * 2);
   const tasks: RunnerTask[] = [];
   for (const j of jobs) {
+    if (j.kind === 'answer') {
+      const user = await d.users.findById(j.userId);
+      if (!user) { await d.jobs.complete(j.id, j.version); continue; }
+      tasks.push({ jobId: j.id, version: j.version, kind: 'answer', system: String(j.payload.system), prompt: String(j.payload.prompt), locale: user.locale });
+      continue;
+    }
     const item = j.itemId ? await d.items.get(j.userId, j.itemId) : null;
     const user = await d.users.findById(j.userId);
     if (!item || !user || item.trashedAt !== null) { await d.jobs.complete(j.id, j.version); continue; }
@@ -75,8 +87,10 @@ export async function runnerBlob(d: RunnerDeps, jobId: JobId, runnerId: string):
   return item?.blobKey ? d.blobs.get(item.blobKey) : null;
 }
 
+interface LlmText { text: string; inputTokens?: number; outputTokens?: number; model?: string; ms?: number }
 export type RunnerResult =
-  | { kind: 'classify'; text: string; inputTokens?: number; outputTokens?: number; model?: string; ms?: number }
+  | ({ kind: 'classify' } & LlmText)
+  | ({ kind: 'answer' } & LlmText)
   | { kind: 'extract'; title?: string; blocks: { text: string; locator: Locator }[] };
 
 async function ownedLeased(d: RunnerDeps, jobId: JobId, version: number, runnerId: string): Promise<{ job: Job; item: Item; user: User } | null> {
@@ -88,6 +102,16 @@ async function ownedLeased(d: RunnerDeps, jobId: JobId, version: number, runnerI
 
 /** 러너의 결과 보고. 버전이 맞아야 반영한다 (두 번 반영되지 않게) */
 export async function completeRunnerTask(d: RunnerDeps, a: { jobId: JobId; version: number; runnerId: string; result: RunnerResult }): Promise<Result<{ applied: string }>> {
+  if (a.result.kind === 'answer') {
+    // 답변 작업은 항목에 매이지 않는다: 소유자 것인지·임대한 러너인지만 본다
+    const job = await d.jobs.get(a.jobId);
+    const user = job ? await d.users.findById(job.userId) : null;
+    if (!job || job.kind !== 'answer' || job.status !== 'leased' || job.version !== a.version || job.leasedBy !== a.runnerId || user?.role !== 'owner') return err('JOB_CONFLICT');
+    const good = await completeAnswerJob(d, job, a.result);
+    if (good) { if (!(await d.jobs.complete(job.id, job.version))) return err('JOB_CONFLICT'); }
+    else await d.jobs.fail(job.id, job.version, 'bad_answer_output', null);
+    return ok({ applied: good ? 'runner' : 'failed' });
+  }
   const ctx = await ownedLeased(d, a.jobId, a.version, a.runnerId);
   if (!ctx) return err('JOB_CONFLICT');
   const { job, item, user } = ctx;

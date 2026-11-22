@@ -37,6 +37,7 @@ export const ERROR_CODES = [
   'SIGNUP_CLOSED', 'INVALID_CREDENTIALS', 'RATE_LIMITED', 'ACCOUNT_SUSPENDED', 'OWNER_EXISTS',
   'JOB_CONFLICT', 'CATEGORY_EXISTS', 'FILE_TOO_LARGE', 'STORAGE_QUOTA_EXCEEDED', 'DAILY_UPLOAD_LIMIT', 'TOO_MANY_CHUNKS', 'VECTOR_QUOTA_EXCEEDED',
   'SHARE_MEMBER_NOT_FOUND', 'SHARE_LIMIT', 'SHARE_EXPIRED', 'SHARE_REVOKED', 'SHARE_LOGIN_REQUIRED',
+  'AI_DISABLED', 'SERVICE_BUDGET', 'MEMBER_DAILY_LIMIT', 'AI_FAILED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export interface ApiError { error: { code: string; params?: Record<string, string | number | boolean> } }
@@ -123,6 +124,7 @@ export const runnerCompleteBody = z.object({
   version: z.number().int().min(0),
   result: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('classify'), text: z.string().max(20_000), inputTokens: z.number().int().min(0).optional(), outputTokens: z.number().int().min(0).optional(), model: z.string().max(80).optional(), ms: z.number().int().min(0).optional() }),
+    z.object({ kind: z.literal('answer'), text: z.string().max(20_000), inputTokens: z.number().int().min(0).optional(), outputTokens: z.number().int().min(0).optional(), model: z.string().max(80).optional(), ms: z.number().int().min(0).optional() }),
     z.object({ kind: z.literal('extract'), title: z.string().max(300).optional(), blocks: z.array(z.object({ text: z.string().max(20_000), locator: locator.default({}) })).max(5000) }),
   ]),
 });
@@ -210,3 +212,23 @@ export interface GuestItemDto {
   createdAt: number; hasFile: boolean; sourceUrl: string | null; categoryName: string | null; categoryColor: string | null;
 }
 export interface GuestSearchHitDto { item: GuestItemDto; evidence: z.infer<typeof searchHitDto>['evidence'] }
+
+// ── 요약 답변 (FR-20) ──
+export const answerBody = z.object({
+  q: z.string().trim().min(1).max(500),
+  locale: z.string().max(10).optional(),
+  /** 구독 러너를 기다리지 않고 무료 AI로 바로 */
+  prefer: z.literal('workers-ai').optional(),
+  kind: z.string().max(80).optional(),
+  from: z.number().int().optional(),
+  to: z.number().int().optional(),
+  category: z.string().max(64).optional(),
+  tag: z.string().max(40).optional(),
+}).strict();
+export type AnswerBody = z.infer<typeof answerBody>;
+export interface AnswerSourceDto { n: number; chunkId: string; itemId: string; title: string; locator: z.infer<typeof locator>; snippet: string }
+export type AnswerDto =
+  | { status: 'done'; answer: string; citations: number[]; sources: AnswerSourceDto[]; provider: string; model: string; cached: boolean; inputTokens: number; outputTokens: number }
+  | { status: 'pending'; jobId: string; sources: AnswerSourceDto[] }
+  | { status: 'no_sources'; sources: [] };
+export type AnswerJobDto = { status: 'pending' | 'failed' } | Omit<Extract<AnswerDto, { status: 'done' }>, 'sources'>;

@@ -84,10 +84,13 @@ export async function applyClassification(d: Pick<ClassifyDeps, 'items' | 'categ
   return { ...item, ...patch };
 }
 
-async function decideRoute(d: ClassifyDeps, user: User, purpose: 'classify' | 'answer', estimate: number): Promise<AiRoute> {
+/** AI 경로 정하기 (설계서 12장 표). mode를 주면 사용자 설정 대신 그것으로 (답변의 "무료 AI로 바로 답하기") */
+export async function decideAiRoute(d: Pick<ClassifyDeps, 'counters' | 'settings' | 'presence' | 'quota' | 'clock'>, user: User, purpose: 'classify' | 'answer', estimate: number, modeOverride?: AiMode): Promise<AiRoute> {
   const now = d.clock.now();
   const day = utcDay(now);
-  const [service, mine, aiSetting, online, mode] = await Promise.all([d.counters.get(day, '*'), d.counters.get(day, user.id), d.settings.get(SETTING.aiEnabled), d.presence.isOnline(now), getAiMode(d, user.id)]);
+  const [service, mine, aiSetting, online, saved] = await Promise.all([d.counters.get(day, '*'), d.counters.get(day, user.id), d.settings.get(SETTING.aiEnabled), d.presence.isOnline(now), getAiMode(d, user.id)]);
+  // 사용자가 AI를 껐으면 바꿔 부를 수 없다
+  const mode = saved === 'off' ? 'off' : modeOverride ?? saved;
   return routeAi({
     purpose, role: user.role, runnerOnline: online, aiEnabled: aiSetting !== 'false', mode,
     llmAllowed: d.quota.canUseLlm({ role: user.role, serviceNeuronsToday: service.neurons, estimatedNeurons: estimate, memberCallsToday: mine.aiCalls }),
@@ -123,7 +126,7 @@ export async function runClassifyJob(d: ClassifyDeps, job: Job): Promise<Classif
   const prompt = buildClassifyPrompt({ locale: user.locale, fileName: item.fileName, kind: item.kind, text: input, categories: cats });
   // 넉넉하게 어림한다(입력은 상한 2,000토큰으로): 어림이 실제보다 작으면 예산을 넘을 수 있다
   const estimate = estimateNeurons(d.memberModel.provider === 'workers-ai' ? '@cf/qwen/qwen3-30b-a3b-fp8' : 'x', Math.max(estimateTokens(prompt.system + prompt.prompt), LIMITS.classifyInputTokens), LIMITS.outputTokens);
-  const route = await decideRoute(d, user, 'classify', estimate);
+  const route = await decideAiRoute(d, user, 'classify', estimate);
 
   if (route.route === 'runner') {
     // 러너가 임대해 가도록 둔다 (클라우드는 손대지 않음)

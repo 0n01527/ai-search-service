@@ -1,14 +1,14 @@
 import { asChunkId, asItemId, asJobId, asUserId, completeRunnerTask, failRunnerTask, leaseRunnerTasks, runnerBlob, LIMITS } from '@dmi/core';
 import type { Job, RunnerDeps } from '@dmi/core';
 import { aChunk, anItem, aUser, fixedClock, sequentialIds } from '@dmi/core/testing';
-import { memorySettings, memoryBlobs, memoryCategories, memoryChunks, memoryDailyCounters, memoryItems, memoryJobs, memoryKeywordIndex, memoryPresence, memoryUsage, memoryUsers } from '@dmi/adapters-local';
+import { memorySettings, memoryBlobs, memoryCategories, memoryChunks, memoryDailyCounters, memoryItems, memoryJobs, memoryKeywordIndex, memoryPresence, memoryUsage, memoryUsers, memoryAnswers } from '@dmi/adapters-local';
 
 const O = asUserId('owner'), M = asUserId('member');
 const job = (id: string, user: typeof O, kind: Job['kind']): Job => ({ id: asJobId(`${id}:${kind}:0`), userId: user, itemId: asItemId(id), kind, status: 'queued', attempts: 0, runAfter: 0, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: 0 });
 
 async function setup() {
   const items = memoryItems();
-  const d: RunnerDeps = { items, chunks: memoryChunks(), users: memoryUsers(), categories: memoryCategories(items), keywordIndex: memoryKeywordIndex(), blobs: memoryBlobs(), jobs: memoryJobs(), usage: memoryUsage(), counters: memoryDailyCounters(), presence: memoryPresence(), settings: memorySettings(), ids: sequentialIds('c'), clock: fixedClock() };
+  const d: RunnerDeps = { answers: memoryAnswers(), items, chunks: memoryChunks(), users: memoryUsers(), categories: memoryCategories(items), keywordIndex: memoryKeywordIndex(), blobs: memoryBlobs(), jobs: memoryJobs(), usage: memoryUsage(), counters: memoryDailyCounters(), presence: memoryPresence(), settings: memorySettings(), ids: sequentialIds('c'), clock: fixedClock() };
   await d.users.create(aUser({ id: O, role: 'owner', email: 'o@x.com' }));
   await d.users.create(aUser({ id: M, role: 'member', email: 'm@x.com' }));
   await items.create(anItem({ id: asItemId('o1'), userId: O, fileName: '소켓.pdf', status: 'awaiting_ai' }));

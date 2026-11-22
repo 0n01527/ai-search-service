@@ -109,7 +109,7 @@ describe('PromptBuilder', () => {
     expect(p.prompt).toContain('existing categories: 수업');
   });
   it('답변 근거는 최대 8개, 번호를 붙인다', () => {
-    const src = selectAnswerSources(Array.from({ length: 12 }, (_, i) => ({ chunkId: `c${i}`, title: `t${i}`, locator: 'p.1', text: '짧은 근거' })));
+    const src = selectAnswerSources(Array.from({ length: 12 }, (_, i) => ({ chunkId: `c${i}`, itemId: `i${i}`, title: `t${i}`, locator: 'p.1', text: '짧은 근거' })));
     expect(src).toHaveLength(8);
     expect(src.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     const p = buildAnswerPrompt({ locale: 'en', question: 'what?', sources: src });

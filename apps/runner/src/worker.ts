@@ -6,8 +6,10 @@ import type { ClaudeResult } from './claude';
 
 export interface RunnerDepsLocal {
   api: RunnerApi;
-  claude: (a: { system: string; prompt: string }) => Promise<ClaudeResult>;
+  /** model을 주면 그 모델로 (답변은 상위 모델) */
+  claude: (a: { system: string; prompt: string; model?: string }) => Promise<ClaudeResult>;
   log: (msg: string) => void;
+  answerModel?: string;
 }
 
 /** 노드에서 쓰는 추출기: 브라우저가 못 읽은 HWP 등을 러너가 대신 읽는다 */
@@ -28,6 +30,11 @@ export async function handleTask(d: RunnerDepsLocal, t: RunnerTask): Promise<'do
       const r = await d.claude({ system: t.system, prompt: t.prompt });
       await d.api.complete(t, { kind: 'classify', text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens, model: r.model, ms: r.ms });
       d.log(`분류 완료 ${t.jobId} (${r.inputTokens}+${r.outputTokens} 토큰, ${r.ms}ms)`);
+    } else if (t.kind === 'answer') {
+      // 사람이 기다리는 요약 답변: 분류보다 상위 모델로 (설계 D-28)
+      const r = await d.claude({ system: t.system, prompt: t.prompt, model: d.answerModel });
+      await d.api.complete(t, { kind: 'answer', text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens, model: r.model, ms: r.ms });
+      d.log(`답변 완료 ${t.jobId} (${r.inputTokens}+${r.outputTokens} 토큰, ${r.ms}ms)`);
     } else {
       const bytes = await d.api.blob(t.jobId);
       const ex = await nodeExtractors.extract(bytes, t.fileName, t.mime);

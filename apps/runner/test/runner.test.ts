@@ -43,6 +43,13 @@ describe('러너 일감 처리', () => {
     expect(done[0]).toMatchObject({ kind: 'classify', inputTokens: 900 });
     expect(done[1]).toMatchObject({ kind: 'extract', title: '운영체제 과제 안내' });
   });
+  it('답변은 상위 모델로 부르고 결과를 그대로 보고한다', async () => {
+    const { api, done } = fakeApi([{ jobId: asJobId('ans:1'), version: 1, kind: 'answer', system: 's', prompt: 'question: 소켓', locale: 'ko' }]);
+    const models: (string | undefined)[] = [];
+    await tick({ api, log: () => {}, answerModel: 'sonnet', claude: async (a) => { models.push(a.model); return { text: '{"answer":"답 [1]","citations":[1]}', inputTokens: 10, outputTokens: 5, model: a.model ?? 'haiku', ms: 3 }; } });
+    expect(models).toEqual(['sonnet']);
+    expect(done[0]).toMatchObject({ kind: 'answer', text: '{"answer":"답 [1]","citations":[1]}', model: 'sonnet' });
+  });
   it('claude가 실패하면 서버에 실패를 알린다', async () => {
     const { api, failed } = fakeApi([]);
     const r = await handleTask({ api, log: () => {}, claude: async () => { throw new Error('claude 없음'); } }, { jobId: asJobId('x'), version: 0, kind: 'classify', system: '', prompt: '', locale: 'ko' });

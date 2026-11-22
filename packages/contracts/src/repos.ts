@@ -1,5 +1,5 @@
 import { asCategoryId, asChunkId, asItemId, asShareId, asUserId } from '@dmi/core';
-import type { CategoryRepository, ChunkRepository, InviteRepository, ItemRepository, SessionRepository, Share, ShareRepository, UserRepository } from '@dmi/core';
+import type { AnswerStore, StoredAnswer, CategoryRepository, ChunkRepository, InviteRepository, ItemRepository, SessionRepository, Share, ShareRepository, UserRepository } from '@dmi/core';
 import { aCategory, aChunk, anItem, aUser } from '@dmi/core/testing';
 
 const A = asUserId('u_a');
@@ -225,6 +225,22 @@ export function shareRepositoryContract(name: string, make: () => Promise<ShareR
       expect((await r.get(A, asShareId('s1')))?.revokedAt).toBe(5);
       await r.deleteByOwner(A);
       expect(await r.listByOwner(A)).toEqual([]);
+    });
+  });
+}
+
+export function answerStoreContract(name: string, make: () => Promise<AnswerStore>) {
+  describe(`AnswerStore 계약: ${name}`, () => {
+    it('키로 저장·조회하고, 다른 사용자 것은 보이지 않는다', async () => {
+      const s = await make();
+      const a: StoredAnswer = { key: 'ans:1', userId: A, answer: 'UDP는 경계가 있다 [1]', citations: [1], chunkIds: ['c1', 'c2'], locale: 'ko', provider: 'runner', model: 'sonnet', inputTokens: 900, outputTokens: 120, createdAt: 5 };
+      await s.put(a);
+      expect(await s.get(A, 'ans:1')).toEqual(a);
+      expect(await s.get(B, 'ans:1')).toBeNull();
+      await s.put({ ...a, answer: '바뀐 답' });
+      expect((await s.get(A, 'ans:1'))?.answer).toBe('바뀐 답');
+      await s.deleteByUser(A);
+      expect(await s.get(A, 'ans:1')).toBeNull();
     });
   });
 }

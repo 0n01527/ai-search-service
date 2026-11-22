@@ -1,7 +1,7 @@
 /** 메모리 어댑터: 테스트·로컬 시연용. 모든 계약을 통과해야 한다 (P4) */
 import { classifyByRules, cosine, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
-  BlobStorage, Share, ShareRepository, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
+  AnswerStore, StoredAnswer, BlobStorage, Share, ShareRepository, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
   ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
   UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, ItemLink, ItemLinks, RateLimiter, SettingsStore, DailyCounters, DailyField, LanguageModel, ItemKind,
 } from '@dmi/core';
@@ -340,5 +340,14 @@ export function memoryShares(): ShareRepository {
     async listByOwner(o) { return [...m.values()].filter((s) => s.ownerId === o).sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1)).map(copy); },
     async revoke(o, id, at) { const s = m.get(id); if (!s || s.ownerId !== o || s.revokedAt !== null) return false; m.set(id, { ...s, revokedAt: at }); return true; },
     async deleteByOwner(o) { for (const [k, s] of m) if (s.ownerId === o) m.delete(k); },
+  };
+}
+
+export function memoryAnswers(): AnswerStore {
+  const m = new Map<string, StoredAnswer>();
+  return {
+    async get(u, k) { const a = m.get(k); return a && a.userId === u ? clone(a) : null; },
+    async put(a) { m.set(a.key, clone(a)); },
+    async deleteByUser(u) { for (const [k, a] of m) if (a.userId === u) m.delete(k); },
   };
 }

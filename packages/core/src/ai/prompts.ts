@@ -73,6 +73,7 @@ export function buildClassifyPrompt(a: { locale: Locale; fileName: string; kind:
 export interface AnswerSource {
   n: number;
   chunkId: string;
+  itemId: string;
   title: string;
   locator: string;
   text: string;

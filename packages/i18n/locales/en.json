@@ -364,5 +364,9 @@
   "share.guest.showAll": "Show all",
   "share.guest.noResults": "Nothing in this share matches. Try other words.",
   "share.guest.emptyCategory": "This category has no items yet.",
-  "share.guest.back": "Back to the shared list"
+  "share.guest.back": "Back to the shared list",
+  "errors.AI_DISABLED": "AI processing is turned off. Turn it on in Settings to get summarized answers.",
+  "errors.SERVICE_BUDGET": "Today's free AI budget for the service is used up. Search still works, and answers are back tomorrow.",
+  "errors.MEMBER_DAILY_LIMIT": "You've used AI {limit} times today. Search still works, and you can use AI again tomorrow.",
+  "errors.AI_FAILED": "The AI couldn't produce a proper answer. Please try again in a moment."
 }

@@ -54,3 +54,7 @@
 - [ ] 배포 주소로 `python3 scripts/e2e/must.py https://<주소>` (가짜 API 대신 실제 서버이므로 가입은 실제 초대 코드로: 스크립트의 HOSEO-7K2F를 새 코드로 바꿔 실행)
 - [ ] 실제 20쪽 PDF를 드롭해 "완료"까지 시간 재기 (NFR-02: 60초)
 - [ ] 이 저장소를 노트북의 `0n01527/ai-search-service`에 합치고 push
+
+## Day 40 요약 답변
+- [ ] 러너를 켠 채 소유자로 "소켓 경계 정리해줘" → 러너가 `sonnet`으로 답하는지(`CLAUDE_ANSWER_MODEL`), 같은 질문 두 번째는 캐시로
+- [ ] 러너를 끄고 같은 질문을 조금 바꿔 → Workers AI(qwen3)가 바로 답하는지, 뉴런이 `ai_usage`에 남는지

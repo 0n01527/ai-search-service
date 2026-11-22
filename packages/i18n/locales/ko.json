@@ -364,5 +364,9 @@
   "share.guest.showAll": "전체 보기",
   "share.guest.noResults": "이 공유 안에는 맞는 자료가 없어요. 다른 낱말로 찾아보세요.",
   "share.guest.emptyCategory": "아직 이 카테고리에 자료가 없어요.",
-  "share.guest.back": "공유 목록으로"
+  "share.guest.back": "공유 목록으로",
+  "errors.AI_DISABLED": "AI 처리를 꺼 두었어요. 설정에서 AI 처리 방식을 켜면 요약 답변을 받을 수 있어요.",
+  "errors.SERVICE_BUDGET": "오늘 서비스의 무료 AI 한도를 다 썼어요. 검색은 그대로 되고, 내일 다시 답할 수 있어요.",
+  "errors.MEMBER_DAILY_LIMIT": "오늘 AI를 {limit}번 다 썼어요. 검색은 그대로 되고, 내일 다시 쓸 수 있어요.",
+  "errors.AI_FAILED": "AI가 답을 제대로 만들지 못했어요. 잠시 뒤 다시 해 주세요."
 }

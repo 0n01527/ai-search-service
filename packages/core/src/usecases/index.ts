@@ -12,3 +12,4 @@ export * from './edit';
 export * from './library';
 export * from './universe';
 export * from './share';
+export * from './answer';

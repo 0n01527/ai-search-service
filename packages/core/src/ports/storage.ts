@@ -154,3 +154,23 @@ export interface ShareRepository {
   /** 탈퇴 (Day 47) */
   deleteByOwner(ownerId: UserId): Promise<void>;
 }
+
+/** 요약 답변 캐시 (FR-20): 같은 질문·근거·언어·모델이면 AI를 다시 부르지 않는다 */
+export interface StoredAnswer {
+  key: string;
+  userId: UserId;
+  answer: string;
+  citations: number[];
+  chunkIds: string[];
+  locale: string;
+  provider: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  createdAt: number;
+}
+export interface AnswerStore {
+  get(userId: UserId, key: string): Promise<StoredAnswer | null>;
+  put(a: StoredAnswer): Promise<void>;
+  deleteByUser(userId: UserId): Promise<void>;
+}

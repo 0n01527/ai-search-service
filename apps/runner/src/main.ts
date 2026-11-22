@@ -15,7 +15,11 @@ if (token.length < 32) { console.error('RUNNER_TOKEN(32자 이상)이 필요해�
 
 const api = runnerApi(url, token, runnerId);
 const log = (m: string) => console.log(`[${new Date().toISOString()}] ${m}`);
-const deps = { api, log, claude: (a: { system: string; prompt: string }) => runClaude({ bin: env.CLAUDE_BIN ?? 'claude', model: env.CLAUDE_MODEL ?? 'haiku', ...a }) };
+const deps = {
+  api, log,
+  answerModel: env.CLAUDE_ANSWER_MODEL ?? 'sonnet',
+  claude: (a: { system: string; prompt: string; model?: string }) => runClaude({ bin: env.CLAUDE_BIN ?? 'claude', system: a.system, prompt: a.prompt, model: a.model ?? env.CLAUDE_MODEL ?? 'haiku' }),
+};
 
 let stop = false;
 process.on('SIGINT', () => { stop = true; });

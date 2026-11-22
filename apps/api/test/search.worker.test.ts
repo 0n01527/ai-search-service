@@ -46,3 +46,19 @@ describe('GET /api/search (실제 D1 FTS5 + d1-brute 벡터)', () => {
     cookie = save;
   });
 });
+
+describe('POST /api/answer (FR-20, 로컬 규칙 모델)', () => {
+  it('찾은 근거로 답하고 같은 질문은 캐시로', async () => {
+    const r = await call('/api/answer', { q: 'UDP 소켓 경계 정리해줘' });
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ status: 'done', cached: false, provider: 'rules', citations: [1] });
+    expect(r.json.sources[0]).toMatchObject({ n: 1, title: 'udp.txt', locator: { page: 2 } });
+    const again = await call('/api/answer', { q: 'UDP 소켓 경계 정리해줘?' });
+    expect(again.json).toMatchObject({ status: 'done', cached: true });
+  });
+  it('근거가 없으면 no_sources, 잘못된 본문은 400', async () => {
+    expect((await call('/api/answer', { q: '양자역학 파동함수' })).json).toEqual({ status: 'no_sources', sources: [] });
+    expect((await call('/api/answer', { q: '' })).status).toBe(400);
+    expect((await call('/api/jobs/nope')).status).toBe(404);
+  });
+});

@@ -1,6 +1,6 @@
 import { asCategoryId, asChunkId, asItemId, asJobId, asShareId, asUserId, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
-  BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, CategoryId, DailyCounters, DailyField, Item, ItemKind, ItemLinks, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Share, ShareRepository, UsageLedger,
+  AnswerStore, StoredAnswer, BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, CategoryId, DailyCounters, DailyField, Item, ItemKind, ItemLinks, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Share, ShareRepository, UsageLedger,
 } from '@dmi/core';
 
 type Row = Record<string, unknown>;
@@ -348,5 +348,20 @@ export function d1Shares(db: D1Database): ShareRepository {
     async listByOwner(o) { const { results } = await db.prepare('SELECT * FROM shares WHERE owner_id = ? ORDER BY created_at DESC, id DESC').bind(o).all<Row>(); return results.map(shareFrom); },
     async revoke(o, id, at) { const r = await db.prepare('UPDATE shares SET revoked_at = ? WHERE owner_id = ? AND id = ? AND revoked_at IS NULL').bind(at, o, id).run(); return (r.meta.changes ?? 0) > 0; },
     async deleteByOwner(o) { await db.prepare('DELETE FROM shares WHERE owner_id = ?').bind(o).run(); },
+  };
+}
+
+export function d1Answers(db: D1Database): AnswerStore {
+  const from = (r: Row): StoredAnswer => ({
+    key: String(r.cache_key), userId: asUserId(String(r.user_id)), answer: String(r.answer), citations: j<number[]>(r.citations, []), chunkIds: j<string[]>(r.chunk_ids, []),
+    locale: String(r.locale), provider: String(r.provider), model: String(r.model ?? ''), inputTokens: Number(r.input_tokens ?? 0), outputTokens: Number(r.output_tokens ?? 0), createdAt: Number(r.created_at),
+  });
+  return {
+    async get(u, k) { const r = await db.prepare('SELECT * FROM answers WHERE user_id = ? AND cache_key = ?').bind(u, k).first<Row>(); return r ? from(r) : null; },
+    async put(a) {
+      await db.prepare('INSERT OR REPLACE INTO answers (cache_key, user_id, answer, citations, chunk_ids, locale, provider, model, input_tokens, output_tokens, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(a.key, a.userId, a.answer, JSON.stringify(a.citations), JSON.stringify(a.chunkIds), a.locale, a.provider, a.model, a.inputTokens, a.outputTokens, a.createdAt).run();
+    },
+    async deleteByUser(u) { await db.prepare('DELETE FROM answers WHERE user_id = ?').bind(u).run(); },
   };
 }
