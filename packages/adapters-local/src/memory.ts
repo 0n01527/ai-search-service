@@ -227,6 +227,7 @@ export function memoryVectorIndex(): VectorIndex {
       for (const r of space(u).values()) if (!kind || r.kind === kind) hits.push({ id: r.id, itemId: r.itemId, kind: r.kind, score: cosine(vec, r.vector) });
       return hits.sort((a, b) => b.score - a.score).slice(0, topK);
     },
+    async count(u) { return space(u).size; },
     async getItemVectors(u, ids) {
       const s = space(u);
       const out = new Map<ItemId, Float32Array>();
@@ -275,3 +276,5 @@ export function memoryDailyCounters(): DailyCounters {
     async get(day, u) { return { ...(m.get(`${day}|${u}`) ?? zero()) }; },
   };
 }
+
+export { hashEmbedder } from '@dmi/core/testing';

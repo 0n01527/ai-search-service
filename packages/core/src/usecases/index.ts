@@ -2,3 +2,4 @@ export * from './auth';
 export * from './admin';
 export * from './ingest';
 export * from './url';
+export * from './embed';

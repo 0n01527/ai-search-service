@@ -14,3 +14,12 @@
 ## Day 17 확인 (URL 수집)
 
 - 클라우드 작업 공간은 외부 사이트에 나갈 수 없어 가짜 응답으로만 시험했다. 노트북 `wrangler dev`에서 실제 기사 링크(네이버 뉴스, 티스토리, 위키백과 등 3~4개)를 붙여넣어 제목·본문이 잡히는지 본다.
+
+## Day 18 확인 (임베딩·Vectorize)
+
+1. 인덱스와 메타데이터 색인 만들기 (메타데이터 색인은 벡터를 넣기 전에):
+   `npx wrangler vectorize create chunks-eg2-256 --dimensions=256 --metric=cosine`
+   `npx wrangler vectorize create-metadata-index chunks-eg2-256 --property-name=kind --type=string`
+2. 배포 뒤 20쪽 PDF 하나를 넣고 `ai_usage`의 neurons를 본다(설계 추정: 약 2뉴런).
+   `npx wrangler d1 execute dropmyinfo --remote --command "SELECT purpose, input_tokens, neurons FROM ai_usage ORDER BY created_at DESC LIMIT 5"`
+3. Vectorize 쓰기는 비동기라 넣고 몇 초 뒤부터 의미 검색에 잡히는지 확인한다.

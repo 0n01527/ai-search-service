@@ -85,9 +85,9 @@ export class IngestQueue {
       }
       if (pre.error) throw new ApiError(pre.error.code, pre.error.params ?? {});
       const first = prepared.chunks.slice(0, LIMITS.chunksPerRequest);
-      const r = await this.api.items.create({ meta: prepared.meta, chunks: first, storeOriginal: prepared.storeOriginal });
+      const r = await this.api.items.create({ meta: { ...prepared.meta, chunkCount: prepared.chunks.length }, chunks: first, storeOriginal: prepared.storeOriginal });
       for (let start = first.length; start < prepared.chunks.length; start += LIMITS.chunksPerRequest) {
-        await this.api.items.appendChunks(r.item.id, start, prepared.chunks.slice(start, start + LIMITS.chunksPerRequest));
+        await this.api.items.appendChunks(r.item.id, start, prepared.chunks.slice(start, start + LIMITS.chunksPerRequest), prepared.chunks.length);
       }
       if (r.needsFile && src.type === 'file') await this.api.items.uploadFile(r.item.id, src.file);
       this.onItemChange();

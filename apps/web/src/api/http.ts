@@ -31,7 +31,7 @@ export function httpApiClient(base = ''): ApiClient {
     items: {
       precheck: (a) => call('/api/items/precheck', { method: 'POST', body: JSON.stringify(a) }),
       create: (a) => call('/api/items', { method: 'POST', body: JSON.stringify(a) }),
-      appendChunks: async (id, start, chunks) => { await call(`/api/items/${encodeURIComponent(id)}/chunks`, { method: 'POST', body: JSON.stringify({ start, chunks }) }); },
+      appendChunks: async (id, start, chunks, total) => { await call(`/api/items/${encodeURIComponent(id)}/chunks`, { method: 'POST', body: JSON.stringify({ start, chunks, total }) }); },
       uploadFile: async (id, file) => { await call<void>(`/api/items/${encodeURIComponent(id)}/file`, { method: 'PUT', body: file, headers: { 'content-type': file.type || 'application/octet-stream' } }); },
       list: (q = {}) => call(`/api/items?limit=${q.limit ?? 30}${q.cursor ? `&cursor=${encodeURIComponent(q.cursor)}` : ''}`),
       get: async (id) => (await call<{ item: ItemDto }>(`/api/items/${encodeURIComponent(id)}`)).item,

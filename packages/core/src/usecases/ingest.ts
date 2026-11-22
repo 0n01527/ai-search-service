@@ -32,6 +32,8 @@ export interface ItemMeta {
   docDate?: string | null;
   /** 추출을 브라우저가 못 했으면 러너가 다시 시도한다 (HWP 등) */
   needsExtraction?: boolean;
+  /** 조각 전체 수. 첫 요청에 다 못 보내면 나머지가 다 올 때까지 임베딩·분류를 미룬다 */
+  chunkCount?: number;
 }
 export interface ChunkInput {
   text: string;
@@ -76,8 +78,9 @@ export async function createItem(d: IngestDeps, user: User, a: { meta: ItemMeta;
   await d.items.create(item);
   await saveChunks(d, user, id, a.chunks, 0);
   const job = (kind: 'embed' | 'classify' | 'extract', k: number) => d.jobs.enqueue({ id: asJobId(`${id}:${kind}:${k}`), userId: user.id, itemId: id, kind, status: 'queued', attempts: 0, runAfter: now, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: now });
+  const waitingForMore = (a.meta.chunkCount ?? 0) > a.chunks.length;
   if (a.meta.needsExtraction) await job('extract', 0);
-  else {
+  else if (!waitingForMore) {
     await job('embed', 0);
     await job('classify', 0);
   }
@@ -95,14 +98,23 @@ async function saveChunks(d: Pick<IngestDeps, 'chunks' | 'keywordIndex'>, user: 
 }
 
 /** 200개가 넘는 긴 문서의 나머지 조각 */
-export async function appendChunks(d: IngestDeps, user: User, itemId: ItemId, a: { start: number; chunks: ChunkInput[] }): Promise<Result<{ count: number }>> {
+export async function appendChunks(d: IngestDeps, user: User, itemId: ItemId, a: { start: number; chunks: ChunkInput[]; total?: number }): Promise<Result<{ count: number; complete: boolean }>> {
   const item = await d.items.get(user.id, itemId);
   if (!item) return err('not_found');
   const tooMany = d.quota.checkChunks(a.chunks.length);
   if (tooMany) return err(tooMany.code, tooMany.params);
   if (a.start < 0 || a.start > 100_000) return err('VALIDATION', { field: 'start' });
   await saveChunks(d, user, itemId, a.chunks, a.start);
-  return ok({ count: a.chunks.length });
+  // 마지막 묶음이 오면 임베딩·분류를 시작한다
+  const complete = a.total !== undefined && a.start + a.chunks.length >= a.total && !item.status.startsWith('awaiting');
+  if (complete) {
+    const now = d.clock.now();
+    for (const kind of ['embed', 'classify'] as const) {
+      if (await d.jobs.get(asJobId(`${itemId}:${kind}:0`))) continue;
+      await d.jobs.enqueue({ id: asJobId(`${itemId}:${kind}:0`), userId: user.id, itemId, kind, status: 'queued', attempts: 0, runAfter: now, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: now });
+    }
+  }
+  return ok({ count: a.chunks.length, complete });
 }
 
 /** 원본 파일을 붙인다. 본문은 스트림으로 바로 저장소에 (Worker 메모리·CPU 절약) */

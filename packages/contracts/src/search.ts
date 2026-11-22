@@ -76,6 +76,10 @@ export function vectorIndexContract(name: string, make: () => Promise<VectorInde
       expect(m.get(asItemId('i1'))?.length).toBe(dimensions);
       expect((await x.getItemVectors(B, [asItemId('i1')])).size).toBe(0);
     });
+    it('사용자별 개수를 센다', async () => {
+      expect(await x.count(A)).toBe(3);
+      expect(await x.count(B)).toBe(1);
+    });
     it('항목 삭제와 사용자 삭제', async () => {
       await x.removeItem(A, asItemId('i1'), ['c1', 'item:i1']);
       expect((await x.query(A, v('경계'), { topK: 5 })).map((h) => h.id)).toEqual(['c2']);

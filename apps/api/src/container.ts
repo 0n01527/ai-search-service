@@ -1,13 +1,39 @@
 /** 조립 루트: 구체 어댑터를 아는 유일한 곳 (P3). 설정(env)으로 어댑터를 고른다 */
-import { d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, htmlRewriterFetcher, kvBlobs, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
+import { d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1BruteForceIndex, htmlRewriterFetcher, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
 import { createQuotaPolicy } from '@dmi/core';
+import type { Embedder, VectorIndex } from '@dmi/core';
+import { hashEmbedder } from '@dmi/adapters-local';
+import type { AiBinding, VectorizeLike } from '@dmi/adapters-cloudflare';
 import type { Deps } from './deps';
 
 export interface WorkerEnv {
   DB: D1Database;
   BLOBS: KVNamespace;
+  AI?: AiBinding;
+  VECTORS?: VectorizeLike;
+  /** 'workers-ai:<모델>:<차원>' 또는 로컬 'hash:<차원>' */
+  EMBEDDER?: string;
+  /** 'vectorize' 또는 로컬 'd1-brute' */
+  VECTOR_INDEX?: string;
   PBKDF2_ITERATIONS?: string;
   [k: string]: unknown;
+}
+
+/** 설정 문자열로 임베더를 고른다: 모델을 바꾸려면 wrangler.jsonc의 EMBEDDER만 바꾼다 (P6) */
+export function pickEmbedder(env: WorkerEnv): Embedder {
+  const [kind, a, b] = (env.EMBEDDER ?? 'hash:256').split(':');
+  if (kind === 'workers-ai') {
+    if (!env.AI) throw new Error('AI 바인딩 없음');
+    return workersAiEmbedder(env.AI, a, Number(b ?? 256));
+  }
+  return hashEmbedder(Number(a ?? 256));
+}
+export function pickVectorIndex(env: WorkerEnv): VectorIndex {
+  if (env.VECTOR_INDEX === 'vectorize') {
+    if (!env.VECTORS) throw new Error('VECTORS 바인딩 없음');
+    return vectorizeIndex(env.VECTORS, env.DB);
+  }
+  return d1BruteForceIndex(env.DB);
 }
 
 export function buildDeps(raw: Record<string, unknown>): Deps {
@@ -31,5 +57,8 @@ export function buildDeps(raw: Record<string, unknown>): Deps {
     counters: d1DailyCounters(env.DB),
     quota: createQuotaPolicy(),
     pages: htmlRewriterFetcher(),
+    vectors: pickVectorIndex(env),
+    embedder: pickEmbedder(env),
+    usage: d1Usage(env.DB),
   };
 }

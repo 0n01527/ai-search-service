@@ -48,7 +48,7 @@ export function createQuotaPolicy(limits: Limits = LIMITS): QuotaPolicy {
       return { ok: true };
     },
     canEmbed({ serviceNeuronsToday, estimatedNeurons }) {
-      return serviceNeuronsToday + estimatedNeurons <= limits.neuronBudget;
+      return serviceNeuronsToday < limits.neuronBudget && serviceNeuronsToday + estimatedNeurons <= limits.neuronBudget;
     },
   };
 }

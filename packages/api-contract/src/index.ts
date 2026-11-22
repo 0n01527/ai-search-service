@@ -69,10 +69,11 @@ export const itemMeta = z.object({
   textLength: z.number().int().min(0),
   docDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).nullable().optional(),
   needsExtraction: z.boolean().optional(),
+  chunkCount: z.number().int().min(0).max(100_000).optional(),
 });
 export const precheckBody = z.object({ sha256: itemMeta.shape.sha256, size: itemMeta.shape.size, storeOriginal: z.boolean().default(true) });
 export const createItemBody = z.object({ meta: itemMeta, chunks: z.array(chunkInput).max(200), storeOriginal: z.boolean().default(true) });
-export const appendChunksBody = z.object({ start: z.number().int().min(0), chunks: z.array(chunkInput).max(200) });
+export const appendChunksBody = z.object({ start: z.number().int().min(0), chunks: z.array(chunkInput).max(200), total: z.number().int().min(0).optional() });
 export const itemStatus = z.enum(['processing', 'awaiting_extract', 'awaiting_ai', 'ready', 'failed']);
 export const itemDto = z.object({
   id: z.string(), kind: itemKind, title: z.string(), fileName: z.string(), mime: z.string(), size: z.number(), status: itemStatus,

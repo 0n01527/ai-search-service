@@ -31,6 +31,8 @@ export interface VectorIndex {
   removeUser(userId: UserId): Promise<void>;
   query(userId: UserId, vector: Float32Array, opts: { topK: number; kind?: 'chunk' | 'item' }): Promise<VectorHit[]>;
   getItemVectors(userId: UserId, itemIds: ItemId[]): Promise<Map<ItemId, Float32Array>>;
+  /** 사용자가 가진 벡터 수 (한도 계산) */
+  count(userId: UserId): Promise<number>;
 }
 
 export type { Locator };

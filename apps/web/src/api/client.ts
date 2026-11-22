@@ -10,7 +10,7 @@ export interface ApiClient {
   items: {
     precheck(a: { sha256: string; size: number; storeOriginal: boolean }): Promise<{ duplicate: ItemDto | null; error: { code: string; params?: Record<string, string | number | boolean> } | null }>;
     create(a: { meta: ItemMetaDto; chunks: ChunkInputDto[]; storeOriginal: boolean }): Promise<{ item: ItemDto; duplicate: boolean; needsFile: boolean }>;
-    appendChunks(id: string, start: number, chunks: ChunkInputDto[]): Promise<void>;
+    appendChunks(id: string, start: number, chunks: ChunkInputDto[], total?: number): Promise<void>;
     uploadFile(id: string, file: Blob): Promise<void>;
     list(q?: { limit?: number; cursor?: string | null }): Promise<{ items: ItemDto[]; nextCursor: string | null }>;
     get(id: string): Promise<ItemDto>;

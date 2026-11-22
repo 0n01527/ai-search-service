@@ -26,5 +26,6 @@ export interface LanguageModel {
 /** 임베딩 포트. space가 다르면 같은 인덱스에 섞지 않는다 */
 export interface Embedder {
   readonly space: { model: string; dimensions: number };
-  embed(texts: string[], purpose: 'query' | 'document'): Promise<{ vectors: Float32Array[]; neurons: number }>;
+  /** 문서는 제목을 함께 주면 모델 접두사(title: … | text: …)에 쓴다 */
+  embed(texts: string[], purpose: 'query' | 'document', opts?: { titles?: string[] }): Promise<{ vectors: Float32Array[]; neurons: number; inputTokens?: number }>;
 }

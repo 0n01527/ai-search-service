@@ -52,7 +52,7 @@ describe('업로드 (FR-05·06·13)', () => {
     const r = await createItem(d, owner, { meta: meta(), chunks, storeOriginal: false });
     if (!r.ok) throw new Error();
     const more = await appendChunks(d, owner, r.value.item.id, { start: 2, chunks: [{ text: '세 번째 조각', locator: { page: 3 } }] });
-    expect(more.ok).toBe(true);
+    expect(more.ok && more.value.complete).toBe(false);
     expect((await d.chunks.listByItem(owner.id, r.value.item.id)).map((c) => c.ord)).toEqual([0, 1, 2]);
     expect((await appendChunks(d, member, r.value.item.id, { start: 3, chunks: [] })).ok).toBe(false);
   });
@@ -74,5 +74,17 @@ describe('업로드 (FR-05·06·13)', () => {
     const r = await createItem(d, owner, { meta: meta({ kind: 'hwp', needsExtraction: true }), chunks: [], storeOriginal: true });
     expect(r.ok && r.value.item.status).toBe('awaiting_extract');
     expect((await d.jobs.list(owner.id, 5)).map((j) => j.kind)).toEqual(['extract']);
+  });
+});
+
+describe('긴 문서는 조각이 다 와야 임베딩·분류', () => {
+  it('chunkCount보다 적게 보내면 작업을 미루고, 마지막 묶음에서 시작', async () => {
+    const d = deps();
+    const r = await createItem(d, owner, { meta: meta({ chunkCount: 3 }), chunks, storeOriginal: false });
+    if (!r.ok) throw new Error();
+    expect(await d.jobs.list(owner.id, 10)).toHaveLength(0);
+    const more = await appendChunks(d, owner, r.value.item.id, { start: 2, chunks: [{ text: '끝', locator: {} }], total: 3 });
+    expect(more.ok && more.value.complete).toBe(true);
+    expect((await d.jobs.list(owner.id, 10)).map((j) => j.kind).sort()).toEqual(['classify', 'embed']);
   });
 });

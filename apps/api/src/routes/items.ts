@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
-import { appendChunks, asItemId, asJobId, attachFile, createItem, LIMITS, precheck, processUrlJob } from '@dmi/core';
+import { appendChunks, asItemId, attachFile, createItem, LIMITS, precheck } from '@dmi/core';
+import { kickItemJobs } from '../jobs';
 import type { Item } from '@dmi/core';
 import { appendChunksBody, createItemBody, itemKind, precheckBody } from '@dmi/api-contract';
 import type { ItemDto } from '@dmi/api-contract';
@@ -28,22 +29,23 @@ export const itemRoutes = new Hono<AppEnv>()
     const r = await createItem(c.get('deps'), c.get('user')!, b.data);
     if (!r.ok) return fail(c, r.error);
     const it = r.value.item;
-    // 링크는 응답을 보낸 뒤 바로 받아 온다 (놓치면 Cron이 다시 잡는다)
-    if (!r.value.duplicate && it.kind === 'url' && it.status === 'awaiting_extract') {
-      const d = c.get('deps');
-      const run = async () => {
-        const job = await d.jobs.claim(asJobId(`${it.id}:extract:0`), { now: d.clock.now(), leaseMs: LIMITS.leaseMs, by: 'api' });
-        if (job) await processUrlJob(d, job);
-      };
-      try { c.executionCtx.waitUntil(run().catch((e) => console.error('[url]', e))); } catch { await run().catch(() => {}); }
+    // 링크 받기·임베딩은 응답을 보낸 뒤 바로 (놓치면 Cron이 다시 잡는다)
+    if (!r.value.duplicate) {
+      const run = kickItemJobs(c.get('deps'), it.id).catch((e) => console.error('[jobs]', e));
+      try { c.executionCtx.waitUntil(run); } catch { await run; }
     }
     return c.json({ item: toItemDto(it), duplicate: r.value.duplicate, needsFile: r.value.needsFile }, r.value.duplicate ? 200 : 202);
   })
   .post('/items/:id/chunks', async (c) => {
     const b = await body(c, appendChunksBody);
     if (!b.ok) return b.res;
-    const r = await appendChunks(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')), b.data);
-    return r.ok ? c.json(r.value) : fail(c, r.error);
+    const id = asItemId(c.req.param('id'));
+    const r = await appendChunks(c.get('deps'), c.get('user')!, id, b.data);
+    if (r.ok && r.value.complete) {
+      const run = kickItemJobs(c.get('deps'), id).catch((e) => console.error('[jobs]', e));
+      try { c.executionCtx.waitUntil(run); } catch { await run; }
+    }
+    return r.ok ? c.json({ count: r.value.count }) : fail(c, r.error);
   })
   // 원본은 multipart가 아니라 본문 그대로 흘려 보낸다: Worker가 파싱하지 않아 CPU 10ms 안에 든다
   .put('/items/:id/file', async (c) => {
