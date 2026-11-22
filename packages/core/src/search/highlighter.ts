@@ -44,3 +44,17 @@ export function highlight(text: string, words: string[], maxLen = 160): { snippe
   const ranges = all.filter((r) => r.start >= start && r.end <= end).map((r) => ({ start: r.start - start, end: r.end - start }));
   return { snippet: text.slice(start, end), ranges, prefix: start > 0, suffix: end < text.length };
 }
+
+/** 키워드 점수: 담은 낱말 수가 먼저, 다음은 등장 횟수 (모든 KeywordIndex 어댑터가 같은 규칙) */
+export function keywordScoreText(text: string, words: string[]): number {
+  const t = text.toLowerCase();
+  let distinct = 0, total = 0;
+  for (const w of words) {
+    const q = w.toLowerCase();
+    if (!q) continue;
+    let k = 0, i = t.indexOf(q);
+    while (i >= 0) { k++; i = t.indexOf(q, i + q.length); }
+    if (k) { distinct++; total += k; }
+  }
+  return distinct ? distinct + Math.min(total, 20) / 100 : 0;
+}

@@ -1,5 +1,6 @@
 /** 조립 루트: 구체 어댑터를 아는 유일한 곳 (P3). 설정(env)으로 어댑터를 고른다 */
-import { d1Invites, d1RateLimiter, d1Sessions, d1Settings, d1Users, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
+import { d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, kvBlobs, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
+import { createQuotaPolicy } from '@dmi/core';
 import type { Deps } from './deps';
 
 export interface WorkerEnv {
@@ -22,5 +23,12 @@ export function buildDeps(raw: Record<string, unknown>): Deps {
     tokens: randomTokens(),
     ids: randomIds(),
     clock: systemClock(),
+    items: d1Items(env.DB),
+    chunks: d1Chunks(env.DB),
+    keywordIndex: d1KeywordIndex(env.DB),
+    blobs: kvBlobs(env.BLOBS),
+    jobs: d1Jobs(env.DB),
+    counters: d1DailyCounters(env.DB),
+    quota: createQuotaPolicy(),
   };
 }

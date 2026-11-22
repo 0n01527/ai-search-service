@@ -30,6 +30,7 @@ export type Limits = typeof LIMITS;
 
 /** 모델별 뉴런 단가 (백만 토큰당) */
 export const NEURON_RATES: Record<string, { input: number; output: number }> = {
+  '@cf/google/embeddinggemma-2': { input: 154.5, output: 0 },
   '@cf/google/embeddinggemma-300m': { input: 154, output: 0 },
   embeddinggemma: { input: 154, output: 0 },
   '@cf/qwen/qwen3-30b-a3b-fp8': { input: 4_625, output: 30_475 },

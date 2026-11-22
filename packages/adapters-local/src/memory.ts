@@ -1,9 +1,9 @@
 /** 메모리 어댑터: 테스트·로컬 시연용. 모든 계약을 통과해야 한다 (P4) */
-import { cosine, decodeCursor, encodeCursor, utcDay } from '@dmi/core';
+import { cosine, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
   BlobStorage, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
   ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
-  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, RateLimiter, SettingsStore,
+  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, RateLimiter, SettingsStore, DailyCounters, DailyField,
 } from '@dmi/core';
 
 const clone = <T>(v: T): T => structuredClone(v);
@@ -118,7 +118,16 @@ export function memoryCategories(items: ReturnType<typeof memoryItems>): Categor
 export function memoryBlobs(): BlobStorage {
   const m = new Map<string, { data: Uint8Array; mime: string }>();
   return {
-    async put(k, d, meta) { m.set(k, { data: new Uint8Array(d), mime: meta.mime }); },
+    async put(k, d, meta) {
+      if (d instanceof Uint8Array) { m.set(k, { data: new Uint8Array(d), mime: meta.mime }); return; }
+      const parts: Uint8Array[] = [];
+      const r = d.getReader();
+      for (;;) { const { done, value } = await r.read(); if (done) break; parts.push(value); }
+      const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
+      let o = 0;
+      for (const p of parts) { out.set(p, o); o += p.length; }
+      m.set(k, { data: out, mime: meta.mime });
+    },
     async get(k) { const v = m.get(k); return v ? { data: new Uint8Array(v.data), mime: v.mime } : null; },
     async delete(k) { m.delete(k); },
   };
@@ -181,20 +190,6 @@ export function memoryUsage(): UsageLedger {
   };
 }
 
-/** 낱말 포함 점수: 담은 낱말 수가 먼저, 다음은 등장 횟수 */
-export function keywordScore(text: string, words: string[]): number {
-  const t = text.toLowerCase();
-  let distinct = 0, total = 0;
-  for (const w of words) {
-    const q = w.toLowerCase();
-    if (!q) continue;
-    let n = 0, i = t.indexOf(q);
-    while (i >= 0) { n++; i = t.indexOf(q, i + q.length); }
-    if (n) { distinct++; total += n; }
-  }
-  return distinct ? distinct + Math.min(total, 20) / 100 : 0;
-}
-
 export function memoryKeywordIndex(): KeywordIndex {
   const m = new Map<string, { userId: UserId; itemId: ItemId; text: string }>();
   return {
@@ -205,7 +200,7 @@ export function memoryKeywordIndex(): KeywordIndex {
       const hits: KeywordHit[] = [];
       for (const [id, c] of m) {
         if (c.userId !== u) continue;
-        const score = keywordScore(c.text, words);
+        const score = keywordScoreText(c.text, words);
         if (score > 0) hits.push({ chunkId: id as KeywordHit['chunkId'], itemId: c.itemId, score });
       }
       return hits.sort((a, b) => b.score - a.score || (a.chunkId < b.chunkId ? -1 : 1)).slice(0, limit);
@@ -258,4 +253,18 @@ export function memoryRateLimiter(): RateLimiter {
 export function memorySettings(initial: Record<string, string> = {}): SettingsStore {
   const m = new Map(Object.entries(initial));
   return { async get(k) { return m.get(k) ?? null; }, async set(k, v) { m.set(k, v); } };
+}
+
+export function memoryDailyCounters(): DailyCounters {
+  const m = new Map<string, Record<DailyField, number>>();
+  const zero = (): Record<DailyField, number> => ({ neurons: 0, aiCalls: 0, kvWrites: 0, uploads: 0 });
+  return {
+    async add(day, u, inc) {
+      const k = `${day}|${u}`;
+      const r = m.get(k) ?? zero();
+      for (const [f, n] of Object.entries(inc) as [DailyField, number][]) r[f] += n;
+      m.set(k, r);
+    },
+    async get(day, u) { return { ...(m.get(`${day}|${u}`) ?? zero()) }; },
+  };
 }

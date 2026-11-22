@@ -1,0 +1,283 @@
+import { asCategoryId, asChunkId, asItemId, asJobId, asUserId, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
+import type {
+  BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, DailyCounters, DailyField, Item, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, UsageLedger,
+} from '@dmi/core';
+
+type Row = Record<string, unknown>;
+const j = <T>(v: unknown, d: T): T => { try { return v === null || v === undefined ? d : (JSON.parse(String(v)) as T); } catch { return d; } };
+const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+/** D1 한 문장에 넣을 수 있는 바인딩은 100개: 나눠서 보낸다 */
+function chunked<T>(xs: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size));
+  return out;
+}
+const marks = (k: number) => Array.from({ length: k }, () => '?').join(',');
+
+const itemFrom = (r: Row): Item => ({
+  id: asItemId(String(r.id)), userId: asUserId(String(r.user_id)), kind: r.kind as Item['kind'], title: String(r.title), fileName: String(r.file_name), mime: String(r.mime),
+  size: Number(r.size), sha256: String(r.sha256), blobKey: (r.blob_key as string | null) ?? null, sourceUrl: (r.source_url as string | null) ?? null, status: r.status as Item['status'],
+  summaryShort: String(r.summary_short), summaryLong: String(r.summary_long), docType: String(r.doc_type), categoryId: r.category_id ? asCategoryId(String(r.category_id)) : null,
+  tags: j(r.tags, []), docDate: (r.doc_date as string | null) ?? null, entities: j(r.entities, []), memo: String(r.memo), userEdited: j(r.user_edited, {}),
+  aiProvider: (r.ai_provider as Item['aiProvider']) ?? null, textLength: Number(r.text_length),
+  layout: r.x === null || r.x === undefined ? null : { x: Number(r.x), y: Number(r.y), z: Number(r.z), x2: Number(r.x2), y2: Number(r.y2) },
+  createdAt: Number(r.created_at), updatedAt: Number(r.updated_at), trashedAt: n(r.trashed_at),
+});
+
+/** Item 필드 → 컬럼 값 */
+function itemCols(p: Partial<Item>): [string, unknown][] {
+  const out: [string, unknown][] = [];
+  const map: Record<string, (v: never) => [string, unknown][]> = {
+    kind: (v) => [['kind', v]], title: (v) => [['title', v]], fileName: (v) => [['file_name', v]], mime: (v) => [['mime', v]], size: (v) => [['size', v]], sha256: (v) => [['sha256', v]],
+    blobKey: (v) => [['blob_key', v]], sourceUrl: (v) => [['source_url', v]], status: (v) => [['status', v]], summaryShort: (v) => [['summary_short', v]], summaryLong: (v) => [['summary_long', v]],
+    docType: (v) => [['doc_type', v]], categoryId: (v) => [['category_id', v]], tags: (v) => [['tags', JSON.stringify(v)]], docDate: (v) => [['doc_date', v]], entities: (v) => [['entities', JSON.stringify(v)]],
+    memo: (v) => [['memo', v]], userEdited: (v) => [['user_edited', JSON.stringify(v)]], aiProvider: (v) => [['ai_provider', v]], textLength: (v) => [['text_length', v]],
+    layout: (v: Item['layout']) => (v ? [['x', v.x], ['y', v.y], ['z', v.z], ['x2', v.x2], ['y2', v.y2]] : [['x', null], ['y', null], ['z', null], ['x2', null], ['y2', null]]),
+    createdAt: (v) => [['created_at', v]], updatedAt: (v) => [['updated_at', v]], trashedAt: (v) => [['trashed_at', v]],
+  };
+  for (const [k, v] of Object.entries(p)) if (v !== undefined && map[k]) out.push(...map[k](v as never));
+  return out;
+}
+
+export function d1Items(db: D1Database): ItemRepository {
+  return {
+    async create(i) {
+      const cols = [['id', i.id], ['user_id', i.userId], ...itemCols(i)];
+      await db.prepare(`INSERT INTO items (${cols.map((c) => c[0]).join(',')}) VALUES (${marks(cols.length)})`).bind(...cols.map((c) => c[1])).run();
+    },
+    async get(u, id) { const r = await db.prepare('SELECT * FROM items WHERE user_id = ? AND id = ?').bind(u, id).first<Row>(); return r ? itemFrom(r) : null; },
+    async getMany(u, ids) {
+      const out: Item[] = [];
+      for (const part of chunked([...new Set(ids)], 90)) {
+        const { results } = await db.prepare(`SELECT * FROM items WHERE user_id = ? AND id IN (${marks(part.length)})`).bind(u, ...part).all<Row>();
+        out.push(...results.map(itemFrom));
+      }
+      const order = new Map(ids.map((id, k) => [id, k]));
+      return out.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    },
+    async findBySha(u, sha) {
+      const r = await db.prepare('SELECT * FROM items WHERE user_id = ? AND sha256 = ? ORDER BY trashed_at IS NOT NULL, created_at LIMIT 1').bind(u, sha).first<Row>();
+      return r ? itemFrom(r) : null;
+    },
+    async update(u, id, p) {
+      const cols = itemCols(p);
+      if (!cols.length) return;
+      await db.prepare(`UPDATE items SET ${cols.map((c) => `${c[0]} = ?`).join(', ')} WHERE user_id = ? AND id = ?`).bind(...cols.map((c) => c[1]), u, id).run();
+    },
+    async delete(u, id) { await db.prepare('DELETE FROM items WHERE user_id = ? AND id = ?').bind(u, id).run(); },
+    async list(u, q) {
+      const where = ['user_id = ?'];
+      const args: unknown[] = [u];
+      where.push(q.trashed ? 'trashed_at IS NOT NULL' : 'trashed_at IS NULL');
+      if (q.categoryId === null) where.push('category_id IS NULL');
+      else if (q.categoryId !== undefined) { where.push('category_id = ?'); args.push(q.categoryId); }
+      if (q.kinds?.length) { where.push(`kind IN (${marks(q.kinds.length)})`); args.push(...q.kinds); }
+      if (q.from !== undefined) { where.push('created_at >= ?'); args.push(q.from); }
+      if (q.to !== undefined) { where.push('created_at <= ?'); args.push(q.to); }
+      if (q.tag) { where.push('EXISTS (SELECT 1 FROM json_each(items.tags) WHERE value = ?)'); args.push(q.tag); }
+      const cur = decodeCursor(q.cursor);
+      if (cur) { where.push('(created_at < ? OR (created_at = ? AND id < ?))'); args.push(cur.createdAt, cur.createdAt, cur.id); }
+      const limit = q.limit ?? 50;
+      const { results } = await db.prepare(`SELECT * FROM items WHERE ${where.join(' AND ')} ORDER BY created_at DESC, id DESC LIMIT ?`).bind(...args, limit + 1).all<Row>();
+      const items = results.slice(0, limit).map(itemFrom);
+      const last = items[items.length - 1];
+      return { items, nextCursor: results.length > limit && last ? encodeCursor(last.createdAt, last.id) : null };
+    },
+    async stats(u) {
+      const r = await db.prepare('SELECT COUNT(*) AS c, COALESCE(SUM(size), 0) AS b FROM items WHERE user_id = ?').bind(u).first<{ c: number; b: number }>();
+      return { count: Number(r?.c ?? 0), bytes: Number(r?.b ?? 0) };
+    },
+    async trashedBefore(at, limit) {
+      const { results } = await db.prepare('SELECT * FROM items WHERE trashed_at IS NOT NULL AND trashed_at < ? ORDER BY trashed_at LIMIT ?').bind(at, limit).all<Row>();
+      return results.map(itemFrom);
+    },
+  };
+}
+
+const chunkFrom = (r: Row): Chunk => ({ id: asChunkId(String(r.id)), itemId: asItemId(String(r.item_id)), userId: asUserId(String(r.user_id)), ord: Number(r.ord), text: String(r.text), locator: j(r.locator, {}) });
+
+export function d1Chunks(db: D1Database): ChunkRepository {
+  return {
+    async insertMany(cs) {
+      // 조각마다 6개 바인딩: 한 문장에 15개씩, 한 번의 batch로
+      const stmts = chunked(cs, 15).map((part) =>
+        db.prepare(`INSERT OR REPLACE INTO chunks (id, item_id, user_id, ord, text, locator) VALUES ${part.map(() => '(?,?,?,?,?,?)').join(',')}`)
+          .bind(...part.flatMap((c) => [c.id, c.itemId, c.userId, c.ord, c.text, JSON.stringify(c.locator)])));
+      if (stmts.length) await db.batch(stmts);
+    },
+    async listByItem(u, it) { const { results } = await db.prepare('SELECT * FROM chunks WHERE user_id = ? AND item_id = ? ORDER BY ord').bind(u, it).all<Row>(); return results.map(chunkFrom); },
+    async getMany(u, ids) {
+      const out: Chunk[] = [];
+      for (const part of chunked([...new Set(ids)], 90)) {
+        const { results } = await db.prepare(`SELECT * FROM chunks WHERE user_id = ? AND id IN (${marks(part.length)})`).bind(u, ...part).all<Row>();
+        out.push(...results.map(chunkFrom));
+      }
+      const order = new Map(ids.map((id, k) => [id, k]));
+      return out.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    },
+    async deleteByItem(u, it) { await db.prepare('DELETE FROM chunks WHERE user_id = ? AND item_id = ?').bind(u, it).run(); },
+  };
+}
+
+/**
+ * D1 키워드 색인. 본문은 chunks 표 하나에 있고 FTS5(trigram)가 트리거로 따라온다.
+ * 그래서 index()는 chunks에 없는 조각만 넣는다. 3글자 미만 낱말은 trigram으로 못 찾아 LIKE로 보완한다 (실험 ①).
+ */
+export function d1KeywordIndex(db: D1Database, opts: { candidates?: number } = {}): KeywordIndex {
+  const cap = opts.candidates ?? 300;
+  return {
+    async index(u, cs) {
+      const stmts = chunked(cs, 15).map((part) =>
+        db.prepare(`INSERT OR IGNORE INTO chunks (id, item_id, user_id, ord, text, locator) VALUES ${part.map(() => '(?,?,?,0,?,\'{}\')').join(',')}`)
+          .bind(...part.flatMap((c) => [c.id, c.itemId, u, c.text])));
+      if (stmts.length) await db.batch(stmts);
+    },
+    async remove(u, it) { await db.prepare('DELETE FROM chunks WHERE user_id = ? AND item_id = ?').bind(u, it).run(); },
+    async search(u, words, limit) {
+      const ws = [...new Set(words.map((w) => w.trim().toLowerCase()).filter(Boolean))].slice(0, 8);
+      if (!ws.length) return [];
+      const long = ws.filter((w) => [...w].length >= 3);
+      const short = ws.filter((w) => [...w].length < 3);
+      const rows = new Map<string, Row>();
+      if (long.length) {
+        const match = long.map((w) => `"${w.replace(/"/g, '""')}"`).join(' OR ');
+        const { results } = await db.prepare(
+          'SELECT c.id, c.item_id, c.text FROM chunks_fts f JOIN chunks c ON c.rowid = f.rowid WHERE chunks_fts MATCH ? AND c.user_id = ? ORDER BY bm25(chunks_fts) LIMIT ?',
+        ).bind(match, u, cap).all<Row>();
+        for (const r of results) rows.set(String(r.id), r);
+      }
+      if (short.length) {
+        const like = short.map(() => "LOWER(text) LIKE ? ESCAPE '\\'").join(' OR ');
+        const { results } = await db.prepare(`SELECT id, item_id, text FROM chunks WHERE user_id = ? AND (${like}) LIMIT ?`)
+          .bind(u, ...short.map((w) => `%${w.replace(/[\\%_]/g, (m) => `\\${m}`)}%`), cap).all<Row>();
+        for (const r of results) rows.set(String(r.id), r);
+      }
+      const hits: KeywordHit[] = [];
+      for (const r of rows.values()) {
+        const score = keywordScoreText(String(r.text), ws);
+        if (score > 0) hits.push({ chunkId: asChunkId(String(r.id)), itemId: asItemId(String(r.item_id)), score });
+      }
+      return hits.sort((a, b) => b.score - a.score || (a.chunkId < b.chunkId ? -1 : 1)).slice(0, limit);
+    },
+  };
+}
+
+const catFrom = (r: Row): Category => ({ id: asCategoryId(String(r.id)), userId: asUserId(String(r.user_id)), name: String(r.name), parentId: r.parent_id ? asCategoryId(String(r.parent_id)) : null, color: String(r.color), createdAt: Number(r.created_at) });
+
+export function d1Categories(db: D1Database): CategoryRepository {
+  return {
+    async list(u) { const { results } = await db.prepare('SELECT * FROM categories WHERE user_id = ? ORDER BY created_at, name').bind(u).all<Row>(); return results.map(catFrom); },
+    async create(c) { await db.prepare('INSERT INTO categories (id, user_id, name, parent_id, color, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(c.id, c.userId, c.name, c.parentId, c.color, c.createdAt).run(); },
+    async rename(u, id, name) { await db.prepare('UPDATE categories SET name = ? WHERE user_id = ? AND id = ?').bind(name, u, id).run(); },
+    async delete(u, id) {
+      await db.batch([
+        db.prepare('UPDATE items SET category_id = NULL WHERE user_id = ? AND category_id = ?').bind(u, id),
+        db.prepare('DELETE FROM categories WHERE user_id = ? AND id = ?').bind(u, id),
+      ]);
+    },
+    async counts(u) {
+      const { results } = await db.prepare('SELECT category_id AS id, COUNT(*) AS c FROM items WHERE user_id = ? AND category_id IS NOT NULL AND trashed_at IS NULL GROUP BY category_id').bind(u).all<Row>();
+      return new Map(results.map((r) => [asCategoryId(String(r.id)), Number(r.c)]));
+    },
+    async moveItems(u, from, to) {
+      const r = await db.prepare('UPDATE items SET category_id = ? WHERE user_id = ? AND category_id = ?').bind(to, u, from).run();
+      return r.meta.changes ?? 0;
+    },
+  };
+}
+
+const jobFrom = (r: Row): Job => ({
+  id: asJobId(String(r.id)), userId: asUserId(String(r.user_id)), itemId: r.item_id ? asItemId(String(r.item_id)) : null, kind: r.kind as Job['kind'], status: r.status as Job['status'],
+  attempts: Number(r.attempts), runAfter: Number(r.run_after), leaseUntil: n(r.lease_until), leasedBy: (r.leased_by as string | null) ?? null, payload: j(r.payload, {}),
+  error: (r.error as string | null) ?? null, version: Number(r.version), createdAt: Number(r.created_at),
+});
+
+/** D1 작업 큐: 임대는 조건부 UPDATE … RETURNING으로 한 번에 (동시에 두 곳이 못 가져간다) */
+export function d1Jobs(db: D1Database): JobQueue {
+  const swap = async (id: string, version: number, set: string, args: unknown[]) => {
+    const r = await db.prepare(`UPDATE jobs SET ${set}, version = version + 1 WHERE id = ? AND version = ?`).bind(...args, id, version).run();
+    return (r.meta.changes ?? 0) > 0;
+  };
+  return {
+    async enqueue(x) {
+      await db.prepare('INSERT INTO jobs (id, user_id, item_id, kind, status, attempts, run_after, lease_until, leased_by, payload, error, version, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(x.id, x.userId, x.itemId, x.kind, x.status, x.attempts, x.runAfter, x.leaseUntil, x.leasedBy, JSON.stringify(x.payload), x.error, x.version, x.createdAt).run();
+    },
+    async lease({ kinds, userIds, now, leaseMs, by, limit }) {
+      const conds = [`status IN ('queued','deferred')`, 'run_after <= ?', `kind IN (${marks(kinds.length)})`];
+      const args: unknown[] = [now, ...kinds];
+      if (userIds) {
+        if (!userIds.length) return [];
+        conds.push(`user_id IN (${marks(userIds.length)})`);
+        args.push(...userIds);
+      }
+      const { results } = await db.prepare(
+        `UPDATE jobs SET status = 'leased', attempts = attempts + 1, lease_until = ?, leased_by = ?, version = version + 1
+         WHERE id IN (SELECT id FROM jobs WHERE ${conds.join(' AND ')} ORDER BY created_at, id LIMIT ?) AND status IN ('queued','deferred')
+         RETURNING *`,
+      ).bind(now + leaseMs, by, ...args, limit).all<Row>();
+      return results.map(jobFrom).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+    },
+    complete: (id, v) => swap(id, v, "status = 'done', lease_until = NULL", []),
+    fail: (id, v, error, retryAt) => (retryAt === null
+      ? swap(id, v, "status = 'failed', error = ?, lease_until = NULL", [error])
+      : swap(id, v, "status = 'queued', error = ?, run_after = ?, lease_until = NULL, leased_by = NULL", [error, retryAt])),
+    defer: (id, v, runAfter) => swap(id, v, "status = 'deferred', run_after = ?, lease_until = NULL, leased_by = NULL", [runAfter]),
+    async releaseExpired(now) {
+      const r = await db.prepare("UPDATE jobs SET status = 'queued', lease_until = NULL, version = version + 1 WHERE status = 'leased' AND lease_until < ?").bind(now).run();
+      return r.meta.changes ?? 0;
+    },
+    async get(id) { const r = await db.prepare('SELECT * FROM jobs WHERE id = ?').bind(id).first<Row>(); return r ? jobFrom(r) : null; },
+    async list(u, limit) { const { results } = await db.prepare('SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?').bind(u, limit).all<Row>(); return results.map(jobFrom); },
+  };
+}
+
+export function d1Usage(db: D1Database): UsageLedger {
+  return {
+    async record(r) {
+      await db.prepare('INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, output_tokens, neurons, ms, day, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        .bind(r.userId, r.provider, r.model, r.purpose, r.inputTokens, r.outputTokens, r.neurons, r.ms, utcDay(r.at), r.at).run();
+    },
+    async daily(day, u) {
+      const r = await db.prepare(`SELECT COUNT(*) AS calls, COALESCE(SUM(neurons),0) AS neurons, COALESCE(SUM(input_tokens),0) AS i, COALESCE(SUM(output_tokens),0) AS o FROM ai_usage WHERE day = ?${u ? ' AND user_id = ?' : ''}`)
+        .bind(...(u ? [day, u] : [day])).first<Row>();
+      return { calls: Number(r?.calls ?? 0), neurons: Number(r?.neurons ?? 0), inputTokens: Number(r?.i ?? 0), outputTokens: Number(r?.o ?? 0) };
+    },
+    async range(u, from, to) {
+      const { results } = await db.prepare(
+        `SELECT day, provider, COUNT(*) AS calls, SUM(input_tokens) AS i, SUM(output_tokens) AS o, SUM(neurons) AS n FROM ai_usage WHERE day BETWEEN ? AND ?${u ? ' AND user_id = ?' : ''} GROUP BY day, provider ORDER BY day, provider`,
+      ).bind(...(u ? [from, to, u] : [from, to])).all<Row>();
+      return results.map((r) => ({ day: String(r.day), provider: String(r.provider), calls: Number(r.calls), inputTokens: Number(r.i), outputTokens: Number(r.o), neurons: Number(r.n) }));
+    },
+  };
+}
+
+const FIELD_COL: Record<DailyField, string> = { neurons: 'neurons', aiCalls: 'ai_calls', kvWrites: 'kv_writes', uploads: 'uploads' };
+export function d1DailyCounters(db: D1Database): DailyCounters {
+  return {
+    async add(day, u, inc) {
+      const fs = (Object.entries(inc) as [DailyField, number][]).filter(([, v]) => v);
+      if (!fs.length) return;
+      const cols = fs.map(([f]) => FIELD_COL[f]);
+      await db.prepare(`INSERT INTO usage_daily (day, user_id, ${cols.join(',')}) VALUES (?, ?, ${marks(cols.length)})
+        ON CONFLICT(day, user_id) DO UPDATE SET ${cols.map((c) => `${c} = ${c} + excluded.${c}`).join(', ')}`).bind(day, u, ...fs.map(([, v]) => v)).run();
+    },
+    async get(day, u) {
+      const r = await db.prepare('SELECT * FROM usage_daily WHERE day = ? AND user_id = ?').bind(day, u).first<Row>();
+      return { neurons: Number(r?.neurons ?? 0), aiCalls: Number(r?.ai_calls ?? 0), kvWrites: Number(r?.kv_writes ?? 0), uploads: Number(r?.uploads ?? 0) };
+    },
+  };
+}
+
+/** 원본 파일: KV `blob/<userId>/<sha256>`, 메타데이터에 MIME (값 최대 25MiB) */
+export function kvBlobs(kv: KVNamespace): BlobStorage {
+  return {
+    async put(key, data, meta) { await kv.put(key, data, { metadata: { mime: meta.mime, size: data instanceof Uint8Array ? data.byteLength : meta.size ?? null } }); },
+    async get(key) {
+      const r = await kv.getWithMetadata<{ mime?: string }>(key, 'arrayBuffer');
+      return r.value ? { data: new Uint8Array(r.value), mime: r.metadata?.mime ?? 'application/octet-stream' } : null;
+    },
+    async delete(key) { await kv.delete(key); },
+  };
+}

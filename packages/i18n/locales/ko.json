@@ -84,5 +84,10 @@
   "admin.inviteLink": "가입 링크",
   "admin.copyCode": "코드 복사",
   "admin.copyLink": "링크 복사",
-  "admin.copied": "복사했어요."
+  "admin.copied": "복사했어요.",
+  "errors.FILE_TOO_LARGE": "파일이 너무 커요. 한 파일은 25MB까지예요.",
+  "errors.STORAGE_QUOTA_EXCEEDED": "저장 공간이 가득 찼어요. 원본 없이 본문만 저장할 수 있어요.",
+  "errors.DAILY_UPLOAD_LIMIT": "오늘 올릴 수 있는 양을 다 썼어요. 내일 다시 올려 주세요.",
+  "errors.TOO_MANY_CHUNKS": "한 번에 보낼 수 있는 조각 수를 넘었어요.",
+  "errors.VECTOR_QUOTA_EXCEEDED": "의미 검색 공간이 가득 찼어요. 키워드 검색은 계속돼요."
 }

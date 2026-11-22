@@ -35,6 +35,7 @@ export const ERROR_CODES = [
   'not_found', 'VALIDATION', 'UNAUTHENTICATED', 'FORBIDDEN', 'CSRF_REJECTED', 'INTERNAL',
   'INVITE_INVALID', 'INVITE_USED', 'INVITE_EXPIRED', 'EMAIL_TAKEN', 'INVALID_EMAIL', 'WEAK_PASSWORD', 'UNSUPPORTED_LOCALE', 'INVALID_NAME',
   'SIGNUP_CLOSED', 'INVALID_CREDENTIALS', 'RATE_LIMITED', 'ACCOUNT_SUSPENDED', 'OWNER_EXISTS',
+  'FILE_TOO_LARGE', 'STORAGE_QUOTA_EXCEEDED', 'DAILY_UPLOAD_LIMIT', 'TOO_MANY_CHUNKS', 'VECTOR_QUOTA_EXCEEDED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export interface ApiError { error: { code: string; params?: Record<string, string | number | boolean> } }
@@ -50,3 +51,35 @@ export const patchAdminSettingsBody = adminSettings.partial().strict();
 export type InviteDto = z.infer<typeof inviteDto>;
 export type MemberDto = z.infer<typeof memberDto>;
 export type AdminSettingsDto = z.infer<typeof adminSettings>;
+
+export const itemKind = z.enum(['pdf', 'doc', 'hwp', 'ppt', 'xls', 'text', 'img', 'url', 'chat', 'mail', 'video']);
+export const locator = z.object({
+  page: z.number().int().min(0).optional(), slide: z.number().int().min(0).optional(), sheet: z.string().max(100).optional(), row: z.number().int().min(0).optional(),
+  section: z.string().max(200).optional(), time: z.string().max(20).optional(), offset: z.number().int().min(0).optional(),
+}).strict();
+export const chunkInput = z.object({ text: z.string().min(1).max(4000), locator: locator.default({}) });
+export const itemMeta = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  mime: z.string().max(150),
+  size: z.number().int().min(0).max(1_000_000_000),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+  kind: itemKind,
+  title: z.string().max(200).optional(),
+  sourceUrl: z.string().url().max(2000).nullable().optional(),
+  textLength: z.number().int().min(0),
+  docDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).nullable().optional(),
+  needsExtraction: z.boolean().optional(),
+});
+export const precheckBody = z.object({ sha256: itemMeta.shape.sha256, size: itemMeta.shape.size, storeOriginal: z.boolean().default(true) });
+export const createItemBody = z.object({ meta: itemMeta, chunks: z.array(chunkInput).max(200), storeOriginal: z.boolean().default(true) });
+export const appendChunksBody = z.object({ start: z.number().int().min(0), chunks: z.array(chunkInput).max(200) });
+export const itemStatus = z.enum(['processing', 'awaiting_extract', 'awaiting_ai', 'ready', 'failed']);
+export const itemDto = z.object({
+  id: z.string(), kind: itemKind, title: z.string(), fileName: z.string(), mime: z.string(), size: z.number(), status: itemStatus,
+  summaryShort: z.string(), summaryLong: z.string(), docType: z.string(), categoryId: z.string().nullable(), tags: z.array(z.string()), docDate: z.string().nullable(),
+  entities: z.array(z.string()), memo: z.string(), sourceUrl: z.string().nullable(), hasFile: z.boolean(), aiProvider: z.string().nullable(),
+  createdAt: z.number(), updatedAt: z.number(), trashedAt: z.number().nullable(),
+});
+export type ItemDto = z.infer<typeof itemDto>;
+export type ItemMetaDto = z.infer<typeof itemMeta>;
+export type ChunkInputDto = z.input<typeof chunkInput>;

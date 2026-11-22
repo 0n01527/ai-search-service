@@ -1,0 +1,118 @@
+import type { Chunk, Item, ItemId, ItemKind, Locator, User } from '../domain/types';
+import { asChunkId, asItemId, asJobId } from '../domain/types';
+import { err, ok } from '../domain/result';
+import type { Result } from '../domain/result';
+import { utcDay } from '../domain/util';
+import type { Clock, IdGenerator } from '../ports/system';
+import type { BlobStorage, ChunkRepository, DailyCounters, ItemRepository, JobQueue } from '../ports/storage';
+import type { KeywordIndex } from '../ports/search';
+import type { QuotaPolicy } from '../policy/quota';
+
+export interface IngestDeps {
+  items: ItemRepository;
+  chunks: ChunkRepository;
+  keywordIndex: KeywordIndex;
+  blobs: BlobStorage;
+  jobs: JobQueue;
+  counters: DailyCounters;
+  quota: QuotaPolicy;
+  ids: IdGenerator;
+  clock: Clock;
+}
+
+export interface ItemMeta {
+  fileName: string;
+  mime: string;
+  size: number;
+  sha256: string;
+  kind: ItemKind;
+  title?: string;
+  sourceUrl?: string | null;
+  textLength: number;
+  docDate?: string | null;
+  /** 추출을 브라우저가 못 했으면 러너가 다시 시도한다 (HWP 등) */
+  needsExtraction?: boolean;
+}
+export interface ChunkInput {
+  text: string;
+  locator: Locator;
+}
+
+export const blobKey = (userId: string, sha256: string) => `blob/${userId}/${sha256}`;
+const chunkId = (itemId: ItemId, ord: number) => asChunkId(`${itemId}:${ord}`);
+
+export async function precheck(d: Pick<IngestDeps, 'items' | 'counters' | 'quota' | 'clock'>, user: User, a: { sha256: string; size: number; storeOriginal: boolean }) {
+  const dup = await d.items.findBySha(user.id, a.sha256);
+  if (dup) return { duplicate: dup, error: null };
+  const used = await d.items.stats(user.id);
+  const today = await d.counters.get(utcDay(d.clock.now()), '*');
+  return { duplicate: null, error: d.quota.checkUpload({ role: user.role, usedBytes: used.bytes, size: a.size, uploadsToday: today.uploads, storeOriginal: a.storeOriginal }) };
+}
+
+/**
+ * 항목 만들기 (FR-05·06·13). 같은 sha256이면 기존 항목을 돌려주고 다시 처리하지 않는다.
+ * 조각은 곧바로 키워드 색인에 들어가 AI 처리 전에도 검색된다. 임베딩·분류는 작업으로 따라온다.
+ */
+export async function createItem(d: IngestDeps, user: User, a: { meta: ItemMeta; chunks: ChunkInput[]; storeOriginal: boolean }): Promise<Result<{ item: Item; duplicate: boolean; needsFile: boolean }>> {
+  const pre = await precheck(d, user, { sha256: a.meta.sha256, size: a.meta.size, storeOriginal: a.storeOriginal });
+  if (pre.duplicate) {
+    // 휴지통에 있던 같은 파일이면 되살린다
+    if (pre.duplicate.trashedAt !== null) await d.items.update(user.id, pre.duplicate.id, { trashedAt: null, updatedAt: d.clock.now() });
+    return ok({ item: { ...pre.duplicate, trashedAt: null }, duplicate: true, needsFile: false });
+  }
+  if (pre.error) return err(pre.error.code, pre.error.params);
+  const tooMany = d.quota.checkChunks(a.chunks.length);
+  if (tooMany) return err(tooMany.code, tooMany.params);
+
+  const now = d.clock.now();
+  const id = asItemId(d.ids.next());
+  const item: Item = {
+    id, userId: user.id, kind: a.meta.kind, title: (a.meta.title ?? '').trim() || a.meta.fileName, fileName: a.meta.fileName, mime: a.meta.mime, size: a.meta.size, sha256: a.meta.sha256,
+    blobKey: a.storeOriginal ? blobKey(user.id, a.meta.sha256) : null, sourceUrl: a.meta.sourceUrl ?? null,
+    status: a.meta.needsExtraction ? 'awaiting_extract' : 'processing',
+    summaryShort: '', summaryLong: '', docType: '', categoryId: null, tags: [], docDate: a.meta.docDate ?? null, entities: [], memo: '', userEdited: {}, aiProvider: null,
+    textLength: a.meta.textLength, layout: null, createdAt: now, updatedAt: now, trashedAt: null,
+  };
+  await d.items.create(item);
+  await saveChunks(d, user, id, a.chunks, 0);
+  const job = (kind: 'embed' | 'classify' | 'extract', k: number) => d.jobs.enqueue({ id: asJobId(`${id}:${kind}:${k}`), userId: user.id, itemId: id, kind, status: 'queued', attempts: 0, runAfter: now, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: now });
+  if (a.meta.needsExtraction) await job('extract', 0);
+  else {
+    await job('embed', 0);
+    await job('classify', 0);
+  }
+  const day = utcDay(now);
+  await d.counters.add(day, '*', { uploads: 1 });
+  await d.counters.add(day, user.id, { uploads: 1 });
+  return ok({ item, duplicate: false, needsFile: a.storeOriginal });
+}
+
+async function saveChunks(d: Pick<IngestDeps, 'chunks' | 'keywordIndex'>, user: User, itemId: ItemId, input: ChunkInput[], start: number) {
+  const cs: Chunk[] = input.map((c, k) => ({ id: chunkId(itemId, start + k), itemId, userId: user.id, ord: start + k, text: c.text, locator: c.locator }));
+  if (!cs.length) return;
+  await d.chunks.insertMany(cs);
+  await d.keywordIndex.index(user.id, cs.map((c) => ({ id: c.id, itemId, text: c.text })));
+}
+
+/** 200개가 넘는 긴 문서의 나머지 조각 */
+export async function appendChunks(d: IngestDeps, user: User, itemId: ItemId, a: { start: number; chunks: ChunkInput[] }): Promise<Result<{ count: number }>> {
+  const item = await d.items.get(user.id, itemId);
+  if (!item) return err('not_found');
+  const tooMany = d.quota.checkChunks(a.chunks.length);
+  if (tooMany) return err(tooMany.code, tooMany.params);
+  if (a.start < 0 || a.start > 100_000) return err('VALIDATION', { field: 'start' });
+  await saveChunks(d, user, itemId, a.chunks, a.start);
+  return ok({ count: a.chunks.length });
+}
+
+/** 원본 파일을 붙인다. 본문은 스트림으로 바로 저장소에 (Worker 메모리·CPU 절약) */
+export async function attachFile(d: IngestDeps, user: User, itemId: ItemId, a: { body: ReadableStream<Uint8Array> | Uint8Array; size: number; mime: string }): Promise<Result<{ blobKey: string }>> {
+  const item = await d.items.get(user.id, itemId);
+  if (!item || !item.blobKey) return err('not_found');
+  if (a.size !== item.size) return err('VALIDATION', { field: 'size' });
+  const q = d.quota.checkUpload({ role: user.role, usedBytes: 0, size: a.size, uploadsToday: 0, storeOriginal: true });
+  if (q?.code === 'FILE_TOO_LARGE') return err(q.code, q.params);
+  await d.blobs.put(item.blobKey, a.body, { mime: item.mime, size: a.size });
+  await d.counters.add(utcDay(d.clock.now()), '*', { kvWrites: 1 });
+  return ok({ blobKey: item.blobKey });
+}

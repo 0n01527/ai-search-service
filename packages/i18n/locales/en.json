@@ -84,5 +84,10 @@
   "admin.inviteLink": "Sign-up link",
   "admin.copyCode": "Copy code",
   "admin.copyLink": "Copy link",
-  "admin.copied": "Copied."
+  "admin.copied": "Copied.",
+  "errors.FILE_TOO_LARGE": "The file is too large. Each file can be up to 25 MB.",
+  "errors.STORAGE_QUOTA_EXCEEDED": "Your storage is full. You can save the text without the original.",
+  "errors.DAILY_UPLOAD_LIMIT": "Today's upload limit is used up. Try again tomorrow.",
+  "errors.TOO_MANY_CHUNKS": "Too many pieces in one request.",
+  "errors.VECTOR_QUOTA_EXCEEDED": "Meaning search space is full. Keyword search still works."
 }

@@ -2,7 +2,8 @@ import type { Category, CategoryId, Chunk, ChunkId, Item, ItemId, Job, JobId, Jo
 
 /** 저장소는 바꾸기 쉬워야 한다: 원본 파일 포트 (KV ↔ R2 ↔ 메모리) */
 export interface BlobStorage {
-  put(key: string, data: Uint8Array, meta: { mime: string }): Promise<void>;
+  /** 스트림이면 Worker가 본문을 메모리에 다 올리지 않고 바로 흘려 넣는다 (CPU 10ms 한도) */
+  put(key: string, data: Uint8Array | ReadableStream<Uint8Array>, meta: { mime: string; size?: number }): Promise<void>;
   get(key: string): Promise<{ data: Uint8Array; mime: string } | null>;
   delete(key: string): Promise<void>;
 }
@@ -114,4 +115,11 @@ export interface RateLimiter {
 export interface SettingsStore {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
+}
+
+/** 하루 합계 (usage_daily). userId '*'는 서비스 전체 */
+export type DailyField = 'neurons' | 'aiCalls' | 'kvWrites' | 'uploads';
+export interface DailyCounters {
+  add(day: string, userId: UserId | '*', inc: Partial<Record<DailyField, number>>): Promise<void>;
+  get(day: string, userId: UserId | '*'): Promise<Record<DailyField, number>>;
 }

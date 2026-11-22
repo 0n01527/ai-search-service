@@ -1,5 +1,5 @@
 import { asItemId, asJobId, asUserId } from '@dmi/core';
-import type { BlobStorage, Job, JobQueue, RateLimiter, SettingsStore, UsageLedger } from '@dmi/core';
+import type { BlobStorage, DailyCounters, Job, JobQueue, RateLimiter, SettingsStore, UsageLedger } from '@dmi/core';
 
 const A = asUserId('u_a');
 const B = asUserId('u_b');
@@ -17,6 +17,14 @@ export function blobStorageContract(name: string, make: () => Promise<BlobStorag
       await s.delete('blob/u_a/abc');
       expect(await s.get('blob/u_a/abc')).toBeNull();
       await s.delete('blob/none');
+    });
+    it('스트림으로도 넣을 수 있다', async () => {
+      const bytes = new Uint8Array(70_000).map((_, i) => i % 251);
+      const stream = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(bytes.slice(0, 30_000)); c.enqueue(bytes.slice(30_000)); c.close(); } });
+      await s.put('blob/u_a/stream', stream, { mime: 'text/plain', size: bytes.length });
+      const got = await s.get('blob/u_a/stream');
+      expect(got?.data.length).toBe(70_000);
+      expect(got?.data[69_999]).toBe(bytes[69_999]);
     });
   });
 }
@@ -146,6 +154,21 @@ export function settingsStoreContract(name: string, make: () => Promise<Settings
       await s.set('signup_open', 'false');
       await s.set('signup_open', 'true');
       expect(await s.get('signup_open')).toBe('true');
+    });
+  });
+}
+
+export function dailyCountersContract(name: string, make: () => Promise<DailyCounters>) {
+  describe(`DailyCounters 계약: ${name}`, () => {
+    it('날짜·사용자별로 더하고, 없으면 0', async () => {
+      const c = await make();
+      expect(await c.get('2026-11-21', '*')).toEqual({ neurons: 0, aiCalls: 0, kvWrites: 0, uploads: 0 });
+      await c.add('2026-11-21', '*', { uploads: 1, kvWrites: 1 });
+      await c.add('2026-11-21', '*', { uploads: 2, neurons: 1.5 });
+      await c.add('2026-11-21', A, { aiCalls: 1 });
+      await c.add('2026-11-22', '*', { uploads: 9 });
+      expect(await c.get('2026-11-21', '*')).toEqual({ neurons: 1.5, aiCalls: 0, kvWrites: 1, uploads: 3 });
+      expect((await c.get('2026-11-21', A)).aiCalls).toBe(1);
     });
   });
 }
