@@ -27,7 +27,8 @@
       ]
     },
     "types": [
-      "vitest/globals"
+      "vitest/globals",
+      "node"
     ]
   },
   "exclude": ["packages/adapters-cloudflare"],

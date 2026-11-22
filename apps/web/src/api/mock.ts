@@ -3,7 +3,7 @@ import type { ApiClient } from './client';
 import { ApiError } from './client';
 
 /** 화면 테스트와 서버 없는 시연용 가짜 API. 실제 API와 같은 오류 코드를 낸다 */
-export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; processMs?: number } = {}): ApiClient & { users: (PublicUserDto & { password: string })[] } {
+export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; processMs?: number } = {}): ApiClient & { users: (PublicUserDto & { password: string })[]; _items: unknown[] } {
   const users: (PublicUserDto & { password: string })[] = [
     { id: 'u_owner', email: 'doyun@hoseo.ac.kr', displayName: '오도윤', role: 'owner', locale: 'ko', createdAt: Date.UTC(2026, 10, 1), password: 'password1' },
   ];
@@ -11,11 +11,11 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   const inviteRows: InviteDto[] = [{ code: 'HOSEO-7K2F', createdAt: Date.UTC(2026, 10, 20), expiresAt: Date.UTC(2026, 10, 27), usedAt: null, state: 'open', usedByEmail: null }];
   const status = new Map<string, MemberDto['status']>();
   let settings: AdminSettingsDto = { signupOpen: true, aiEnabled: true };
-  const items: (ItemDto & { owner: string; sha256: string; readyAt: number })[] = [];
+  const items: (ItemDto & { owner: string; sha256: string; readyAt: number; chunks: { text: string; locator: Record<string, unknown> }[] })[] = [];
   const me = () => { if (!current) throw new ApiError('UNAUTHENTICATED', {}, 401); return current; };
   /** 가짜 처리: processMs가 지나면 분류가 끝난 것으로 */
   const view = (i: (typeof items)[number]): ItemDto => {
-    const { owner: _o, sha256: _s, readyAt, ...dto } = i;
+    const { owner: _o, sha256: _s, readyAt, chunks: _c, ...dto } = i;
     if (dto.status === 'processing' && Date.now() >= readyAt) {
       Object.assign(i, { status: 'ready', summaryShort: `${dto.title}의 요약`, tags: ['예시'], aiProvider: 'fake' });
       return view(i);
@@ -28,6 +28,8 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   const pub = ({ password: _p, ...u }: PublicUserDto & { password: string }): PublicUserDto => u;
   return {
     users,
+    /** 화면 E2E가 저장된 조각을 들여다보는 용도 */
+    _items: items,
     async me() { await wait(); const u = users.find((x) => x.id === current); return u ? pub(u) : null; },
     async login(email, password) {
       await wait();
@@ -74,12 +76,12 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         const it = {
           id: `it_${items.length + 1}`, kind: a.meta.kind, title: a.meta.title || a.meta.fileName, fileName: a.meta.fileName, mime: a.meta.mime, size: a.meta.size,
           status: (a.meta.needsExtraction ? 'awaiting_extract' : 'processing') as ItemDto['status'], summaryShort: '', summaryLong: '', docType: '', categoryId: null, tags: [], docDate: null, entities: [], memo: '',
-          sourceUrl: a.meta.sourceUrl ?? null, hasFile: a.storeOriginal, aiProvider: null, createdAt: now, updatedAt: now, trashedAt: null, owner: u, sha256: a.meta.sha256, readyAt: now + (opts.processMs ?? 4000),
+          sourceUrl: a.meta.sourceUrl ?? null, hasFile: a.storeOriginal, aiProvider: null, createdAt: now, updatedAt: now, trashedAt: null, owner: u, sha256: a.meta.sha256, readyAt: now + (opts.processMs ?? 4000), chunks: a.chunks.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } })),
         };
         items.push(it);
         return { item: view(it), duplicate: false, needsFile: a.storeOriginal };
       },
-      async appendChunks() { await wait(); me(); },
+      async appendChunks(id, _start, cs) { await wait(); me(); items.find((i) => i.id === id)?.chunks.push(...cs.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } }))); },
       async uploadFile() { await wait(); me(); },
       async list(q = {}) { await wait(); const u = me(); return { items: items.filter((i) => i.owner === u).sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit ?? 30).map(view), nextCursor: null }; },
       async get(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return view(i); },

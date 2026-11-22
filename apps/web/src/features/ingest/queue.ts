@@ -1,8 +1,8 @@
 import { chunkBlocks, LIMITS } from '@dmi/core';
 import type { ApiClient } from '../../api/client';
 import { ApiError } from '../../api/client';
-import type { ExtractorRegistry } from './extract';
-import { sha256Hex } from './extract';
+import type { Extractors } from './extract';
+import { readBytes, sha256Hex } from './extract';
 import { isUrl, kindOf, looksLikeKakao } from './kinds';
 
 /** 처리 단계: 브라우저에서 읽기 → 서버가 분류 → 검색용 변환 → 우주 배치 → 완료 */
@@ -30,7 +30,7 @@ export class IngestQueue {
   private seq = 0;
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  constructor(private api: ApiClient, private extractors: ExtractorRegistry, private onItemChange: () => void = () => {}) {}
+  constructor(private api: ApiClient, private extractors: Extractors, private onItemChange: () => void = () => {}) {}
 
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   snapshot = () => this.tasks;
@@ -125,7 +125,8 @@ export class IngestQueue {
       return { meta: { fileName: `${title || 'memo'}.txt`.slice(0, 255), mime: 'text/plain', size: new Blob([text]).size, sha256: await sha256Hex(text), kind, title, textLength: text.length }, chunks, storeOriginal: false };
     }
     const f = src.file;
-    const [sha, ex] = await Promise.all([sha256Hex(f), this.extractors.extract(f, f.name)]);
+    const bytes = await readBytes(f);
+    const [sha, ex] = await Promise.all([sha256Hex(bytes), this.extractors.extract(bytes, f.name, f.type)]);
     const chunks = chunkBlocks(ex.blocks).map((c) => ({ text: c.text, locator: c.locator }));
     let kind = kindOf(f.name, f.type);
     if (kind === 'text' && looksLikeKakao(ex.blocks[0]?.text ?? '')) kind = 'chat';

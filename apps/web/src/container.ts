@@ -2,16 +2,21 @@
 import type { ApiClient } from './api/client';
 import { httpApiClient } from './api/http';
 import { mockApiClient } from './api/mock';
-import { ExtractorRegistry, plainTextExtractor } from './features/ingest/extract';
+import { ExtractorRegistry } from './features/ingest/extract';
+import type { Extractors } from './features/ingest/extract';
 
 export interface Container {
   api: ApiClient;
-  extractors: ExtractorRegistry;
+  extractors: Extractors;
 }
 
-export const defaultExtractors = () => new ExtractorRegistry([plainTextExtractor]);
+/** 브라우저에서는 Web Worker, 테스트(jsdom)에서는 같은 스레드 */
+export const defaultExtractors = () =>
+  new ExtractorRegistry(typeof Worker === 'undefined' ? undefined : () => new Worker(new URL('./features/ingest/extract.worker.ts', import.meta.url), { type: 'module' }));
 
 export function createContainer(): Container {
   const mock = import.meta.env.VITE_API === 'mock' || new URLSearchParams(location.search).has('mock');
-  return { api: mock ? mockApiClient({ delayMs: 250 }) : httpApiClient(), extractors: defaultExtractors() };
+  const api = mock ? mockApiClient({ delayMs: 250 }) : httpApiClient();
+  if (mock) (window as unknown as { __dmiMock: unknown }).__dmiMock = api;
+  return { api, extractors: defaultExtractors() };
 }

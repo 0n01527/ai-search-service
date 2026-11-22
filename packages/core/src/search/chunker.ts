@@ -10,7 +10,7 @@ export interface ChunkOptions {
   overlap?: number;
 }
 
-const locKey = (l: Locator) => `${l.page ?? ''}|${l.slide ?? ''}|${l.sheet ?? ''}|${l.time ?? ''}`;
+const locKey = (l: Locator) => `${l.page ?? ''}|${l.slide ?? ''}|${l.sheet ?? ''}|${l.time ?? ''}|${l.section ?? ''}`;
 
 /** 끊을 자리: 문장 끝 → 줄바꿈 → 공백 순으로, target 근처에서 찾는다 */
 function cutPoint(s: string, target: number): number {

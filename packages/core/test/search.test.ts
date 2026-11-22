@@ -122,3 +122,10 @@ describe('Highlighter', () => {
     expect(h.snippet.slice(r.start, r.end)).toBe('소켓');
   });
 });
+
+describe('Chunker 구역', () => {
+  it('구역(제목)이 다르면 다른 조각', () => {
+    const cs = chunkBlocks([{ text: 'a', locator: { section: '결정' } }, { text: 'b', locator: { section: '결정' } }, { text: 'c', locator: { section: '다음' } }]);
+    expect(cs.map((c) => [c.text, c.locator.section])).toEqual([['a\nb', '결정'], ['c', '다음']]);
+  });
+});

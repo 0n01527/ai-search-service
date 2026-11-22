@@ -1,17 +1,7 @@
-import type { Locator } from '@dmi/core';
+import { ExtractorRegistry as Registry, docxExtractor, textExtractor } from '@dmi/extractors';
+import type { ExtractResult } from '@dmi/extractors';
 
-/** 브라우저 쪽 추출 포트. Day 14~16에서 PDF·DOCX·HWP·OCR 구현이 더해진다 */
-export interface ExtractResult {
-  title?: string;
-  blocks: { text: string; locator: Locator }[];
-  /** 브라우저가 못 읽으면 true: 서버·러너가 다시 시도 */
-  needsExtraction?: boolean;
-  docDate?: string | null;
-}
-export interface Extractor {
-  accepts(name: string, mime: string): boolean;
-  extract(file: Blob, name: string): Promise<ExtractResult>;
-}
+export type { ExtractResult };
 
 /** 오래된 브라우저·테스트 환경(jsdom)에는 Blob.arrayBuffer가 없을 수 있다 */
 export function readBytes(b: Blob): Promise<ArrayBuffer> {
@@ -23,38 +13,50 @@ export function readBytes(b: Blob): Promise<ArrayBuffer> {
     r.readAsArrayBuffer(b);
   });
 }
-export async function readText(b: Blob): Promise<string> {
-  return new TextDecoder('utf-8').decode(await readBytes(b));
-}
 
-const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|log)$/iu;
-
-export const plainTextExtractor: Extractor = {
-  accepts: (name, mime) => TEXT_EXT.test(name) || mime.startsWith('text/plain') || mime === 'text/markdown',
-  async extract(file) {
-    const text = await readText(file);
-    // 빈 줄로 단락을 나눈다 (위치는 단락 순서)
-    const paras = text.split(/\n\s*\n/u).map((t) => t.trim()).filter(Boolean);
-    return { blocks: paras.map((t) => ({ text: t, locator: {} })) };
-  },
-};
-
-export class ExtractorRegistry {
-  constructor(private readonly list: Extractor[]) {}
-  add(e: Extractor) { this.list.unshift(e); return this; }
-  async extract(file: Blob, name: string): Promise<ExtractResult> {
-    const e = this.list.find((x) => x.accepts(name, file.type));
-    if (!e) return { blocks: [], needsExtraction: true };
-    try {
-      return await e.extract(file, name);
-    } catch {
-      return { blocks: [], needsExtraction: true };
-    }
-  }
-}
-
-export async function sha256Hex(data: Blob | string): Promise<string> {
-  const buf = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(await readBytes(data));
+export async function sha256Hex(data: Blob | string | ArrayBuffer): Promise<string> {
+  const buf = typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(await readBytes(data));
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
   return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** 화면 쪽 추출 포트: 가능하면 Web Worker에서, 아니면 같은 스레드에서(텍스트·DOCX만) */
+export interface Extractors {
+  extract(data: ArrayBuffer, name: string, mime: string): Promise<ExtractResult>;
+}
+
+const LARGE = 25 * 1024 * 1024;
+
+export class ExtractorRegistry implements Extractors {
+  private worker: Worker | null = null;
+  private seq = 0;
+  private pending = new Map<number, (r: ExtractResult) => void>();
+  private local = new Registry([textExtractor, docxExtractor]);
+  constructor(private readonly makeWorker?: () => Worker) {}
+
+  async extract(data: ArrayBuffer, name: string, mime: string): Promise<ExtractResult> {
+    if (data.byteLength > LARGE) return { blocks: [], needsExtraction: true };
+    const w = this.getWorker();
+    if (!w) return this.local.extract(new Uint8Array(data), name, mime);
+    const id = ++this.seq;
+    return new Promise((res) => {
+      const timer = setTimeout(() => { this.pending.delete(id); res({ blocks: [], needsExtraction: true }); }, 120_000);
+      this.pending.set(id, (r) => { clearTimeout(timer); res(r); });
+      // 복사본을 넘긴다: 원본 ArrayBuffer는 sha256·업로드에 계속 쓴다
+      const copy = data.slice(0);
+      w.postMessage({ id, data: copy, name, mime }, [copy]);
+    });
+  }
+
+  private getWorker(): Worker | null {
+    if (this.worker || !this.makeWorker) return this.worker;
+    try {
+      this.worker = this.makeWorker();
+      this.worker.onmessage = (e: MessageEvent<{ id: number; result: ExtractResult }>) => { this.pending.get(e.data.id)?.(e.data.result); this.pending.delete(e.data.id); };
+      this.worker.onerror = () => { for (const f of this.pending.values()) f({ blocks: [], needsExtraction: true }); this.pending.clear(); this.worker = null; };
+    } catch {
+      this.worker = null;
+    }
+    return this.worker;
+  }
 }
