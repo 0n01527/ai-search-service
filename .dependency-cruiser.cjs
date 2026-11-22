@@ -2,7 +2,7 @@
 module.exports = {
   forbidden: [
     { name: 'core-is-pure', comment: 'core는 다른 패키지·외부 라이브러리를 import하지 않는다 (P1)', severity: 'error',
-      from: { path: '^packages/core/' }, to: { pathNot: '^packages/core/' } },
+      from: { path: '^packages/core/src/' }, to: { pathNot: '^packages/core/src/' } },
     { name: 'adapters-only-core', comment: '어댑터는 core에만 의존한다', severity: 'error',
       from: { path: '^packages/adapters-[^/]+/src/' }, to: { path: '^(packages/(?!core|adapters-)|apps/)' } },
     { name: 'contracts-only-core', severity: 'error',

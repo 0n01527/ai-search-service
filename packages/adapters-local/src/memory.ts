@@ -3,7 +3,7 @@ import { cosine, decodeCursor, encodeCursor, utcDay } from '@dmi/core';
 import type {
   BlobStorage, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
   ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
-  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence,
+  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, RateLimiter, SettingsStore,
 } from '@dmi/core';
 
 const clone = <T>(v: T): T => structuredClone(v);
@@ -240,4 +240,22 @@ export function memoryPresence(windowMs = 90_000): RunnerPresence {
     async heartbeat(_id, at) { last = at; },
     async isOnline(now) { return now - last <= windowMs; },
   };
+}
+
+export function memoryRateLimiter(): RateLimiter {
+  const m = new Map<string, { start: number; count: number }>();
+  return {
+    async hit(key, { windowMs, max, now }) {
+      let w = m.get(key);
+      if (!w || now - w.start >= windowMs) { w = { start: now, count: 0 }; m.set(key, w); }
+      w.count++;
+      return w.count <= max ? { allowed: true, retryAfterMs: 0 } : { allowed: false, retryAfterMs: w.start + windowMs - now };
+    },
+    async reset(key) { m.delete(key); },
+  };
+}
+
+export function memorySettings(initial: Record<string, string> = {}): SettingsStore {
+  const m = new Map(Object.entries(initial));
+  return { async get(k) { return m.get(k) ?? null; }, async set(k, v) { m.set(k, v); } };
 }

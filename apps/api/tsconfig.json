@@ -6,7 +6,8 @@
     ],
     "types": [
       "@cloudflare/workers-types",
-      "vitest/globals"
+      "vitest/globals",
+      "@cloudflare/vitest-plugin/types"
     ]
   },
   "include": [

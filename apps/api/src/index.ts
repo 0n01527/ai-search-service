@@ -1,6 +1,7 @@
 import { createApp } from './app';
+import { buildDeps } from './container';
 
-const app = createApp();
+const app = createApp(buildDeps);
 
 export default {
   fetch: (request: Request, env: Record<string, unknown>, ctx: ExecutionContext) => app.fetch(request, env, ctx),

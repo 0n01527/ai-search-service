@@ -103,3 +103,15 @@ export interface UsageLedger {
   daily(day: string, userId?: UserId): Promise<{ calls: number; neurons: number; inputTokens: number; outputTokens: number }>;
   range(userId: UserId | null, fromDay: string, toDay: string): Promise<{ day: string; provider: string; calls: number; inputTokens: number; outputTokens: number; neurons: number }[]>;
 }
+
+/** 고정 창 횟수 제한 (로그인 등) */
+export interface RateLimiter {
+  hit(key: string, opts: { windowMs: number; max: number; now: number }): Promise<{ allowed: boolean; retryAfterMs: number }>;
+  reset(key: string): Promise<void>;
+}
+
+/** 서비스 설정 (새 가입 받기, AI 켜기 등) */
+export interface SettingsStore {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+}

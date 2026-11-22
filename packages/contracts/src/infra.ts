@@ -1,5 +1,5 @@
 import { asItemId, asJobId, asUserId } from '@dmi/core';
-import type { BlobStorage, Job, JobQueue, UsageLedger } from '@dmi/core';
+import type { BlobStorage, Job, JobQueue, RateLimiter, SettingsStore, UsageLedger } from '@dmi/core';
 
 const A = asUserId('u_a');
 const B = asUserId('u_b');
@@ -111,6 +111,41 @@ export function usageLedgerContract(name: string, make: () => Promise<UsageLedge
         { day: '2026-11-22', provider: 'workers-ai', calls: 1, inputTokens: 7, outputTokens: 7, neurons: 7 },
       ]);
       expect((await l.range(null, '2026-11-21', '2026-11-21')).find((r) => r.provider === 'workers-ai')?.calls).toBe(2);
+    });
+  });
+}
+
+export function rateLimiterContract(name: string, make: () => Promise<RateLimiter>) {
+  describe(`RateLimiter 계약: ${name}`, () => {
+    it('창 안에서 max번까지 허용하고, 창이 지나면 풀린다', async () => {
+      const r = await make();
+      const o = { windowMs: 100, max: 2 };
+      expect((await r.hit('k', { ...o, now: 0 })).allowed).toBe(true);
+      expect((await r.hit('k', { ...o, now: 10 })).allowed).toBe(true);
+      const third = await r.hit('k', { ...o, now: 20 });
+      expect(third.allowed).toBe(false);
+      expect(third.retryAfterMs).toBe(80);
+      expect((await r.hit('other', { ...o, now: 20 })).allowed).toBe(true);
+      expect((await r.hit('k', { ...o, now: 100 })).allowed).toBe(true);
+    });
+    it('reset하면 처음부터', async () => {
+      const r = await make();
+      const o = { windowMs: 100, max: 1, now: 0 };
+      await r.hit('k', o);
+      await r.reset('k');
+      expect((await r.hit('k', o)).allowed).toBe(true);
+    });
+  });
+}
+
+export function settingsStoreContract(name: string, make: () => Promise<SettingsStore>) {
+  describe(`SettingsStore 계약: ${name}`, () => {
+    it('없으면 null, 쓰면 읽히고 덮인다', async () => {
+      const s = await make();
+      expect(await s.get('signup_open')).toBeNull();
+      await s.set('signup_open', 'false');
+      await s.set('signup_open', 'true');
+      expect(await s.get('signup_open')).toBe('true');
     });
   });
 }

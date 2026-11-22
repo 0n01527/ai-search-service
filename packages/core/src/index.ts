@@ -1,5 +1,6 @@
 export * from './domain/types';
 export * from './domain/util';
+export * from './domain/result';
 export * from './ports/system';
 export * from './ports/ai';
 export * from './ports/search';
@@ -8,3 +9,4 @@ export * from './ports/io';
 export * from './search';
 export * from './policy';
 export * from './ai';
+export * from './usecases';

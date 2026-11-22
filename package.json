@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "lint": "eslint . --max-warnings=0",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit && tsc -p packages/adapters-cloudflare/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "test": "vitest run",
     "deps": "depcruise packages apps --config .dependency-cruiser.cjs",
     "check": "npm run lint && npm run typecheck && npm run deps && npm run test",
