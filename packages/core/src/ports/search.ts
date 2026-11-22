@@ -36,3 +36,15 @@ export interface VectorIndex {
 }
 
 export type { Locator };
+
+/** 지식 우주 연결선 (항목 → 가장 비슷한 항목들) */
+export interface ItemLink {
+  itemId: ItemId;
+  otherId: ItemId;
+  score: number;
+}
+export interface ItemLinks {
+  set(userId: UserId, itemId: ItemId, links: { otherId: ItemId; score: number }[]): Promise<void>;
+  list(userId: UserId): Promise<ItemLink[]>;
+  removeItem(userId: UserId, itemId: ItemId): Promise<void>;
+}

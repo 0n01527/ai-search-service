@@ -149,3 +149,24 @@ export const patchItemBody = z.object({
 export interface CategoryNodeDto { id: string; name: string; color: string; count: number; total: number; children: CategoryNodeDto[] }
 export const renameCategoryBody = z.object({ name: z.string().min(1).max(30) });
 export const mergeCategoryBody = z.object({ into: z.string().min(1).max(64) });
+
+// ── 지식 우주 (FR-23) ──
+export const universeLevel = z.enum(['universe', 'cluster', 'stars']);
+export interface Vec3Dto { x: number; y: number; z: number }
+export interface ClusterDto { id: string; name: string | null; color: string; center: Vec3Dto; center2: { x: number; y: number }; radius: number; count: number }
+export interface StarDto { id: string; title: string; kind: string; clusterId: string; color: string; pos: Vec3Dto; pos2: { x: number; y: number }; size: number; brightness: number; provisional: boolean }
+export interface LinkDto { a: string; b: string; score: number }
+export type UniverseDto =
+  | { level: 'universe'; clusters: ClusterDto[]; total: number; laidOut: number }
+  | { level: 'cluster' | 'stars'; clusters: ClusterDto[]; stars: StarDto[]; links: LinkDto[]; total: number; truncated: boolean };
+/** 재배치용 벡터: int8 양자화를 base64로 (256차원이면 344글자) */
+export interface UniverseVectorsDto { dim: number; items: { id: string; layout: { x: number; y: number; z: number; x2: number; y2: number } | null; q8: string }[]; nextCursor: number | null }
+const coord = z.number().finite().min(-1000).max(1000);
+export const layoutDto = z.object({ x: coord, y: coord, z: coord, x2: coord, y2: coord });
+export const putLayoutBody = z.object({
+  /** 몇 개 항목으로 계산했는지 (다음 재배치 시점 판단: 20% 늘면) */
+  basedOn: z.number().int().min(0),
+  method: z.enum(['umap', 'pca']),
+  layouts: z.array(z.object({ id: z.string().min(1).max(64), layout: layoutDto })).max(5000),
+});
+export type PutLayoutBody = z.infer<typeof putLayoutBody>;

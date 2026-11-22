@@ -1,5 +1,5 @@
-import { dailyCountersContract, rateLimiterContract, settingsStoreContract, blobStorageContract, categoryRepositoryContract, chunkRepositoryContract, inviteRepositoryContract, itemRepositoryContract, jobQueueContract, keywordIndexContract, sessionRepositoryContract, usageLedgerContract, userRepositoryContract, vectorIndexContract } from '@dmi/contracts';
-import { memoryDailyCounters, memoryRateLimiter, memorySettings, memoryBlobs, memoryCategories, memoryChunks, memoryInvites, memoryItems, memoryJobs, memoryKeywordIndex, memorySessions, memoryUsage, memoryUsers, memoryVectorIndex } from '@dmi/adapters-local';
+import { itemLinksContract, dailyCountersContract, rateLimiterContract, settingsStoreContract, blobStorageContract, categoryRepositoryContract, chunkRepositoryContract, inviteRepositoryContract, itemRepositoryContract, jobQueueContract, keywordIndexContract, sessionRepositoryContract, usageLedgerContract, userRepositoryContract, vectorIndexContract } from '@dmi/contracts';
+import { memoryItemLinks, memoryDailyCounters, memoryRateLimiter, memorySettings, memoryBlobs, memoryCategories, memoryChunks, memoryInvites, memoryItems, memoryJobs, memoryKeywordIndex, memorySessions, memoryUsage, memoryUsers, memoryVectorIndex } from '@dmi/adapters-local';
 
 userRepositoryContract('memory', async () => memoryUsers());
 sessionRepositoryContract('memory', async () => memorySessions());
@@ -15,3 +15,4 @@ vectorIndexContract('memory', async () => memoryVectorIndex());
 rateLimiterContract('memory', async () => memoryRateLimiter());
 settingsStoreContract('memory', async () => memorySettings());
 dailyCountersContract('memory', async () => memoryDailyCounters());
+itemLinksContract('memory', async () => memoryItemLinks());

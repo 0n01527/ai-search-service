@@ -126,6 +126,23 @@ export function itemRepositoryContract(name: string, make: () => Promise<ItemRep
       expect(await r.matchMeta(A, ['%'], 10)).toEqual(['i4']);
       expect(await r.matchMeta(A, [], 10)).toEqual([]);
     });
+    it('우주용 행: 휴지통 제외, 카테고리로 거르고, 좌표만 바꾼다', async () => {
+      const c1 = asCategoryId('c1');
+      await r.create(anItem({ id: asItemId('i1'), userId: A, title: '가', categoryId: c1, textLength: 900, createdAt: 2 }));
+      await r.create(anItem({ id: asItemId('i2'), userId: A, title: '나', categoryId: null, createdAt: 1 }));
+      await r.create(anItem({ id: asItemId('i3'), userId: A, categoryId: c1, trashedAt: 5 }));
+      await r.create(anItem({ id: asItemId('b1'), userId: B, categoryId: c1 }));
+      expect((await r.universeRows(A)).map((x) => x.id)).toEqual(['i2', 'i1']);
+      expect(await r.universeRows(A, [c1])).toEqual([{ id: 'i1', title: '가', kind: 'text', categoryId: 'c1', textLength: 900, createdAt: 2, layout: null }]);
+      expect((await r.universeRows(A, [null])).map((x) => x.id)).toEqual(['i2']);
+      expect((await r.universeRows(A, [c1, null])).map((x) => x.id)).toEqual(['i2', 'i1']);
+      expect(await r.universeRows(A, [])).toEqual([]);
+      const before = (await r.get(A, asItemId('i1')))!.updatedAt;
+      const L = { x: 1.5, y: -2, z: 3, x2: 0.25, y2: -0.5 };
+      expect(await r.setLayouts(A, [{ id: asItemId('i1'), layout: L }, { id: asItemId('b1'), layout: L }])).toBe(1);
+      expect((await r.get(A, asItemId('i1')))).toMatchObject({ layout: L, updatedAt: before });
+      expect((await r.get(B, asItemId('b1')))?.layout).toBeNull();
+    });
     it('오래된 휴지통 항목을 찾는다', async () => {
       await r.create(anItem({ id: asItemId('i1'), userId: A, trashedAt: 10 }));
       await r.create(anItem({ id: asItemId('i2'), userId: B, trashedAt: 50 }));

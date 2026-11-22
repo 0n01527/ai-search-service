@@ -4,7 +4,7 @@ import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import type { Clock, IdGenerator } from '../ports/system';
 import type { BlobStorage, CategoryRepository, ChunkRepository, ItemRepository } from '../ports/storage';
-import type { KeywordIndex, VectorIndex } from '../ports/search';
+import type { ItemLinks, KeywordIndex, VectorIndex } from '../ports/search';
 import { LIMITS } from '../policy/limits';
 import { matchCategory } from '../policy/category-matcher';
 import { categoryColor } from './classify';
@@ -15,6 +15,7 @@ export interface EditDeps {
   categories: CategoryRepository;
   keywordIndex: KeywordIndex;
   vectors: VectorIndex;
+  links: ItemLinks;
   blobs: BlobStorage;
   ids: IdGenerator;
   clock: Clock;
@@ -94,6 +95,7 @@ export async function deleteItemForever(d: EditDeps, item: Item): Promise<void> 
   const chunks = await d.chunks.listByItem(item.userId, item.id);
   await d.vectors.removeItem(item.userId, item.id, [...chunks.map((c) => c.id as string), `item:${item.id}`]);
   await d.keywordIndex.remove(item.userId, item.id);
+  await d.links.removeItem(item.userId, item.id);
   await d.chunks.deleteByItem(item.userId, item.id);
   if (item.blobKey) await d.blobs.delete(item.blobKey);
   await d.items.delete(item.userId, item.id);

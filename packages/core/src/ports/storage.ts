@@ -1,4 +1,4 @@
-import type { Category, CategoryId, Chunk, ChunkId, Item, ItemId, Job, JobId, JobKind, UsageRecord, User, UserId } from '../domain/types';
+import type { Category, CategoryId, Chunk, ChunkId, Item, ItemId, ItemKind, Job, JobId, JobKind, Layout, UsageRecord, User, UserId } from '../domain/types';
 
 /** 저장소는 바꾸기 쉬워야 한다: 원본 파일 포트 (KV ↔ R2 ↔ 메모리) */
 export interface BlobStorage {
@@ -72,6 +72,20 @@ export interface ItemRepository {
   trashedBefore(at: number, limit: number): Promise<Item[]>;
   /** 제목·파일 이름·태그·요약에 낱말이 든 항목 (짧은 검색어 보완, 휴지통 제외). 담은 낱말 수 순 */
   matchMeta(userId: UserId, words: string[], limit: number): Promise<ItemId[]>;
+  /** 지식 우주용 가벼운 행 (휴지통 제외). categoryIds를 주면 그 카테고리만 */
+  universeRows(userId: UserId, categoryIds?: (CategoryId | null)[]): Promise<UniverseRow[]>;
+  /** 좌표만 바꾼다 (updatedAt은 그대로: 우주 재배치는 사용자 편집이 아니다) */
+  setLayouts(userId: UserId, layouts: { id: ItemId; layout: Layout }[]): Promise<number>;
+}
+
+export interface UniverseRow {
+  id: ItemId;
+  title: string;
+  kind: ItemKind;
+  categoryId: CategoryId | null;
+  textLength: number;
+  createdAt: number;
+  layout: Layout | null;
 }
 
 export interface ChunkRepository {

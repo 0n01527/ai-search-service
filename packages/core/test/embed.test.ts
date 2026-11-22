@@ -1,11 +1,12 @@
 import { asChunkId, asItemId, asJobId, asUserId, createQuotaPolicy, groupForEmbedding, meanVector, runEmbedJob, LIMITS, cosine } from '@dmi/core';
 import type { EmbedDeps, Job } from '@dmi/core';
 import { aChunk, anItem, aUser, fixedClock, hashEmbedder } from '@dmi/core/testing';
-import { memoryChunks, memoryDailyCounters, memoryItems, memoryJobs, memoryUsage, memoryUsers, memoryVectorIndex } from '@dmi/adapters-local';
+import { memoryCategories, memoryItemLinks, memoryChunks, memoryDailyCounters, memoryItems, memoryJobs, memoryUsage, memoryUsers, memoryVectorIndex } from '@dmi/adapters-local';
 
 const U = asUserId('u1');
 async function setup(nChunks: number, role: 'owner' | 'member' = 'owner') {
-  const d: EmbedDeps = { items: memoryItems(), chunks: memoryChunks(), users: memoryUsers(), vectors: memoryVectorIndex(), embedder: { ...hashEmbedder(256), space: { model: 'hash:256', dimensions: 256 }, embed: async (t, p, o) => ({ ...(await hashEmbedder(256).embed(t, p, o)), neurons: 0.5, inputTokens: 100 }) }, jobs: memoryJobs(), usage: memoryUsage(), counters: memoryDailyCounters(), quota: createQuotaPolicy(), clock: fixedClock() };
+  const items = memoryItems();
+  const d: EmbedDeps = { items, chunks: memoryChunks(), users: memoryUsers(), vectors: memoryVectorIndex(), categories: memoryCategories(items), links: memoryItemLinks(), embedder: { ...hashEmbedder(256), space: { model: 'hash:256', dimensions: 256 }, embed: async (t, p, o) => ({ ...(await hashEmbedder(256).embed(t, p, o)), neurons: 0.5, inputTokens: 100 }) }, jobs: memoryJobs(), usage: memoryUsage(), counters: memoryDailyCounters(), quota: createQuotaPolicy(), clock: fixedClock() };
   await d.users.create(aUser({ id: U, role }));
   const item = anItem({ id: asItemId('i1'), userId: U, title: '소켓' });
   await d.items.create(item);
@@ -25,6 +26,8 @@ describe('임베딩 작업 (FR-14)', () => {
     expect(await d.usage.daily('2026-11-21')).toMatchObject({ calls: 1, neurons: 0.5 });
     expect((await d.counters.get('2026-11-21', '*')).neurons).toBe(0.5);
     expect((await d.jobs.get(job.id))?.status).toBe('done');
+    // 끝나면 지식 우주에 자리가 생긴다
+    expect((await d.items.get(U, asItemId('i1')))?.layout).not.toBeNull();
   });
   it('조각이 40개를 넘으면 묶어서 40개 이하', async () => {
     const { d, job } = await setup(100);

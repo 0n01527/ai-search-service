@@ -1,6 +1,6 @@
 import { asCategoryId, asChunkId, asItemId, asJobId, asUserId, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
-  BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, DailyCounters, DailyField, Item, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, UsageLedger,
+  BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, CategoryId, DailyCounters, DailyField, Item, ItemKind, ItemLinks, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, UsageLedger,
 } from '@dmi/core';
 
 type Row = Record<string, unknown>;
@@ -98,6 +98,24 @@ export function d1Items(db: D1Database): ItemRepository {
       const { results } = await db.prepare(`SELECT id, (${score}) AS n FROM items WHERE user_id = ? AND trashed_at IS NULL AND (${score}) > 0 ORDER BY n DESC, created_at DESC LIMIT ?`)
         .bind(...ws.map(esc), u, ...ws.map(esc), limit).all<{ id: string }>();
       return results.map((r) => asItemId(r.id));
+    },
+    async universeRows(u, cats) {
+      const named = cats?.filter((c): c is CategoryId => c !== null) ?? [];
+      const filter = !cats ? '' : `AND (${[named.length ? `category_id IN (${named.map(() => '?').join(',')})` : '', cats.includes(null) ? 'category_id IS NULL' : ''].filter(Boolean).join(' OR ') || '0'})`;
+      const { results } = await db.prepare(`SELECT id, title, kind, category_id, text_length, created_at, x, y, z, x2, y2 FROM items WHERE user_id = ? AND trashed_at IS NULL ${filter} ORDER BY created_at, id`)
+        .bind(u, ...named).all<Row>();
+      return results.map((r) => ({ id: asItemId(String(r.id)), title: String(r.title), kind: r.kind as ItemKind, categoryId: r.category_id ? asCategoryId(String(r.category_id)) : null, textLength: Number(r.text_length), createdAt: Number(r.created_at), layout: r.x === null || r.x === undefined ? null : { x: Number(r.x), y: Number(r.y), z: Number(r.z), x2: Number(r.x2), y2: Number(r.y2) } }));
+    },
+    async setLayouts(u, ls) {
+      if (!ls.length) return 0;
+      // 무료 플랜은 호출당 D1 쿼리 50개: 1,000개씩 JSON으로 묶어 한 문장에 갱신한다
+      const r = (v: number) => Math.round(v * 1000) / 1000;
+      const res = await db.batch(chunked(ls, 1000).map((part) => db.prepare(
+        `UPDATE items SET x = j.x, y = j.y, z = j.z, x2 = j.x2, y2 = j.y2
+         FROM (SELECT value ->> '$[0]' AS id, value ->> '$[1]' AS x, value ->> '$[2]' AS y, value ->> '$[3]' AS z, value ->> '$[4]' AS x2, value ->> '$[5]' AS y2 FROM json_each(?)) AS j
+         WHERE items.user_id = ? AND items.id = j.id`,
+      ).bind(JSON.stringify(part.map((l) => [l.id, r(l.layout.x), r(l.layout.y), r(l.layout.z), r(l.layout.x2), r(l.layout.y2)])), u)));
+      return res.reduce((sum, x) => sum + Number(x.meta.changes ?? 0), 0);
     },
     async trashedBefore(at, limit) {
       const { results } = await db.prepare('SELECT * FROM items WHERE trashed_at IS NOT NULL AND trashed_at < ? ORDER BY trashed_at LIMIT ?').bind(at, limit).all<Row>();
@@ -295,5 +313,21 @@ export function kvBlobs(kv: KVNamespace): BlobStorage {
       return r.value ? { data: new Uint8Array(r.value), mime: r.metadata?.mime ?? 'application/octet-stream' } : null;
     },
     async delete(key) { await kv.delete(key); },
+  };
+}
+
+export function d1ItemLinks(db: D1Database): ItemLinks {
+  return {
+    async set(u, it, links) {
+      await db.batch([
+        db.prepare('DELETE FROM item_links WHERE user_id = ? AND item_id = ?').bind(u, it),
+        ...links.slice(0, 10).map((l) => db.prepare('INSERT OR REPLACE INTO item_links (user_id, item_id, other_id, score) VALUES (?, ?, ?, ?)').bind(u, it, l.otherId, l.score)),
+      ]);
+    },
+    async list(u) {
+      const { results } = await db.prepare('SELECT item_id, other_id, score FROM item_links WHERE user_id = ?').bind(u).all<Row>();
+      return results.map((r) => ({ itemId: asItemId(String(r.item_id)), otherId: asItemId(String(r.other_id)), score: Number(r.score) }));
+    },
+    async removeItem(u, it) { await db.prepare('DELETE FROM item_links WHERE user_id = ? AND (item_id = ? OR other_id = ?)').bind(u, it, it).run(); },
   };
 }

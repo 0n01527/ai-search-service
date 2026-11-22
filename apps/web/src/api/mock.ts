@@ -1,5 +1,6 @@
-import type { CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
-import { highlight, keywordScoreText, parseQuery, plainForSnippet } from '@dmi/core';
+import type { UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
+import { cosine, getUniverse, hashUnit, highlight, keywordScoreText, nearNeighbours, parseQuery, plainForSnippet, quantize, spherePoint, UNIVERSE } from '@dmi/core';
+import type { CategoryId, ItemId, Layout, UniverseDeps, UserId } from '@dmi/core';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -28,6 +29,35 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   const owner = () => { const u = users.find((x) => x.id === current); if (!u) throw new ApiError('UNAUTHENTICATED', {}, 401); if (u.role !== 'owner') throw new ApiError('FORBIDDEN', {}, 403); };
   let current: string | null = opts.signedIn ? 'u_owner' : null;
   const wait = () => new Promise((r) => setTimeout(r, opts.delayMs ?? 0));
+  // ── 지식 우주 가짜 데이터: 글자 3개 해시 벡터로 실제와 같은 core 배치 규칙을 돌린다 ──
+  const layouts = new Map<string, Layout>();
+  const vecCache = new Map<string, Float32Array>();
+  const vecOf = (i: (typeof items)[number]) => {
+    let v = vecCache.get(i.id);
+    if (!v) { v = mockVector(`${i.title} ${i.chunks.map((c) => c.text).join(' ')}`); vecCache.set(i.id, v); }
+    return v;
+  };
+  /** 아직 자리가 없는 항목을 실제 서버처럼 비슷한 5개 평균 근처에 놓는다 (같은 카테고리 우선) */
+  const layOut = (u: string) => {
+    const live = items.filter((i) => i.owner === u && !i.trashedAt && view(i).status !== 'failed').sort((a, b) => a.createdAt - b.createdAt);
+    const catIndex = new Map(cats.filter((c) => !c.parentId).map((c, k) => [c.id, k]));
+    const root = (id: string | null) => { const c = cats.find((x) => x.id === id); return c?.parentId ?? c?.id ?? null; };
+    for (const i of live) {
+      if (layouts.has(i.id)) continue;
+      const placed = live.filter((o) => o.id !== i.id && layouts.has(o.id) && root(o.categoryId) === root(i.categoryId));
+      const near = placed.map((o) => ({ o, s: cosine(vecOf(i), vecOf(o)) })).sort((a, b) => b.s - a.s).slice(0, UNIVERSE.neighbours);
+      if (near.length) { layouts.set(i.id, nearNeighbours(i.id, near.map((n) => layouts.get(n.o.id)!))); continue; }
+      const k = root(i.categoryId) ? (catIndex.get(root(i.categoryId)!) ?? 0) + 1 : 0;
+      const c = spherePoint(k, Math.max(8, catIndex.size + 1), UNIVERSE.radius * 0.6);
+      const [a = 0, b = 0, d = 0] = hashUnit(i.id, 3);
+      layouts.set(i.id, { x: c.x + (a - 0.5) * 16, y: c.y + (b - 0.5) * 16, z: c.z + (d - 0.5) * 16, x2: c.x * 1.1 + (a - 0.5) * 16, y2: c.z * 1.1 + (b - 0.5) * 16 });
+    }
+    return live;
+  };
+  /** 해시 벡터는 실제 임베딩보다 유사도가 낮게 나와 0.6 + 0.4×코사인으로 늘려 연결선 규칙(0.75)을 그대로 쓴다 */
+  const mockLinks = (live: (typeof items)) => live.flatMap((i) => live.filter((o) => o.id !== i.id)
+    .map((o) => ({ itemId: i.id as ItemId, otherId: o.id as ItemId, score: 0.6 + 0.4 * cosine(vecOf(i), vecOf(o)) }))
+    .sort((a, b) => b.score - a.score).slice(0, UNIVERSE.linkTop));
   const pub = ({ password: _p, ...u }: PublicUserDto & { password: string }): PublicUserDto => u;
   return {
     users,
@@ -155,6 +185,27 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       const limit = q.limit ?? 40;
       return { items: all.slice(start, start + limit).map(view), nextCursor: start + limit < all.length ? String(start + limit) : null };
     },
+    async universe(q) {
+      await wait(); const u = me();
+      const live = layOut(u);
+      const deps = {
+        items: { universeRows: async () => live.map((i) => ({ id: i.id as ItemId, title: i.title, kind: i.kind, categoryId: i.categoryId as CategoryId | null, textLength: i.chunks.reduce((s, c) => s + c.text.length, 0), createdAt: i.createdAt, layout: layouts.get(i.id) ?? null })) },
+        categories: { list: async () => cats.map((c) => ({ ...c, id: c.id as CategoryId, parentId: c.parentId as CategoryId | null, userId: u as UserId, createdAt: 0 })) },
+        links: { list: async () => mockLinks(live) },
+        clock: { now: () => Date.now() },
+      } as unknown as UniverseDeps;
+      const v = await getUniverse(deps, { id: u } as never, q.level === 'cluster' ? { level: 'cluster', clusterId: q.id } : { level: q.level });
+      if (!v) throw new ApiError('not_found', {}, 404);
+      return v as UniverseDto;
+    },
+    async universeVectors(q) {
+      await wait(); const u = me();
+      const live = layOut(u).sort((a, b) => a.createdAt - b.createdAt);
+      const start = q.cursor ?? 0, limit = Math.min(q.limit ?? 200, 400);
+      const page = live.slice(start, start + limit);
+      const b64 = (x: Int8Array) => btoa(String.fromCharCode(...new Uint8Array(x.buffer)));
+      return { dim: MOCK_DIM, nextCursor: start + limit < live.length ? start + limit : null, items: page.map((i) => ({ id: i.id, layout: layouts.get(i.id) ?? null, q8: b64(quantize(vecOf(i))) })) };
+    },
     async usage(): Promise<UsageSummaryDto> {
       await wait();
       const u = me();
@@ -190,4 +241,18 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       async patchSettings(p) { await wait(); owner(); settings = { ...settings, ...p }; return { ...settings }; },
     },
   };
+}
+
+const MOCK_DIM = 64;
+/** 글자 3개 단위 해시 → 단위 벡터 (가짜 API 전용) */
+function mockVector(text: string): Float32Array {
+  const v = new Float32Array(MOCK_DIM);
+  const t = text.toLowerCase().replace(/\s+/gu, ' ');
+  for (let i = 0; i + 3 <= t.length; i++) {
+    let h = 0;
+    for (const ch of t.slice(i, i + 3)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    v[h % MOCK_DIM] = (v[h % MOCK_DIM] ?? 0) + 1;
+  }
+  const n = Math.hypot(...v) || 1;
+  return v.map((x) => x / n);
 }

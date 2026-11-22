@@ -3,7 +3,7 @@ import { classifyByRules, cosine, decodeCursor, encodeCursor, keywordScoreText, 
 import type {
   BlobStorage, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
   ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
-  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, RateLimiter, SettingsStore, DailyCounters, DailyField, LanguageModel, ItemKind,
+  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, ItemLink, ItemLinks, RateLimiter, SettingsStore, DailyCounters, DailyField, LanguageModel, ItemKind,
 } from '@dmi/core';
 
 const clone = <T>(v: T): T => structuredClone(v);
@@ -84,6 +84,16 @@ export function memoryItems(): ItemRepository & { _all(): Item[] } {
       return [...m.values()].filter((i) => i.userId === u && i.trashedAt === null)
         .map((i) => ({ id: i.id, at: i.createdAt, n: ws.filter((w) => `${i.title}\n${i.fileName}\n${i.tags.join(' ')}\n${i.summaryShort}`.toLowerCase().includes(w)).length }))
         .filter((x) => x.n > 0).sort((a, b) => b.n - a.n || b.at - a.at).slice(0, limit).map((x) => x.id);
+    },
+    async universeRows(u, cats) {
+      return [...m.values()].filter((i) => i.userId === u && i.trashedAt === null && (!cats || cats.includes(i.categoryId)))
+        .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
+        .map((i) => ({ id: i.id, title: i.title, kind: i.kind, categoryId: i.categoryId, textLength: i.textLength, createdAt: i.createdAt, layout: i.layout ? { ...i.layout } : null }));
+    },
+    async setLayouts(u, ls) {
+      let n = 0;
+      for (const l of ls) { const i = m.get(l.id); if (i && i.userId === u) { m.set(i.id, { ...i, layout: { ...l.layout } }); n++; } }
+      return n;
     },
   };
 }
@@ -305,5 +315,17 @@ export function rulesModel(): LanguageModel {
       const o = classifyByRules({ fileName: file, kind, text: body, locale: req.locale });
       return { text: JSON.stringify({ title: o.title, summary_short: o.summaryShort, summary_long: o.summaryLong, doc_type: o.docType, category: o.category, tags: o.tags, doc_date: o.docDate, entities: o.entities }), inputTokens: 0, outputTokens: 0, neurons: 0, model: 'rules', provider: 'rules' };
     },
+  };
+}
+
+export function memoryItemLinks(): ItemLinks {
+  const m = new Map<string, ItemLink & { userId: UserId }>();
+  return {
+    async set(u, it, links) {
+      for (const [k, v] of m) if (v.userId === u && v.itemId === it) m.delete(k);
+      for (const l of links) m.set(`${u}|${it}|${l.otherId}`, { userId: u, itemId: it, otherId: l.otherId, score: l.score });
+    },
+    async list(u) { return [...m.values()].filter((v) => v.userId === u).map(({ userId: _u, ...l }) => l); },
+    async removeItem(u, it) { for (const [k, v] of m) if (v.userId === u && (v.itemId === it || v.otherId === it)) m.delete(k); },
   };
 }

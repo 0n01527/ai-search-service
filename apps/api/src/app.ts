@@ -9,6 +9,7 @@ import { searchRoutes } from './routes/search';
 import { categoryRoutes } from './routes/categories';
 import { runnerRoutes } from './routes/runner';
 import { usageRoutes } from './routes/usage';
+import { universeRoutes } from './routes/universe';
 
 export type { AppEnv } from './env';
 
@@ -31,6 +32,7 @@ export function createApp(makeDeps: (env: Record<string, unknown>) => Deps) {
   app.route('/', categoryRoutes);
   app.route('/', runnerRoutes);
   app.route('/', usageRoutes);
+  app.route('/', universeRoutes);
   app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404));
   app.onError((e, c) => {
     console.error(e);

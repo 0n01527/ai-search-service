@@ -1,4 +1,4 @@
-import type { CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
+import type { UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -53,6 +53,8 @@ export function httpApiClient(base = ''): ApiClient {
     categoryTree: () => call<{ tree: CategoryNodeDto[]; uncategorized: number; all: number }>('/api/categories/tree'),
     renameCategory: async (id, name) => { await call<void>(`/api/categories/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) }); },
     mergeCategory: (id, into) => call<{ moved: number }>(`/api/categories/${encodeURIComponent(id)}/merge`, { method: 'POST', body: JSON.stringify({ into }) }),
+    universe: (q) => call<UniverseDto>(`/api/universe?level=${q.level}${q.level === 'cluster' ? `&id=${encodeURIComponent(q.id)}` : ''}`),
+    universeVectors: (q) => call<UniverseVectorsDto>(`/api/universe/vectors?cursor=${q.cursor ?? 0}&limit=${q.limit ?? 200}`),
     library: (q) => {
       const p = new URLSearchParams();
       for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== '') p.set(k, String(v));

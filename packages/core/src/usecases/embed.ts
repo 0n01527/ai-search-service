@@ -2,8 +2,9 @@ import type { Chunk, Item, Job, UserId } from '../domain/types';
 import { utcDay, MS, dayStart } from '../domain/util';
 import type { Embedder } from '../ports/ai';
 import type { Clock } from '../ports/system';
-import type { ChunkRepository, DailyCounters, ItemRepository, JobQueue, UsageLedger, UserRepository } from '../ports/storage';
-import type { VectorIndex } from '../ports/search';
+import type { CategoryRepository, ChunkRepository, DailyCounters, ItemRepository, JobQueue, UsageLedger, UserRepository } from '../ports/storage';
+import type { ItemLinks, VectorIndex } from '../ports/search';
+import { placeInUniverse } from './universe';
 import type { QuotaPolicy } from '../policy/quota';
 import { estimateNeurons, LIMITS, truncateToTokens, estimateTokens } from '../policy/limits';
 
@@ -12,6 +13,8 @@ export interface EmbedDeps {
   chunks: ChunkRepository;
   users: UserRepository;
   vectors: VectorIndex;
+  categories: CategoryRepository;
+  links: ItemLinks;
   embedder: Embedder;
   jobs: JobQueue;
   usage: UsageLedger;
@@ -76,6 +79,8 @@ export async function runEmbedJob(d: EmbedDeps, job: Job): Promise<'done' | 'def
       { id: `item:${item.id}`, itemId: item.id, vector: meanVector(r.vectors), kind: 'item' as const },
     ]);
     await recordEmbedUsage(d, job.userId, item, r, d.clock.now() - t0);
+    // 우주 자리 잡기는 덤: 실패해도 임베딩은 끝난 것으로 둔다 (다음 재배치 때 자리가 생긴다)
+    try { await placeInUniverse(d, job.userId, item.id, meanVector(r.vectors)); } catch { /* 무시 */ }
     await d.jobs.complete(job.id, job.version);
     return 'done';
   } catch (e) {

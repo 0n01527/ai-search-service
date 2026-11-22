@@ -1,13 +1,13 @@
 import { applyClassification, asCategoryId, asChunkId, asItemId, asUserId, purgeItem, purgeOldTrash, restoreItem, trashItem, updateItemMeta, LIMITS } from '@dmi/core';
 import type { EditDeps } from '@dmi/core';
 import { aCategory, aChunk, anItem, aUser, fixedClock, hashVector, sequentialIds } from '@dmi/core/testing';
-import { memoryBlobs, memoryCategories, memoryChunks, memoryItems, memoryKeywordIndex, memoryVectorIndex } from '@dmi/adapters-local';
+import { memoryItemLinks, memoryBlobs, memoryCategories, memoryChunks, memoryItems, memoryKeywordIndex, memoryVectorIndex } from '@dmi/adapters-local';
 
 const U = asUserId('u1');
 const me = aUser({ id: U });
 async function setup() {
   const items = memoryItems();
-  const d: EditDeps = { items, chunks: memoryChunks(), categories: memoryCategories(items), keywordIndex: memoryKeywordIndex(), vectors: memoryVectorIndex(), blobs: memoryBlobs(), ids: sequentialIds('c'), clock: fixedClock() };
+  const d: EditDeps = { items, chunks: memoryChunks(), categories: memoryCategories(items), keywordIndex: memoryKeywordIndex(), vectors: memoryVectorIndex(), links: memoryItemLinks(), blobs: memoryBlobs(), ids: sequentialIds('c'), clock: fixedClock() };
   await d.categories.create(aCategory({ id: asCategoryId('net'), userId: U, name: '네트워크' }));
   await items.create(anItem({ id: asItemId('i1'), userId: U, title: 'AI 제목', blobKey: 'blob/u1/x', tags: ['a'] }));
   const cs = [aChunk({ id: asChunkId('i1:0'), itemId: asItemId('i1'), userId: U, text: '소켓 경계' })];

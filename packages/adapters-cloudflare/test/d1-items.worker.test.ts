@@ -1,5 +1,5 @@
-import { blobStorageContract, categoryRepositoryContract, chunkRepositoryContract, dailyCountersContract, itemRepositoryContract, jobQueueContract, keywordIndexContract, usageLedgerContract } from '@dmi/contracts';
-import { d1Categories, d1Chunks, d1DailyCounters, d1Items, d1Jobs, d1KeywordIndex, d1Usage, kvBlobs } from '@dmi/adapters-cloudflare';
+import { itemLinksContract, blobStorageContract, categoryRepositoryContract, chunkRepositoryContract, dailyCountersContract, itemRepositoryContract, jobQueueContract, keywordIndexContract, usageLedgerContract } from '@dmi/contracts';
+import { d1ItemLinks, d1Categories, d1Chunks, d1DailyCounters, d1Items, d1Jobs, d1KeywordIndex, d1Usage, kvBlobs } from '@dmi/adapters-cloudflare';
 import { freshDb, testEnv } from './helpers';
 
 const ALL = ['chunks', 'items', 'categories', 'jobs', 'ai_usage', 'usage_daily'];
@@ -11,3 +11,4 @@ jobQueueContract('d1', async () => d1Jobs(await freshDb(ALL)));
 usageLedgerContract('d1', async () => d1Usage(await freshDb(ALL)));
 dailyCountersContract('d1', async () => d1DailyCounters(await freshDb(ALL)));
 blobStorageContract('kv', async () => kvBlobs(testEnv.BLOBS));
+itemLinksContract('d1', async () => d1ItemLinks(await freshDb(['item_links'])));

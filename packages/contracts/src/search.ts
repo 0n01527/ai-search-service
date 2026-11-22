@@ -1,5 +1,5 @@
 import { asChunkId, asItemId, asUserId } from '@dmi/core';
-import type { KeywordIndex, VectorIndex } from '@dmi/core';
+import type { ItemLinks, KeywordIndex, VectorIndex } from '@dmi/core';
 import { hashVector } from '@dmi/core/testing';
 
 const A = asUserId('u_a');
@@ -86,6 +86,22 @@ export function vectorIndexContract(name: string, make: () => Promise<VectorInde
       await x.removeUser(A);
       expect(await x.query(A, v('경계'), { topK: 5 })).toEqual([]);
       expect(await x.query(B, v('경계'), { topK: 5 })).toHaveLength(1);
+    });
+  });
+}
+
+export function itemLinksContract(name: string, make: () => Promise<ItemLinks>) {
+  describe(`ItemLinks 계약: ${name}`, () => {
+    it('항목의 연결선을 바꿔 끼우고, 항목을 지우면 양쪽 연결이 사라진다', async () => {
+      const l = await make();
+      await l.set(A, asItemId('i1'), [{ otherId: asItemId('i2'), score: 0.9 }, { otherId: asItemId('i3'), score: 0.8 }]);
+      await l.set(A, asItemId('i1'), [{ otherId: asItemId('i2'), score: 0.91 }]);
+      await l.set(B, asItemId('b1'), [{ otherId: asItemId('b2'), score: 0.9 }]);
+      expect(await l.list(A)).toEqual([{ itemId: 'i1', otherId: 'i2', score: 0.91 }]);
+      await l.set(A, asItemId('i4'), [{ otherId: asItemId('i2'), score: 0.8 }]);
+      await l.removeItem(A, asItemId('i2'));
+      expect(await l.list(A)).toEqual([]);
+      expect(await l.list(B)).toHaveLength(1);
     });
   });
 }
