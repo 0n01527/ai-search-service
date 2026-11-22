@@ -1,4 +1,5 @@
-import type { AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto } from '@dmi/api-contract';
+import type { AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
+import { highlight, keywordScoreText, parseQuery, plainForSnippet } from '@dmi/core';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -86,6 +87,28 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       async list(q = {}) { await wait(); const u = me(); return { items: items.filter((i) => i.owner === u).sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit ?? 30).map(view), nextCursor: null }; },
       async get(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return view(i); },
     },
+    /** 가짜 검색: core의 검색어 해석·형광펜을 그대로 쓰고 점수는 낱말 일치로 */
+    async search(q): Promise<SearchResponse> {
+      await wait();
+      const u = me();
+      const t0 = Date.now();
+      const p = parseQuery(q.q, { locale: users.find((x) => x.id === u)?.locale ?? 'ko', now: Date.now() });
+      const kinds = q.kind ? q.kind.split(',') : p.kinds;
+      const from = q.from ?? p.from, to = q.to ?? p.to;
+      const results = items.filter((i) => i.owner === u && !i.trashedAt && (!kinds?.length || kinds.includes(i.kind)) && (from === undefined || i.createdAt >= from) && (to === undefined || i.createdAt <= to))
+        .map((i) => {
+          const best = i.chunks.map((c, k) => ({ c, k, s: keywordScoreText(c.text, p.words) })).sort((a, b) => b.s - a.s)[0];
+          const title = keywordScoreText(`${i.title} ${i.tags.join(' ')}`, p.words);
+          return { i, best, s: (best?.s ?? 0) + title * 1.2 };
+        })
+        .filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 20)
+        .map(({ i, best, s }) => ({
+          item: view(i), score: s, matched: best && best.s ? { keyword: 1 } : { title: 1 },
+          evidence: best ? { chunkId: `${i.id}:${best.k}`, locator: best.c.locator as Record<string, never>, ...highlight(plainForSnippet(best.c.text), p.words, 180) } : null,
+        }));
+      return { parsed: { words: p.words, semantic: p.semantic, from: p.from, to: p.to, kinds: p.kinds }, results, semantic: 'used', tookMs: Date.now() - t0 };
+    },
+    async categories() { await wait(); me(); return []; },
     admin: {
       async invites() { await wait(); owner(); return inviteRows.map((r) => ({ ...r })); },
       async createInvite() {

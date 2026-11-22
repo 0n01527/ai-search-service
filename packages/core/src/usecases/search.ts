@@ -111,9 +111,15 @@ export async function searchItems(d: SearchDeps, user: User, q: string, filters:
   for (const k of kept) {
     let c = k.f.bestChunkId ? chunks.get(k.f.bestChunkId) : undefined;
     if (!c) c = (await d.chunks.listByItem(user.id, k.item.id))[0];
-    const h = c ? highlight(c.text, words, 180) : null;
+    // 발췌는 Markdown 표시(제목 #, 굵게 **)를 걷어낸 글로 (범위도 이 글 기준)
+    const h = c ? highlight(plainForSnippet(c.text), words, 180) : null;
     hits.push({ item: k.item, score: k.score, ranks: k.f.ranks, evidence: c && h ? { chunkId: c.id, locator: c.locator, ...h } : null });
   }
   const { raw: _raw, ...rest } = parsed;
   return { parsed: rest, hits, semantic };
+}
+
+/** 발췌용 글: Markdown 제목 표시와 굵게 표시를 걷어낸다 */
+export function plainForSnippet(md: string): string {
+  return md.replace(/^#{1,6}\s+/gmu, '').replace(/\*\*([^*\n]+)\*\*/gu, '$1').replace(/^\|\s*-{3}.*$/gmu, '').replace(/\n{2,}/gu, '\n');
 }

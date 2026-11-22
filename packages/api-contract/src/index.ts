@@ -111,3 +111,6 @@ export const searchResponse = z.object({
 });
 export type SearchResponse = z.infer<typeof searchResponse>;
 export type SearchHitDto = z.infer<typeof searchHitDto>;
+
+export const categoryDto = z.object({ id: z.string(), name: z.string(), parentId: z.string().nullable(), color: z.string(), count: z.number() });
+export type CategoryDto = z.infer<typeof categoryDto>;

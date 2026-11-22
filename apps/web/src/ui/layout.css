@@ -48,3 +48,12 @@
   .item-row .thumb{width:52px;height:44px}
   .item-row .meta .proc{display:none}
 }
+.result .thumb{width:112px;height:80px}
+@media (max-width:899px){
+  .results-layout{grid-template-columns:1fr;gap:0}
+  .filter-toggle{display:inline-flex;margin-bottom:12px}
+  .filters{display:none}
+  .filters.open{display:block;margin-bottom:12px;padding:12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--sheet)}
+  .result{grid-template-columns:1fr}
+  .result .thumb{display:none}
+}

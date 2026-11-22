@@ -1,4 +1,4 @@
-import type { AdminSettingsDto, ChunkInputDto, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
+import type { AdminSettingsDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
 export interface ApiClient {
@@ -15,6 +15,8 @@ export interface ApiClient {
     list(q?: { limit?: number; cursor?: string | null }): Promise<{ items: ItemDto[]; nextCursor: string | null }>;
     get(id: string): Promise<ItemDto>;
   };
+  search(q: { q: string; kind?: string; from?: number; to?: number; category?: string; tag?: string }): Promise<SearchResponse>;
+  categories(): Promise<CategoryDto[]>;
   admin: {
     invites(): Promise<InviteDto[]>;
     createInvite(): Promise<InviteDto>;

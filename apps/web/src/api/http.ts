@@ -1,4 +1,4 @@
-import type { AdminSettingsDto, InviteDto, ItemDto, MemberDto } from '@dmi/api-contract';
+import type { AdminSettingsDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -36,6 +36,12 @@ export function httpApiClient(base = ''): ApiClient {
       list: (q = {}) => call(`/api/items?limit=${q.limit ?? 30}${q.cursor ? `&cursor=${encodeURIComponent(q.cursor)}` : ''}`),
       get: async (id) => (await call<{ item: ItemDto }>(`/api/items/${encodeURIComponent(id)}`)).item,
     },
+    search: (q) => {
+      const p = new URLSearchParams();
+      for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') p.set(k, String(v));
+      return call<SearchResponse>(`/api/search?${p}`);
+    },
+    categories: async () => (await call<{ categories: CategoryDto[] }>('/api/categories')).categories,
     admin: {
       invites: async () => (await call<{ invites: InviteDto[] }>('/api/admin/invites')).invites,
       createInvite: async () => (await call<{ invite: InviteDto }>('/api/admin/invites', { method: 'POST' })).invite,

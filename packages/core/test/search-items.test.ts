@@ -94,3 +94,10 @@ describe('하이브리드 검색 (설계서 12장 검색 케이스)', () => {
     expect(r.hits.length).toBeGreaterThan(0);
   });
 });
+
+describe('발췌용 글', () => {
+  it('Markdown 표시를 걷어낸다', async () => {
+    const { plainForSnippet } = await import('@dmi/core');
+    expect(plainForSnippet('# 제목\n\n과제는 **11월 28일**까지\n| a | b |\n| --- | --- |')).toBe('제목\n과제는 11월 28일까지\n| a | b |\n');
+  });
+});
