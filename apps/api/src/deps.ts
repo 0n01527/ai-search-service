@@ -1,4 +1,4 @@
-import type { AuthDeps, EmbedDeps, IngestDeps, SearchDeps, UrlDeps } from '@dmi/core';
+import type { AuthDeps, ClassifyDeps, EmbedDeps, IngestDeps, SearchDeps, UrlDeps } from '@dmi/core';
 
 /** 유스케이스가 쓰는 의존성 묶음. container.ts가 env로부터 만든다 (P3) */
-export type Deps = AuthDeps & IngestDeps & UrlDeps & EmbedDeps & SearchDeps;
+export type Deps = AuthDeps & IngestDeps & UrlDeps & EmbedDeps & SearchDeps & ClassifyDeps;

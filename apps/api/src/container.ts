@@ -1,8 +1,8 @@
 /** 조립 루트: 구체 어댑터를 아는 유일한 곳 (P3). 설정(env)으로 어댑터를 고른다 */
-import { d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1BruteForceIndex, htmlRewriterFetcher, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
+import { d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1RunnerPresence, workersAiModel, d1BruteForceIndex, htmlRewriterFetcher, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
 import { createQuotaPolicy } from '@dmi/core';
-import type { Embedder, VectorIndex } from '@dmi/core';
-import { hashEmbedder } from '@dmi/adapters-local';
+import type { Embedder, LanguageModel, VectorIndex } from '@dmi/core';
+import { hashEmbedder, rulesModel } from '@dmi/adapters-local';
 import type { AiBinding, VectorizeLike } from '@dmi/adapters-cloudflare';
 import type { Deps } from './deps';
 
@@ -17,6 +17,8 @@ export interface WorkerEnv {
   VECTOR_INDEX?: string;
   /** 의미 검색 최소 유사도 (모델마다 다름) */
   MIN_VECTOR_SCORE?: string;
+  /** 회원 LLM: 'workers-ai:<모델>' 또는 로컬 'fake'(규칙) */
+  MEMBER_LLM?: string;
   PBKDF2_ITERATIONS?: string;
   [k: string]: unknown;
 }
@@ -29,6 +31,14 @@ export function pickEmbedder(env: WorkerEnv): Embedder {
     return workersAiEmbedder(env.AI, a, Number(b ?? 256));
   }
   return hashEmbedder(Number(a ?? 256));
+}
+export function pickMemberModel(env: WorkerEnv): LanguageModel {
+  const v = env.MEMBER_LLM ?? 'fake';
+  if (v.startsWith('workers-ai')) {
+    if (!env.AI) throw new Error('AI 바인딩 없음');
+    return workersAiModel(env.AI, v.split(':').slice(1).join(':') || undefined);
+  }
+  return rulesModel();
 }
 export function pickVectorIndex(env: WorkerEnv): VectorIndex {
   if (env.VECTOR_INDEX === 'vectorize') {
@@ -63,6 +73,8 @@ export function buildDeps(raw: Record<string, unknown>): Deps {
     embedder: pickEmbedder(env),
     usage: d1Usage(env.DB),
     categories: d1Categories(env.DB),
+    presence: d1RunnerPresence(env.DB),
+    memberModel: pickMemberModel(env),
     // 로컬 해시 임베딩은 유사도 분포가 낮아 하한을 낮춘다
     minVectorScore: Number(env.MIN_VECTOR_SCORE ?? ((env.EMBEDDER ?? 'hash').startsWith('hash') ? 0.1 : 0.3)),
   };

@@ -1,9 +1,9 @@
 /** 메모리 어댑터: 테스트·로컬 시연용. 모든 계약을 통과해야 한다 (P4) */
-import { cosine, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
+import { classifyByRules, cosine, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
   BlobStorage, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
   ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
-  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, RateLimiter, SettingsStore, DailyCounters, DailyField,
+  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, RateLimiter, SettingsStore, DailyCounters, DailyField, LanguageModel, ItemKind,
 } from '@dmi/core';
 
 const clone = <T>(v: T): T => structuredClone(v);
@@ -285,3 +285,24 @@ export function memoryDailyCounters(): DailyCounters {
 }
 
 export { hashEmbedder } from '@dmi/core/testing';
+
+/**
+ * 로컬 개발용 "모델": 프롬프트에서 파일 이름·본문을 꺼내 규칙 분류 결과를 JSON으로 돌려준다.
+ * AI 없이도 화면 흐름(정리 → 완료)을 그대로 볼 수 있다.
+ */
+export function rulesModel(): LanguageModel {
+  return {
+    provider: 'rules',
+    async complete(req) {
+      const file = req.prompt.match(/^file: (.*)$/mu)?.[1] ?? 'memo.txt';
+      const kind = (req.prompt.match(/^kind: (.*)$/mu)?.[1] ?? 'text') as ItemKind;
+      const body = req.prompt.split('<document>\n')[1]?.split('\n</document>')[0] ?? req.prompt;
+      if (req.purpose === 'answer') {
+        const first = req.prompt.match(/<source n="1"[^>]*>\n([\s\S]*?)\n<\/source>/u)?.[1] ?? '';
+        return { text: JSON.stringify({ answer: `${first.slice(0, 200)} [1]`, citations: [1] }), inputTokens: 0, outputTokens: 0, neurons: 0, model: 'rules', provider: 'rules' };
+      }
+      const o = classifyByRules({ fileName: file, kind, text: body, locale: req.locale });
+      return { text: JSON.stringify({ title: o.title, summary_short: o.summaryShort, summary_long: o.summaryLong, doc_type: o.docType, category: o.category, tags: o.tags, doc_date: o.docDate, entities: o.entities }), inputTokens: 0, outputTokens: 0, neurons: 0, model: 'rules', provider: 'rules' };
+    },
+  };
+}

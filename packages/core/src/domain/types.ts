@@ -104,7 +104,8 @@ export interface Category {
   createdAt: number;
 }
 
-export type JobKind = 'embed' | 'classify' | 'extract' | 'answer' | 'reclassify';
+/** fetch = 링크 받기(클라우드), extract = 브라우저가 못 읽은 파일(러너) */
+export type JobKind = 'embed' | 'classify' | 'extract' | 'fetch' | 'answer' | 'reclassify';
 export type JobStatus = 'queued' | 'leased' | 'done' | 'failed' | 'deferred';
 
 export interface Job {
