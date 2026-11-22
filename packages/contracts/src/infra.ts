@@ -90,6 +90,13 @@ export function jobQueueContract(name: string, make: () => Promise<JobQueue>) {
       expect(await q.lease({ kinds: ['classify'], now: 50, leaseMs: 10, by: 'r', limit: 1 })).toEqual([]);
       expect(await q.lease({ kinds: ['classify'], now: 100, leaseMs: 10, by: 'r', limit: 1 })).toHaveLength(1);
     });
+    it('claim은 기다리는 작업 하나만, 두 번째는 null', async () => {
+      await q.enqueue(aJob({ id: asJobId('j1') }));
+      const a = await q.claim(asJobId('j1'), { now: 5, leaseMs: 10, by: 'w' });
+      expect(a).toMatchObject({ status: 'leased', attempts: 1, leasedBy: 'w', leaseUntil: 15 });
+      expect(await q.claim(asJobId('j1'), { now: 6, leaseMs: 10, by: 'x' })).toBeNull();
+      expect(await q.claim(asJobId('nope'), { now: 6, leaseMs: 10, by: 'x' })).toBeNull();
+    });
     it('사용자별 목록은 최신순', async () => {
       await q.enqueue(aJob({ id: asJobId('j1'), createdAt: 1 }));
       await q.enqueue(aJob({ id: asJobId('j2'), createdAt: 2 }));

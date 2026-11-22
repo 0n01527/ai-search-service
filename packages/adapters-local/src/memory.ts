@@ -154,6 +154,13 @@ export function memoryJobs(): JobQueue {
         return clone(n);
       });
     },
+    async claim(id, { now, leaseMs, by }) {
+      const j = m.get(id);
+      if (!j || !(j.status === 'queued' || j.status === 'deferred')) return null;
+      const n: Job = { ...j, status: 'leased', attempts: j.attempts + 1, leaseUntil: now + leaseMs, leasedBy: by, version: j.version + 1 };
+      m.set(id, n);
+      return clone(n);
+    },
     async complete(id, v) { return swap(id, v, { status: 'done', leaseUntil: null }); },
     async fail(id, v, error, retryAt) { return swap(id, v, retryAt === null ? { status: 'failed', error, leaseUntil: null } : { status: 'queued', error, runAfter: retryAt, leaseUntil: null, leasedBy: null }); },
     async defer(id, v, runAfter) { return swap(id, v, { status: 'deferred', runAfter, leaseUntil: null, leasedBy: null }); },

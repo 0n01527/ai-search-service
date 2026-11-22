@@ -219,6 +219,11 @@ export function d1Jobs(db: D1Database): JobQueue {
       ).bind(now + leaseMs, by, ...args, limit).all<Row>();
       return results.map(jobFrom).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
     },
+    async claim(id, { now, leaseMs, by }) {
+      const r = await db.prepare("UPDATE jobs SET status = 'leased', attempts = attempts + 1, lease_until = ?, leased_by = ?, version = version + 1 WHERE id = ? AND status IN ('queued','deferred') RETURNING *")
+        .bind(now + leaseMs, by, id).first<Row>();
+      return r ? jobFrom(r) : null;
+    },
     complete: (id, v) => swap(id, v, "status = 'done', lease_until = NULL", []),
     fail: (id, v, error, retryAt) => (retryAt === null
       ? swap(id, v, "status = 'failed', error = ?, lease_until = NULL", [error])

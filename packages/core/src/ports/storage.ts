@@ -90,6 +90,8 @@ export interface CategoryRepository {
 export interface JobQueue {
   enqueue(job: Job): Promise<void>;
   lease(opts: { kinds: JobKind[]; userIds?: UserId[]; now: number; leaseMs: number; by: string; limit: number }): Promise<Job[]>;
+  /** 특정 작업 하나를 임대 (드롭 직후 바로 처리할 때). 이미 누가 가져갔으면 null */
+  claim(id: JobId, opts: { now: number; leaseMs: number; by: string }): Promise<Job | null>;
   complete(id: JobId, version: number): Promise<boolean>;
   fail(id: JobId, version: number, error: string, retryAt: number | null): Promise<boolean>;
   defer(id: JobId, version: number, runAfter: number): Promise<boolean>;

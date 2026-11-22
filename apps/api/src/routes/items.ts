@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { appendChunks, asItemId, attachFile, createItem, LIMITS, precheck } from '@dmi/core';
+import { appendChunks, asItemId, asJobId, attachFile, createItem, LIMITS, precheck, processUrlJob } from '@dmi/core';
 import type { Item } from '@dmi/core';
 import { appendChunksBody, createItemBody, itemKind, precheckBody } from '@dmi/api-contract';
 import type { ItemDto } from '@dmi/api-contract';
@@ -27,7 +27,17 @@ export const itemRoutes = new Hono<AppEnv>()
     if (!b.ok) return b.res;
     const r = await createItem(c.get('deps'), c.get('user')!, b.data);
     if (!r.ok) return fail(c, r.error);
-    return c.json({ item: toItemDto(r.value.item), duplicate: r.value.duplicate, needsFile: r.value.needsFile }, r.value.duplicate ? 200 : 202);
+    const it = r.value.item;
+    // 링크는 응답을 보낸 뒤 바로 받아 온다 (놓치면 Cron이 다시 잡는다)
+    if (!r.value.duplicate && it.kind === 'url' && it.status === 'awaiting_extract') {
+      const d = c.get('deps');
+      const run = async () => {
+        const job = await d.jobs.claim(asJobId(`${it.id}:extract:0`), { now: d.clock.now(), leaseMs: LIMITS.leaseMs, by: 'api' });
+        if (job) await processUrlJob(d, job);
+      };
+      try { c.executionCtx.waitUntil(run().catch((e) => console.error('[url]', e))); } catch { await run().catch(() => {}); }
+    }
+    return c.json({ item: toItemDto(it), duplicate: r.value.duplicate, needsFile: r.value.needsFile }, r.value.duplicate ? 200 : 202);
   })
   .post('/items/:id/chunks', async (c) => {
     const b = await body(c, appendChunksBody);
