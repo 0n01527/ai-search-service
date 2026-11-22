@@ -6,7 +6,9 @@ import type { ClusterDto, StarDto, UniverseDto } from '@dmi/api-contract';
 import { useContainer } from '../../providers';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
-import type { SceneData, SceneRenderer } from './scene/types';
+import type { SceneData, ScenePlanet, SceneRenderer } from './scene/types';
+import { canvas2dSceneRenderer } from './scene/canvas2d';
+import { formatLocator } from '../search/locator';
 import { hasWebGL } from './scene/types';
 import { inlineLayoutRunner, relayoutUniverse } from './relayout';
 import { StarPanel } from './StarPanel';
@@ -20,11 +22,21 @@ const touchFirst = () => typeof matchMedia === 'function' && matchMedia('(pointe
 /** 범례는 데스크톱에서만 펼쳐 둔다 (태블릿·모바일은 별을 가리지 않게 접음) */
 const wide = () => typeof matchMedia !== 'function' || matchMedia('(min-width: 1024px)').matches;
 
-/** 기본 그리기: WebGL이 있으면 Three.js(따로 내려받는 조각), 없으면 null (Day 32에서 2D 캔버스) */
+/** 저사양 기기(메모리 2GB 이하, 또는 코어 2개 이하인 터치 기기)는 2D 지도로 시작한다 (설계서 10장) */
+function lowEnd(): boolean {
+  const n = navigator as Navigator & { deviceMemory?: number };
+  return (n.deviceMemory !== undefined && n.deviceMemory <= 2) || (n.hardwareConcurrency !== undefined && n.hardwareConcurrency <= 2 && touchFirst());
+}
+
+/** 기본 그리기: WebGL이 있으면 Three.js(따로 내려받는 조각), 없거나 저사양이면 2D 캔버스 */
 async function defaultScene(): Promise<SceneRenderer | null> {
-  if (!hasWebGL()) return null;
-  const { threeSceneRenderer } = await import('./scene/three');
-  return threeSceneRenderer();
+  if (!hasWebGL() || lowEnd()) return canvas2dSceneRenderer();
+  try {
+    const { threeSceneRenderer } = await import('./scene/three');
+    return threeSceneRenderer();
+  } catch {
+    return canvas2dSceneRenderer();
+  }
 }
 
 export function toSceneData(stars: StarDto[], clusters: ClusterDto[], links: Stars['links'], noneName: string, countLabel: (n: number) => string): SceneData {
@@ -35,7 +47,7 @@ export function toSceneData(stars: StarDto[], clusters: ClusterDto[], links: Sta
   };
 }
 
-/** 지식 우주 (FR-23, Day 31): 별을 누르면 오른쪽 패널, 성단을 더블클릭하면 들어간다 */
+/** 지식 우주 (FR-23): 우주 → 성단 → 별 → 행성(조각) 네 단계. 별을 누르면 패널, 두 번 누르면 한 단계 들어가고 Esc로 한 단계 나온다 */
 export function UniversePage() {
   const { api, scene: makeScene, layout } = useContainer();
   const intl = useIntl();
@@ -45,91 +57,129 @@ export function UniversePage() {
   const errText = useErrorText();
   const t = (id: string, v?: Record<string, string | number>) => intl.formatMessage({ id }, v);
 
+  const [selected, setSelected] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  /** 행성(조각)을 띄운 별 */
+  const [starLevel, setStarLevel] = useState<string | null>(null);
+  const [listView, setListView] = useState(false);
+
   const overview = useQuery({ queryKey: ['universe', 'overview'], queryFn: () => api.universe({ level: 'universe' }) as Promise<Overview> });
   const stars = useQuery({ queryKey: ['universe', 'stars'], queryFn: () => api.universe({ level: 'stars' }) as Promise<Stars>, enabled: (overview.data?.total ?? 0) > 0 });
+  // 별이 많아 잘렸으면 성단에 들어갈 때 그 성단의 별을 모두 받는다
+  const clusterStars = useQuery({ queryKey: ['universe', 'cluster', focus], queryFn: () => api.universe({ level: 'cluster', id: focus! }) as Promise<Stars>, enabled: !!focus && !!stars.data?.truncated });
+  const view = clusterStars.data ?? stars.data;
+  const chunks = useQuery({ queryKey: ['item', starLevel, 'chunks'], queryFn: () => api.items.chunks(starLevel!), enabled: !!starLevel });
+  const planets = useMemo<(ScenePlanet & { text: string })[]>(() => (chunks.data ?? []).map((c) => ({ id: c.id, label: formatLocator(intl, c.locator) || t('universe.planet', { n: c.ord + 1 }), text: c.text.slice(0, 90) })), [chunks.data]); // 조각 → 행성
 
   const hostRef = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<SceneRenderer | null>(null);
-  const [sceneState, setSceneState] = useState<'loading' | 'ready' | 'none'>('loading');
+  const [sceneKind, setSceneKind] = useState<SceneRenderer['kind'] | 'loading' | 'none'>('loading');
+  const sceneReady = sceneKind !== 'loading' && sceneKind !== 'none';
   const [autoRotate, setAutoRotate] = useState(() => !reducedMotion());
   const [links, setLinks] = useState(true);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [focus, setFocus] = useState<string | null>(null);
-  const [hover, setHover] = useState<StarDto | null>(null);
+  const [hover, setHover] = useState<{ title: string; sub: string } | null>(null);
   const [relayout, setRelayout] = useState<number | null>(null);
   const autoRelayoutTried = useRef(false);
 
-  const byId = useMemo(() => new Map((stars.data?.stars ?? []).map((s) => [s.id, s])), [stars.data]);
-  const clusters = overview.data?.clusters ?? stars.data?.clusters ?? [];
-  const clusterName = useCallback((id: string) => clusters.find((c) => c.id === id)?.name ?? t('universe.none'), [clusters]);
+  const byId = useMemo(() => new Map((view?.stars ?? []).map((s) => [s.id, s])), [view]);
+  const clusters = overview.data?.clusters ?? view?.clusters ?? [];
+  const clusterName = (id: string) => clusters.find((c) => c.id === id)?.name ?? t('universe.none');
 
-  // 이벤트 처리기가 최신 별 목록을 보게
-  const byIdRef = useRef(byId);
-  byIdRef.current = byId;
+  // 장면 처리기는 한 번 만들어 두므로 최신 값은 ref로 본다
+  const live = useRef({ byId, planets, clusterName, starLevel, focus });
+  live.current = { byId, planets, clusterName, starLevel, focus };
 
   // 장면 만들기 (한 번)
   useEffect(() => {
     let alive = true;
-    let made: SceneRenderer | null = null;
     void (async () => {
-      made = makeScene ? makeScene() : await defaultScene().catch(() => null);
+      const made = makeScene ? makeScene() : await defaultScene().catch(() => null);
       if (!alive) { made?.dispose(); return; }
-      if (!made || !hostRef.current || !labelsRef.current) { setSceneState('none'); return; }
+      if (!made || !hostRef.current || !labelsRef.current) { setSceneKind('none'); return; }
       made.mount(hostRef.current, labelsRef.current, {
         hover: (id, at) => {
           const tip = tipRef.current;
-          if (tip) { tip.style.transform = `translate(${at.x + 14}px, ${at.y + 14}px)`; }
-          setHover((h) => (h?.id === id ? h : id ? (byIdRef.current.get(id) ?? null) : null));
+          if (tip) tip.style.transform = `translate(${at.x + 14}px, ${at.y + 14}px)`;
+          const L = live.current;
+          if (!id) { setHover(null); return; }
+          if (id.startsWith('chunk:')) {
+            const pl = L.planets.find((x) => `chunk:${x.id}` === id);
+            setHover(pl ? { title: pl.label, sub: pl.text } : null);
+            return;
+          }
+          const st = L.byId.get(id);
+          setHover((h) => (st ? (h?.title === st.title ? h : { title: st.title, sub: L.clusterName(st.clusterId) }) : null));
         },
-        select: (id) => { setHover(null); setSelected(id); },
-        enter: (cid) => setFocus(cid),
+        select: (id) => { setHover(null); setSelected(id); if (!id) setStarLevel(null); },
+        enter: (cid) => { setStarLevel(null); setSelected(null); setFocus(cid); },
+        enterStar: (id) => enterStar(id),
+        planet: (chunkId) => { const L = live.current; if (L.starLevel) nav(`/items/${encodeURIComponent(L.starLevel)}?chunk=${encodeURIComponent(chunkId)}`); },
       });
       made.setOptions({ autoRotate: !reducedMotion(), links: true, reducedMotion: reducedMotion() });
       sceneRef.current = made;
       // 가짜 API 빌드에서만: E2E가 프레임 속도·별 위치를 읽게
       const w = window as unknown as { __dmiMock?: unknown; __dmiScene?: SceneRenderer };
       if (w.__dmiMock) w.__dmiScene = made;
-      setSceneState('ready');
+      setSceneKind(made.kind);
     })();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => sceneRef.current?.resize()) : null;
     if (hostRef.current) ro?.observe(hostRef.current);
-    return () => { alive = false; ro?.disconnect(); sceneRef.current?.dispose(); sceneRef.current = null; made = null; };
-  }, [makeScene]);
+    return () => { alive = false; ro?.disconnect(); sceneRef.current?.dispose(); sceneRef.current = null; };
+  }, [makeScene]); // 장면은 한 번만 만든다
+
+  function enterStar(id: string) {
+    const st = live.current.byId.get(id);
+    if (!st) return;
+    setFocus(st.clusterId);
+    setSelected(id);
+    setStarLevel(id);
+  }
+
+  const highlightFor = (cid: string | null) => (cid && view ? new Set(view.stars.filter((x) => x.clusterId === cid).map((x) => x.id)) : null);
 
   // 데이터 → 장면
   useEffect(() => {
-    if (sceneState !== 'ready' || !stars.data) return;
-    sceneRef.current?.setData(toSceneData(stars.data.stars, stars.data.clusters, stars.data.links, t('universe.none'), (n) => t('universe.count', { n })));
-    sceneRef.current?.highlight(focus ? new Set(stars.data.stars.filter((s) => s.clusterId === focus).map((s) => s.id)) : null);
-  }, [sceneState, stars.data]);
+    const s = sceneRef.current;
+    if (!sceneReady || !s || !view) return;
+    s.setData(toSceneData(view.stars, view.clusters, view.links, t('universe.none'), (n) => t('universe.count', { n })));
+    s.highlight(highlightFor(focus));
+    if (starLevel && planets.length) s.showPlanets(starLevel, planets);
+  }, [sceneReady, view]); // 데이터가 바뀔 때만
 
-  useEffect(() => { sceneRef.current?.setOptions({ autoRotate }); }, [autoRotate, sceneState]);
-  useEffect(() => { sceneRef.current?.setOptions({ links }); }, [links, sceneState]);
+  useEffect(() => { sceneRef.current?.setOptions({ autoRotate }); }, [autoRotate, sceneReady]);
+  useEffect(() => { sceneRef.current?.setOptions({ links }); }, [links, sceneReady]);
   useEffect(() => {
     const s = sceneRef.current;
-    if (!s || !stars.data) return;
-    s.highlight(focus ? new Set(stars.data.stars.filter((x) => x.clusterId === focus).map((x) => x.id)) : null);
+    if (!s || !view) return;
+    s.highlight(highlightFor(focus));
     s.focus(focus ? { cluster: focus } : null);
-  }, [focus]);
+    if (selected) s.focus({ star: selected });
+  }, [focus]); // 성단이 바뀔 때만
   const wasSelected = useRef(false);
   useEffect(() => {
     if (selected) sceneRef.current?.focus({ star: selected });
     // 패널을 닫으면 고른 별 표시를 지우고 원래 보던 곳(성단·전체)으로
     else if (wasSelected.current) sceneRef.current?.focus(focus ? { cluster: focus } : null);
     wasSelected.current = !!selected;
-  }, [selected]);
+  }, [selected]); // 고른 별이 바뀔 때만
+  useEffect(() => { sceneRef.current?.showPlanets(starLevel, starLevel ? planets : null); }, [starLevel, planets]);
 
-  // Esc: 패널 닫기 → 성단에서 나오기
+  /** Esc·경로: 한 단계 나가기 (행성 → 별 패널 → 성단 → 우주) */
+  const up = useCallback(() => {
+    if (starLevel) setStarLevel(null);
+    else if (selected) setSelected(null);
+    else if (focus) setFocus(null);
+  }, [starLevel, selected, focus]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('.modal-bg.on, [role="dialog"][aria-modal="true"]')) return;
-      if (selected) setSelected(null); else if (focus) setFocus(null);
+      up();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selected, focus]);
+  }, [up]);
 
   const runRelayout = useCallback(async (auto: boolean) => {
     if (relayout !== null) return;
@@ -143,37 +193,49 @@ export function UniversePage() {
     } finally {
       setRelayout(null);
     }
-  }, [api, layout, qc, relayout]);
+  }, [api, layout, qc, relayout]); // toast·t는 매번 새로 만들어진다
 
   // 항목이 20% 늘었으면 들어올 때 한 번 알아서 다시 배치 (P12: 계산은 이 브라우저에서)
   useEffect(() => {
-    if (!overview.data?.relayout.suggested || autoRelayoutTried.current || sceneState === 'loading') return;
+    if (!overview.data?.relayout.suggested || autoRelayoutTried.current || sceneKind === 'loading') return;
     autoRelayoutTried.current = true;
     void runRelayout(true);
-  }, [overview.data, sceneState, runRelayout]);
+  }, [overview.data, sceneKind, runRelayout]);
 
   const total = overview.data?.total ?? 0;
   const focusCluster = focus ? clusters.find((c) => c.id === focus) : null;
   const sel = selected ? byId.get(selected) ?? null : null;
+  const starOpen = starLevel ? byId.get(starLevel) ?? null : null;
   const empty = overview.isSuccess && total === 0;
 
   return (
-    <section className="universe" aria-labelledby="u-title">
-      <div className="u-canvas" ref={hostRef} />
-      <div className="u-labels" ref={labelsRef} aria-hidden="true" />
+    <section className="universe" aria-labelledby="u-title" data-renderer={sceneKind}>
+      <div className="u-canvas" ref={hostRef} hidden={listView} />
+      <div className="u-labels" ref={labelsRef} aria-hidden="true" hidden={listView} />
       <div className="u-top">
         <div className="u-title">
           <h1 id="u-title"><FormattedMessage id="universe.title" /></h1>
-          <p><FormattedMessage id="universe.sub" /></p>
+          <p><FormattedMessage id={sceneKind === 'canvas2d' ? 'universe.sub2d' : 'universe.sub'} /></p>
         </div>
       </div>
       <nav className="u-crumb" aria-label={t('universe.path')}>
         {focusCluster ? (
           <>
-            <button type="button" onClick={() => setFocus(null)}><FormattedMessage id="universe.all" /></button>
+            <button type="button" onClick={() => { setStarLevel(null); setSelected(null); setFocus(null); }}><FormattedMessage id="universe.all" /></button>
             <span aria-hidden="true">›</span>
-            <b aria-current="location">{focusCluster.name ?? t('universe.none')}</b>
-            <span>· <FormattedMessage id="universe.count" values={{ n: focusCluster.count }} /></span>
+            {starOpen ? (
+              <>
+                <button type="button" onClick={() => { setStarLevel(null); setSelected(null); }}>{focusCluster.name ?? t('universe.none')}</button>
+                <span aria-hidden="true">›</span>
+                <b aria-current="location">{starOpen.title}</b>
+                <span>· <FormattedMessage id="universe.planets" values={{ n: planets.length }} /></span>
+              </>
+            ) : (
+              <>
+                <b aria-current="location">{focusCluster.name ?? t('universe.none')}</b>
+                <span>· <FormattedMessage id="universe.count" values={{ n: focusCluster.count }} /></span>
+              </>
+            )}
           </>
         ) : (
           <span><FormattedMessage id="universe.all" />{total > 0 && <> · <FormattedMessage id={touchFirst() ? 'universe.enterHintTouch' : 'universe.enterHint'} /></>}</span>
@@ -189,30 +251,35 @@ export function UniversePage() {
           <Link className="btn primary" to="/"><FormattedMessage id="universe.empty.cta" /></Link>
         </div>
       )}
-      {sceneState === 'none' && !empty && (
+      {sceneKind === 'none' && !empty && !listView && (
         <div className="u-empty" role="alert"><h2><FormattedMessage id="universe.noWebgl" /></h2></div>
       )}
-      {stars.data?.truncated && <p className="u-note"><FormattedMessage id="universe.truncated" values={{ n: stars.data.stars.length }} /></p>}
+      {stars.data?.truncated && !clusterStars.data && !listView && <p className="u-note"><FormattedMessage id="universe.truncated" values={{ n: stars.data.stars.length }} /></p>}
+
+      {listView && view && <UniverseList stars={view.stars} clusters={clusters} noneName={t('universe.none')} />}
 
       {total > 0 && (
         <div className="u-controls" role="toolbar" aria-label={t('universe.controls')}>
-          <button className="u-btn" type="button" aria-pressed={autoRotate} onClick={() => setAutoRotate((v) => !v)}><FormattedMessage id="universe.rotate" /></button>
-          <button className="u-btn" type="button" aria-pressed={links} onClick={() => setLinks((v) => !v)}><FormattedMessage id="universe.links" /></button>
-          <button className="u-btn" type="button" onClick={() => { setSelected(null); setFocus(null); sceneRef.current?.focus(null); }}><FormattedMessage id="universe.reset" /></button>
-          <button className="u-btn" type="button" disabled={relayout !== null} onClick={() => void runRelayout(false)}>
-            {relayout === null ? <FormattedMessage id="universe.relayout" /> : <FormattedMessage id="universe.relayouting" values={{ pct: relayout }} />}
-          </button>
+          {sceneKind !== 'canvas2d' && !listView && <button className="u-btn" type="button" aria-pressed={autoRotate} onClick={() => setAutoRotate((v) => !v)}><FormattedMessage id="universe.rotate" /></button>}
+          {!listView && <button className="u-btn" type="button" aria-pressed={links} onClick={() => setLinks((v) => !v)}><FormattedMessage id="universe.links" /></button>}
+          {!listView && <button className="u-btn" type="button" onClick={() => { setStarLevel(null); setSelected(null); setFocus(null); sceneRef.current?.focus(null); }}><FormattedMessage id="universe.reset" /></button>}
+          <button className="u-btn" type="button" aria-pressed={listView} onClick={() => setListView((v) => !v)}><FormattedMessage id="universe.listView" /></button>
+          {!listView && (
+            <button className="u-btn" type="button" disabled={relayout !== null} onClick={() => void runRelayout(false)}>
+              {relayout === null ? <FormattedMessage id="universe.relayout" /> : <FormattedMessage id="universe.relayouting" values={{ pct: relayout }} />}
+            </button>
+          )}
         </div>
       )}
       <p className="u-live sr" aria-live="polite">{relayout !== null ? t('universe.relayouting', { pct: relayout }) : ''}</p>
 
-      {total > 0 && clusters.length > 0 && !sel && (
+      {total > 0 && clusters.length > 0 && !sel && !listView && (
         <details className="u-legend" open={wide() && !touchFirst()}>
           <summary><b><FormattedMessage id="universe.legend.count" values={{ stars: total, clusters: clusters.length }} /></b></summary>
           <ul>
             {clusters.slice(0, 12).map((c) => (
               <li key={c.id}>
-                <button type="button" className="row" onClick={() => setFocus(c.id)} aria-pressed={focus === c.id}>
+                <button type="button" className="row" onClick={() => { setStarLevel(null); setSelected(null); setFocus(c.id); }} aria-pressed={focus === c.id}>
                   <span className="dot" style={{ background: c.color }} />{c.name ?? t('universe.none')}<span className="n">{c.count}</span>
                 </button>
               </li>
@@ -221,21 +288,42 @@ export function UniversePage() {
           <span className="hint"><FormattedMessage id="universe.legend.hint" /></span>
         </details>
       )}
-      {total > 0 && <p className="u-help"><FormattedMessage id={touchFirst() ? 'universe.helpTouch' : 'universe.help'} /></p>}
+      {total > 0 && !listView && <p className="u-help"><FormattedMessage id={touchFirst() ? 'universe.helpTouch' : 'universe.help'} /></p>}
 
-      <div className="u-tip" ref={tipRef} style={{ display: hover ? 'block' : 'none' }} aria-hidden="true">
-        {hover && <>{hover.title}<small>{clusterName(hover.clusterId)}</small></>}
+      <div className="u-tip" ref={tipRef} style={{ display: hover && !listView ? 'block' : 'none' }} aria-hidden="true">
+        {hover && <>{hover.title}<small>{hover.sub}</small></>}
       </div>
 
-      {sel && (
+      {sel && !listView && (
         <StarPanel
           star={sel}
           clusterName={clusterName(sel.clusterId)}
-          onClose={() => setSelected(null)}
-          onEnter={() => { setFocus(sel.clusterId); }}
+          planets={starLevel === sel.id ? planets : null}
+          onClose={() => { setStarLevel(null); setSelected(null); }}
+          onEnter={() => { setStarLevel(null); setFocus(sel.clusterId); }}
+          onEnterStar={() => enterStar(sel.id)}
           onOpen={() => nav(`/items/${encodeURIComponent(sel.id)}`)}
+          chunkHref={(chunkId) => `/items/${encodeURIComponent(sel.id)}?chunk=${encodeURIComponent(chunkId)}`}
         />
       )}
     </section>
+  );
+}
+
+/** 화면 낭독기·키보드용 목록 보기 (설계서 10장 접근성): 성단별로 자료 링크 */
+function UniverseList({ stars, clusters, noneName }: { stars: StarDto[]; clusters: ClusterDto[]; noneName: string }) {
+  const groups = clusters.map((c) => ({ c, items: stars.filter((s) => s.clusterId === c.id) })).filter((g) => g.items.length);
+  return (
+    <div className="u-list" role="region" aria-labelledby="u-list-title">
+      <h2 id="u-list-title" className="sr"><FormattedMessage id="universe.listView" /></h2>
+      {groups.map(({ c, items }) => (
+        <section key={c.id} aria-labelledby={`u-list-${c.id}`}>
+          <h3 id={`u-list-${c.id}`}><span className="dot" style={{ background: c.color }} aria-hidden="true" />{c.name ?? noneName} <small><FormattedMessage id="universe.count" values={{ n: c.count }} /></small></h3>
+          <ul>
+            {items.map((s) => <li key={s.id}><Link to={`/items/${encodeURIComponent(s.id)}`}>{s.title}</Link></li>)}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }

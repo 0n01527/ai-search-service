@@ -24,6 +24,8 @@ export interface SceneCluster {
   count: number;
 }
 export interface SceneLink { a: string; b: string; score: number }
+/** 행성 = 별(자료)의 조각. 누르면 원문의 그 위치로 */
+export interface ScenePlanet { id: string; label: string }
 export interface SceneData { stars: SceneStar[]; clusters: SceneCluster[]; links: SceneLink[] }
 
 export interface SceneHandlers {
@@ -33,6 +35,10 @@ export interface SceneHandlers {
   select?(id: string | null): void;
   /** 성단 들어가기 (더블클릭·더블탭) */
   enter?(clusterId: string): void;
+  /** 성단 안에서 별을 더블클릭: 별로 들어가 행성(조각)을 본다 */
+  enterStar?(starId: string): void;
+  /** 행성(조각)을 눌렀을 때. 올렸을 때는 hover가 'chunk:<id>'로 온다 */
+  planet?(chunkId: string): void;
 }
 
 export interface SceneOptions {
@@ -52,6 +58,8 @@ export interface SceneRenderer {
   focus(target: { cluster: string } | { star: string } | null): void;
   /** 이 별들만 또렷하게, 나머지는 흐리게 (null이면 모두) */
   highlight(ids: ReadonlySet<string> | null): void;
+  /** 별 둘레에 행성(조각)을 띄운다. null이면 거둔다 */
+  showPlanets(starId: string | null, planets: ScenePlanet[] | null): void;
   resize(): void;
   dispose(): void;
   /** 최근 프레임 속도 (측정용) */

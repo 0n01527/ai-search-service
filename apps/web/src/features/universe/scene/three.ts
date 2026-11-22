@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { SceneCluster, SceneData, SceneHandlers, SceneOptions, SceneRenderer, SceneStar } from './types';
+import type { SceneCluster, SceneData, SceneHandlers, SceneOptions, ScenePlanet, SceneRenderer, SceneStar } from './types';
 
 /**
  * Three.js 지식 우주 (Day 31). 별 5,000개에서 50fps를 목표로:
@@ -103,6 +103,22 @@ export function threeSceneRenderer(): SceneRenderer {
   })();
   scene.add(ring);
   let selectedIdx = -1;
+  // 행성(조각): 고른 별 둘레를 천천히 돈다
+  const planetGroup = new THREE.Group();
+  scene.add(planetGroup);
+  let planetList: ScenePlanet[] = [];
+  let planetStar = -1;
+  const planetMat = new THREE.MeshBasicMaterial({ color: 0xcfe0f2 });
+  const planetHot = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const planetGeo = new THREE.IcosahedronGeometry(1, 1);
+  const PLANETS_MAX = 36;
+  function planetLocal(k: number, n: number, t: number): [number, number, number] {
+    const ring = 1 + Math.floor(k / 12), per = Math.min(12, n - (ring - 1) * 12);
+    const a = ((k % 12) / per) * Math.PI * 2 + t * (0.25 / ring) + ring * 0.4;
+    const r = 2.6 + ring * 1.6, tilt = 0.35 * ring;
+    return [Math.cos(a) * r, Math.sin(a) * r * Math.sin(tilt), Math.sin(a) * r * Math.cos(tilt)];
+  }
+  function clearPlanets() { planetGroup.clear(); planetList = []; planetStar = -1; }
   const glowMat = new THREE.ShaderMaterial({
     uniforms: { uScale: { value: 300 } },
     vertexShader: GLOW_VERT, fragmentShader: GLOW_FRAG,
@@ -206,7 +222,7 @@ export function threeSceneRenderer(): SceneRenderer {
     dim = new Uint8Array(n);
     cur = new Float32Array(n * 3);
     data.stars.forEach((s, i) => cur.set(target3(s), i * 3));
-    body = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), Math.max(1, n));
+    body = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color: 0xffffff }), Math.max(1, n));
     body.count = n;
     body.frustumCulled = false;
     world.add(body);
@@ -289,6 +305,17 @@ export function threeSceneRenderer(): SceneRenderer {
     }
   }
 
+  /** 화면 좌표의 행성(조각) */
+  function pickPlanet(px: number, py: number): string | null {
+    if (!host || planetStar < 0) return null;
+    const w = host.clientWidth, h = host.clientHeight, wp = new THREE.Vector3();
+    for (let k = 0; k < planetGroup.children.length; k++) {
+      planetGroup.children[k]!.getWorldPosition(wp);
+      const p = project(wp.x, wp.y, wp.z, w, h);
+      if (p.z < 1 && Math.hypot(p.x - px, p.y - py) < 12) return planetList[k]?.id ?? null;
+    }
+    return null;
+  }
   /** 화면 좌표에서 가장 가까운 별 (반지름 14px + 크기) */
   function pickAt(px: number, py: number): number | null {
     if (!host) return null;
@@ -334,6 +361,11 @@ export function threeSceneRenderer(): SceneRenderer {
       controls.target.lerpVectors(tween.fromT, tween.toT, e);
       if (t >= 1) tween = null;
     }
+    if (planetStar >= 0) {
+      const t = opts.reducedMotion ? 0 : now / 1000;
+      planetGroup.position.set(cur[planetStar * 3]!, cur[planetStar * 3 + 1]!, cur[planetStar * 3 + 2]!);
+      planetGroup.children.forEach((m, k) => { m.position.set(...planetLocal(k, planetGroup.children.length, t)); (m as THREE.Mesh).material = hoverId === `chunk:${planetList[k]?.id}` ? planetHot : planetMat; });
+    }
     if (selectedIdx >= 0 && ring.visible) {
       ring.position.set(cur[selectedIdx * 3]!, cur[selectedIdx * 3 + 1]!, cur[selectedIdx * 3 + 2]!);
       const k = (0.3 + (data.stars[selectedIdx]?.size ?? 1) * 0.32) * 4.2 * (opts.reducedMotion ? 1 : 1 + Math.sin(now / 260) * 0.08);
@@ -364,8 +396,9 @@ export function threeSceneRenderer(): SceneRenderer {
     moveQueued = true;
     requestAnimationFrame(() => {
       moveQueued = false;
-      const i = down ? null : pickAt(lastMove.x, lastMove.y);
-      const id = i === null ? null : data.stars[i]!.id;
+      const pl = down ? null : pickPlanet(lastMove.x, lastMove.y);
+      const i = down || pl ? null : pickAt(lastMove.x, lastMove.y);
+      const id = pl ? `chunk:${pl}` : i === null ? null : data.stars[i]!.id;
       if (renderer) renderer.domElement.style.cursor = id ? 'pointer' : 'grab';
       if (id !== hoverId) hoverId = id;
       on.hover?.(id, lastMove);
@@ -375,25 +408,26 @@ export function threeSceneRenderer(): SceneRenderer {
     const p = local(e);
     if (down && Math.hypot(p.x - down.x, p.y - down.y) < 6) {
       const now = performance.now();
-      const i = pickAt(p.x, p.y);
+      const pl = pickPlanet(p.x, p.y);
+      const i = pl ? null : pickAt(p.x, p.y);
       // 터치는 dblclick이 없어서 두 번 탭을 직접 본다
       if (e.pointerType === 'touch' && now - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) {
-        const cid = i !== null ? data.stars[i]!.clusterId : nearestCluster(p.x, p.y);
-        if (cid) on.enter?.(cid);
+        enterAt(p, i);
         lastTap = { x: 0, y: 0, t: 0 };
       } else {
         lastTap = { ...p, t: now };
-        on.select?.(i === null ? null : data.stars[i]!.id);
+        if (pl) on.planet?.(pl); else on.select?.(i === null ? null : data.stars[i]!.id);
       }
     }
     down = null;
   };
-  const onDbl = (e: MouseEvent) => {
-    const p = local(e);
-    const i = pickAt(p.x, p.y);
+  /** 두 번 누르기: 성단 밖이면 성단으로, 그 성단 안의 별이면 별로(행성) 들어간다 */
+  const enterAt = (p: { x: number; y: number }, i: number | null) => {
+    if (i !== null && focusCluster === data.stars[i]!.clusterId) { on.enterStar?.(data.stars[i]!.id); return; }
     const cid = i !== null ? data.stars[i]!.clusterId : nearestCluster(p.x, p.y);
     if (cid) on.enter?.(cid);
   };
+  const onDbl = (e: MouseEvent) => { const p = local(e); if (!pickPlanet(p.x, p.y)) enterAt(p, pickAt(p.x, p.y)); };
   const onLeave = () => { hoverId = null; on.hover?.(null, { x: 0, y: 0 }); };
   const onVisibility = () => {
     if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (!raf && renderer) { last = 0; raf = requestAnimationFrame(frame); }
@@ -438,6 +472,7 @@ export function threeSceneRenderer(): SceneRenderer {
       rebuild(old);
       selectedIdx = sel ? index.get(sel) ?? -1 : -1;
       ring.visible = selectedIdx >= 0;
+      clearPlanets();
     },
     setOptions(o) {
       const prevFlat = opts.flat;
@@ -454,7 +489,7 @@ export function threeSceneRenderer(): SceneRenderer {
     },
     focus(t) {
       if (!controls) return;
-      if (!t || 'cluster' in t) { ring.visible = false; selectedIdx = -1; }
+      if (!t || 'cluster' in t) { ring.visible = false; selectedIdx = -1; clearPlanets(); }
       if (!t) {
         focusCluster = null;
         flyTo([0, 0, 0], homeDist * (opts.flat ? 1.1 : 1));
@@ -466,10 +501,21 @@ export function threeSceneRenderer(): SceneRenderer {
       } else {
         const i = index.get(t.star);
         if (i === undefined) return;
+        if (planetStar >= 0 && planetStar !== i) clearPlanets();
         selectedIdx = i; ring.visible = true;
-        flyTo([cur[i * 3]!, cur[i * 3 + 1]!, cur[i * 3 + 2]!], focusCluster ? 22 : 48);
+        flyTo([cur[i * 3]!, cur[i * 3 + 1]!, cur[i * 3 + 2]!], planetStar >= 0 ? 22 : focusCluster ? 26 : 48);
       }
       if (controls) controls.autoRotateSpeed = focusCluster ? 0.25 : 0.45;
+    },
+    showPlanets(starId, list) {
+      clearPlanets();
+      const i = starId ? index.get(starId) : undefined;
+      if (i === undefined || !list?.length) return;
+      planetStar = i;
+      planetList = list.slice(0, PLANETS_MAX);
+      for (let k = 0; k < planetList.length; k++) { const m = new THREE.Mesh(planetGeo, planetMat); m.scale.setScalar(0.32); planetGroup.add(m); }
+      selectedIdx = i; ring.visible = true;
+      flyTo([cur[i * 3]!, cur[i * 3 + 1]!, cur[i * 3 + 2]!], 22);
     },
     highlight(ids) {
       dim = Uint8Array.from(data.stars, (s) => (ids && !ids.has(s.id) ? 1 : 0));

@@ -14,16 +14,18 @@ function fakeScene() {
   const log: string[] = [];
   let h: SceneHandlers = {};
   let data: SceneData = { stars: [], clusters: [], links: [] };
-  const s: SceneRenderer & { log: string[]; data: () => SceneData; click: (id: string | null) => void; dbl: (cid: string) => void; hover: (id: string | null) => void } = {
+  const s: SceneRenderer & { log: string[]; data: () => SceneData; click: (id: string | null) => void; dbl: (cid: string) => void; hover: (id: string | null) => void; enterStar: (id: string) => void; planet: (id: string) => void } = {
     kind: 'fake', log,
     mount(_host, _labels, handlers) { h = handlers; log.push('mount'); },
     setData(d) { data = d; log.push(`data:${d.stars.length}`); },
     setOptions(o) { log.push(`opts:${JSON.stringify(o)}`); },
     focus(t) { log.push(`focus:${t ? ('cluster' in t ? `c:${t.cluster}` : `s:${t.star}`) : 'home'}`); },
     highlight(ids) { log.push(`hl:${ids ? ids.size : 'all'}`); },
+    showPlanets(star, list) { log.push(`planets:${star ?? '-'}:${list?.length ?? 0}`); },
     resize() {}, dispose() { log.push('dispose'); }, fps: () => 60,
     data: () => data,
     click: (id) => h.select?.(id), dbl: (cid) => h.enter?.(cid), hover: (id) => h.hover?.(id, { x: 10, y: 10 }),
+    enterStar: (id) => h.enterStar?.(id), planet: (id) => h.planet?.(id),
   };
   return s;
 }
@@ -99,6 +101,75 @@ describe('지식 우주 화면 (FR-23)', () => {
     await userEvent.click(screen.getByRole('button', { name: '다시 배치' }));
     expect(await screen.findByText('우주를 다시 배치했어요.')).toBeInTheDocument();
     await waitFor(() => expect(scene.data().stars.map((s) => s.pos.join(','))).not.toEqual(before));
+  });
+  it('키보드만으로 성단에 들어가고 Esc로 나온다', async () => {
+    const { api, net } = await seeded();
+    const scene = fakeScene();
+    render(<App container={{ ...tc(api), scene: () => scene, layout: inlineLayoutRunner() }} memory={['/universe']} locale="ko" />);
+    await waitFor(() => expect(scene.log).toContain('data:3'));
+    const btn = screen.getByRole('button', { name: /네트워크/u });
+    // Tab으로 범례 버튼까지 간다
+    for (let k = 0; k < 40 && document.activeElement !== btn; k++) await userEvent.tab();
+    expect(btn).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const crumb = screen.getByRole('navigation', { name: '우주 안의 위치' });
+    await waitFor(() => expect(within(crumb).getByText('네트워크')).toHaveAttribute('aria-current', 'location'));
+    expect(scene.log).toContain(`focus:c:${net}`);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(crumb).queryByText('네트워크')).toBeNull());
+  });
+  it('별로 들어가면 행성(조각)이 뜨고, 조각을 누르면 원문의 그 위치로 간다', async () => {
+    const { api, a } = await seeded();
+    const scene = fakeScene();
+    render(<App container={{ ...tc(api), scene: () => scene, layout: inlineLayoutRunner() }} memory={['/universe']} locale="ko" />);
+    await waitFor(() => expect(scene.log).toContain('data:3'));
+    scene.enterStar(a);
+    await waitFor(() => expect(scene.log).toContain(`planets:${a}:1`));
+    const crumb = screen.getByRole('navigation', { name: '우주 안의 위치' });
+    expect(within(crumb).getByText('f1.txt')).toHaveAttribute('aria-current', 'location');
+    const panel = await screen.findByRole('complementary', { name: 'f1.txt' });
+    const chunkLink = await within(panel).findByRole('link', { name: /1번째 조각/u });
+    // 장면에서 행성을 눌러도 같은 곳으로 간다
+    const chunkId = chunkLink.getAttribute('href')!.split('chunk=')[1]!;
+    scene.planet(decodeURIComponent(chunkId));
+    expect(await screen.findByRole('heading', { name: 'f1.txt' })).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector(`[data-chunk="${decodeURIComponent(chunkId)}"]`)).toHaveClass('focus-chunk'));
+  });
+  it('Esc는 행성 → 패널 → 성단 → 우주 순서로 한 단계씩 나온다', async () => {
+    const { api, a } = await seeded();
+    const scene = fakeScene();
+    render(<App container={{ ...tc(api), scene: () => scene, layout: inlineLayoutRunner() }} memory={['/universe']} locale="ko" />);
+    await waitFor(() => expect(scene.log).toContain('data:3'));
+    scene.enterStar(a);
+    const crumb = screen.getByRole('navigation', { name: '우주 안의 위치' });
+    await waitFor(() => expect(within(crumb).getByText('f1.txt')).toBeInTheDocument());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(crumb).queryByText('f1.txt')).toBeNull());
+    expect(screen.getByRole('complementary', { name: 'f1.txt' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'f1.txt' })).toBeNull());
+    expect(within(crumb).getByText('네트워크')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(crumb).queryByText('네트워크')).toBeNull());
+  });
+  it('목록으로 보기: 성단별 자료 링크 (화면 낭독기용)', async () => {
+    const { api } = await seeded();
+    render(<App container={{ ...tc(api), scene: () => fakeScene() }} memory={['/universe']} locale="ko" />);
+    await userEvent.click(await screen.findByRole('button', { name: '목록으로 보기' }));
+    const list = await screen.findByRole('region', { name: '목록으로 보기' });
+    expect(within(list).getByRole('heading', { name: /네트워크/u })).toBeInTheDocument();
+    expect(within(list).getAllByRole('link').map((l) => l.textContent).sort()).toEqual(['f1.txt', 'f2.txt', 'f3.txt']);
+  });
+  it('WebGL이 없으면 2D 캔버스로 그린다', async () => {
+    const { api } = await seeded();
+    // jsdom에는 캔버스 그리기가 없다: 없는 것으로 두고 화면 구성만 본다
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    render(<App container={tc(api)} memory={['/universe']} locale="ko" />);
+    await waitFor(() => expect(document.querySelector('.universe')).toHaveAttribute('data-renderer', 'canvas2d'));
+    expect(screen.getByText('위에서 내려다본 지도예요. 가까운 자료일수록 내용이 비슷해요.')).toBeInTheDocument();
+    // 2D에는 자동 회전이 없다
+    expect(screen.queryByRole('button', { name: '자동 회전' })).toBeNull();
+    spy.mockRestore();
   });
   it('자료가 없으면 넣으러 가는 안내', async () => {
     const api = mockApiClient({ signedIn: true });

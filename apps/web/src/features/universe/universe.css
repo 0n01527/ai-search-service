@@ -57,3 +57,23 @@
   .u-panel{left:0;right:0;bottom:0;top:auto;width:auto;border-radius:16px 16px 0 0;max-height:62%;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
 }
 @media (max-width:900px) and (min-width:640px){.universe{inset:0 0 0 72px}}
+
+/* 행성(조각) 목록 */
+.u-planets{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.u-planets h4{font-size:13px;color:var(--ink-3);font-weight:600;margin:0 0 8px}
+.u-planets ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:240px;overflow:auto}
+.u-planets a{display:grid;gap:1px;padding:6px 8px;border-radius:8px;text-decoration:none;color:var(--ink)}
+.u-planets a:hover,.u-planets a:focus-visible{background:var(--wash)}
+.u-planets b{font-size:12.5px;font-weight:650}
+.u-planets span{font-size:12.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 목록 보기 (화면 낭독기·키보드) */
+.u-list{position:absolute;inset:124px 24px 76px 24px;overflow:auto;background:rgba(12,21,34,.9);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px 18px 18px;columns:280px;column-gap:28px}
+.u-list section{break-inside:avoid;margin-top:12px}
+.u-list h3{color:#fff;font-size:14.5px;display:flex;align-items:center;gap:8px;margin:0 0 6px}
+.u-list h3 small{color:#8FA3BA;font-weight:500}
+.u-list .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.u-list ul{list-style:none;margin:0;padding:0}
+.u-list a{color:#DCE6F2;text-decoration:none;display:block;padding:3px 0;font-size:13.5px}
+.u-list a:hover,.u-list a:focus-visible{color:#fff;text-decoration:underline}
+@media (max-width:639px){.u-list{inset:84px 12px 64px 12px;columns:auto}}

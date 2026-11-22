@@ -292,12 +292,18 @@
   "universe.relayoutDone": "우주를 다시 배치했어요.",
   "universe.legend.count": "{stars}개 자료 · {clusters}개 성단",
   "universe.legend.hint": "밝은 별은 최근 7일, 큰 별은 내용이 많은 자료예요.",
-  "universe.help": "드래그해서 돌리고 휠로 확대해요. 별을 누르면 자세히, 성단을 더블클릭하면 들어가요. Esc로 나와요.",
+  "universe.help": "드래그해서 돌리고 휠로 확대해요. 별을 누르면 자세히, 두 번 누르면 한 단계 들어가요. Esc로 한 단계 나와요.",
   "universe.helpTouch": "한 손가락으로 돌리고 두 손가락으로 확대해요. 두 번 탭하면 성단에 들어가요.",
   "universe.panel.close": "닫기",
   "universe.panel.saved": "저장한 날",
   "universe.panel.detail": "자세히 보기",
   "universe.panel.original": "원본 열기",
   "universe.panel.enter": "이 성단으로 들어가기",
-  "universe.enterHintTouch": "두 번 탭하면 성단에 들어가요"
+  "universe.enterHintTouch": "두 번 탭하면 성단에 들어가요",
+  "universe.sub2d": "위에서 내려다본 지도예요. 가까운 자료일수록 내용이 비슷해요.",
+  "universe.planets": "조각 {n}개",
+  "universe.planet": "{n}번째 조각",
+  "universe.listView": "목록으로 보기",
+  "universe.panel.planets": "조각 보기",
+  "universe.panel.planetsTitle": "조각 {n}개 · 누르면 원문의 그 위치로 가요"
 }

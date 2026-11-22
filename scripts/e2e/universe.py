@@ -44,6 +44,13 @@ with sync_playwright() as p:
             pg.wait_for_selector('.u-panel', timeout=5000)
             pg.wait_for_timeout(1200)
             pg.screenshot(path=f'{out}/universe-{w}-panel.png')
+            # 별로 들어가기: 패널의 "조각 보기" → 행성이 뜨고 경로가 세 단계
+            pg.click('.u-panel button:has-text("조각 보기")')
+            pg.wait_for_selector('.u-planets a', timeout=5000)
+            pg.wait_for_timeout(1300)
+            pg.screenshot(path=f'{out}/universe-{w}-planets.png')
+            report['crumbDepth'] = pg.evaluate('document.querySelectorAll(".u-crumb button").length + 1')
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
             pg.click('.u-panel button:has-text("자세히 보기")')
             pg.wait_for_url('**/items/**', timeout=5000)
             report['panelOpensItem'] = True
@@ -51,6 +58,20 @@ with sync_playwright() as p:
         if sw > w: errors.append(f'{w}px: 가로 넘침 {sw}px')
         report[f'kind-{w}'] = kind
         ctx.close()
+    # WebGL을 끈 브라우저: 2D 캔버스로 그리고, 별을 누르면 패널, 두 번 누르면 성단으로
+    b2 = p.chromium.launch(args=['--disable-3d-apis'])
+    ctx = b2.new_context(viewport={'width': 1280, 'height': 800}, locale='ko-KR')
+    pg = ctx.new_page()
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    login(pg)
+    open_universe(pg, 150)
+    report['kind-nowebgl'] = pg.evaluate('document.querySelector(".universe").dataset.renderer')
+    pos = pg.evaluate('''() => { const s = window.__dmiScene; const host = document.querySelector('.u-canvas').getBoundingClientRect();
+      for (const el of window.__dmiMock._items) { const p = s.screenOf(el.id); if (p && p.x > 200 && p.x < host.width - 380 && p.y > 140 && p.y < host.height - 120) return { x: p.x + host.left, y: p.y + host.top }; } return null; }''')
+    pg.mouse.dblclick(pos['x'], pos['y']); pg.wait_for_timeout(900)
+    report['2dEnteredCluster'] = pg.evaluate('!!document.querySelector(".u-crumb [aria-current]")')
+    pg.screenshot(path=f'{out}/universe-2d.png')
+    ctx.close(); b2.close()
     # 5,000개 프레임 속도 (소프트웨어 렌더러라 실제 GPU보다 느리다: 노트북에서 다시 잼)
     ctx = b.new_context(viewport={'width': 1440, 'height': 900}, locale='ko-KR')
     pg = ctx.new_page()

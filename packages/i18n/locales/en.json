@@ -292,12 +292,18 @@
   "universe.relayoutDone": "The universe has been rearranged.",
   "universe.legend.count": "{stars} items · {clusters} clusters",
   "universe.legend.hint": "Bright stars were added in the last 7 days. Bigger stars have more content.",
-  "universe.help": "Drag to rotate and scroll to zoom. Click a star for details, double-click a cluster to enter it, and press Esc to go back.",
+  "universe.help": "Drag to rotate and scroll to zoom. Click a star for details and double-click to go one level deeper. Press Esc to go back one level.",
   "universe.helpTouch": "Rotate with one finger and zoom with two. Double-tap a cluster to enter it.",
   "universe.panel.close": "Close",
   "universe.panel.saved": "Saved",
   "universe.panel.detail": "View details",
   "universe.panel.original": "Open original",
   "universe.panel.enter": "Enter this cluster",
-  "universe.enterHintTouch": "double-tap a cluster to enter it"
+  "universe.enterHintTouch": "double-tap a cluster to enter it",
+  "universe.sub2d": "A map seen from above. The closer two items are, the more similar their content.",
+  "universe.planets": "{n, plural, one {# piece} other {# pieces}}",
+  "universe.planet": "Piece {n}",
+  "universe.listView": "List view",
+  "universe.panel.planets": "Show pieces",
+  "universe.panel.planetsTitle": "{n, plural, one {# piece} other {# pieces}} · open one to jump to that spot in the original"
 }
