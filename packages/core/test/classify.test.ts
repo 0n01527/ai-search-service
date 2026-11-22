@@ -98,3 +98,36 @@ describe('분류 파이프라인 (FR-10·11·12, 설계서 12장)', () => {
     expect(categoryColor('수업')).toMatch(/^#[0-9A-F]{6}$/u);
   });
 });
+
+describe('회원 AI 한도 (FR-35, NFR-05·06)', () => {
+  it('회원 하루 30건을 넘으면 AI 없이 규칙으로 저장하고 다음 날 다시 처리한다', async () => {
+    const { d, model, job } = await setup('member');
+    await d.counters.add('2026-11-21', U, { aiCalls: LIMITS.memberAiCallsPerDay });
+    expect(await runClassifyJob(d, job)).toBe('rules');
+    expect(model.calls).toHaveLength(0);
+    expect((await d.jobs.list(U, 10)).some((j) => j.kind === 'reclassify')).toBe(true);
+  });
+  it('하루 동안 회원 분류를 많이 돌려도 뉴런 합계가 예산 안에 머문다', async () => {
+    const { d, model } = await setup('member');
+    // 실제 단가로 계산한 분류 1건(입력 2,000·출력 400토큰 ≈ 21뉴런)을 흉내
+    model.complete = async (req) => { model.calls.push(req); return { text: GOOD, inputTokens: 2000, outputTokens: 400, neurons: 21.4, model: '@cf/qwen/qwen3-30b-a3b-fp8', provider: 'workers-ai' }; };
+    // 회원 30명이 각자 하루 한도까지 쓰는 상황: 900건 요청
+    for (let m = 0; m < 30; m++) {
+      const uid = asUserId(`m${m}`);
+      await d.users.create(aUser({ id: uid, role: 'member', email: `m${m}@x.com` }));
+      for (let k = 0; k < 30; k++) {
+        const iid = asItemId(`m${m}-${k}`);
+        await d.items.create(anItem({ id: iid, userId: uid }));
+        const j: Job = { id: asJobId(`${iid}:classify:0`), userId: uid, itemId: iid, kind: 'classify', status: 'queued', attempts: 0, runAfter: 0, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: 0 };
+        await d.jobs.enqueue(j);
+        await runClassifyJob(d, (await d.jobs.claim(j.id, { now: 0, leaseMs: 1, by: 't' }))!);
+      }
+    }
+    const total = (await d.counters.get('2026-11-21', '*')).neurons;
+    expect(total).toBeLessThanOrEqual(LIMITS.llmNeuronCeiling);
+    expect(total).toBeGreaterThan(LIMITS.llmNeuronCeiling - 30);
+    // 나머지는 규칙으로 저장되고 다음 날 다시 처리될 차례
+    const rest = (d.items as ReturnType<typeof memoryItems>)._all().filter((i) => i.aiProvider === 'rules').length;
+    expect(rest).toBeGreaterThan(500);
+  });
+});

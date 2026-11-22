@@ -109,7 +109,8 @@ export async function runClassifyJob(d: ClassifyDeps, job: Job): Promise<Classif
   const input = await classifyInput(d, item);
   const cats = (await d.categories.list(user.id)).map((c) => c.name);
   const prompt = buildClassifyPrompt({ locale: user.locale, fileName: item.fileName, kind: item.kind, text: input, categories: cats });
-  const estimate = estimateNeurons(d.memberModel.provider === 'workers-ai' ? '@cf/qwen/qwen3-30b-a3b-fp8' : 'x', estimateTokens(prompt.system + prompt.prompt), LIMITS.outputTokens);
+  // 넉넉하게 어림한다(입력은 상한 2,000토큰으로): 어림이 실제보다 작으면 예산을 넘을 수 있다
+  const estimate = estimateNeurons(d.memberModel.provider === 'workers-ai' ? '@cf/qwen/qwen3-30b-a3b-fp8' : 'x', Math.max(estimateTokens(prompt.system + prompt.prompt), LIMITS.classifyInputTokens), LIMITS.outputTokens);
   const route = await decideRoute(d, user, 'classify', estimate);
 
   if (route.route === 'runner') {
