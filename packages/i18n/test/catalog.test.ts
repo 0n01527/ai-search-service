@@ -10,7 +10,7 @@ describe('번역 카탈로그', () => {
     for (const l of SUPPORTED_LOCALES) for (const code of ERROR_CODES) expect(CATALOGS[l][`errors.${code}`], `${l} errors.${code}`).toBeTruthy();
   });
   it('키는 화면.요소 형식', () => {
-    for (const k of keys('ko')) expect(k).toMatch(/^[a-z][a-zA-Z]*(\.[A-Za-z_][A-Za-z_]*)+$/u);
+    for (const k of keys('ko')) expect(k).toMatch(/^[a-z][a-zA-Z]*(\.[A-Za-z0-9_]+)+$/u);
   });
   it('ICU 자리표시자가 언어마다 같다', () => {
     const ph = (s: string) => [...s.matchAll(/\{(\w+)/gu)].map((m) => m[1]).sort();

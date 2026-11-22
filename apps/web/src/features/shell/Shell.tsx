@@ -4,6 +4,7 @@ import { useAuthActions, useMe } from '../auth/session';
 import { BrandMark, IconLibrary, IconLogout, IconPlus, IconSearch, IconSettings, IconUniverse } from '../../ui/icons';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
+import { IngestProvider } from '../ingest/IngestProvider';
 
 const NAV = [
   { to: '/', id: 'nav.home', Icon: IconSearch, end: true },
@@ -27,6 +28,7 @@ export function Shell() {
   const label = (id: string) => intl.formatMessage({ id });
 
   return (
+    <IngestProvider>
     <div className="app">
       <aside className="rail">
         <div className="brand">
@@ -66,5 +68,6 @@ export function Shell() {
         ))}
       </nav>
     </div>
+    </IngestProvider>
   );
 }

@@ -1,4 +1,4 @@
-import type { AdminSettingsDto, InviteDto, MemberDto } from '@dmi/api-contract';
+import type { AdminSettingsDto, InviteDto, ItemDto, MemberDto } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -28,6 +28,14 @@ export function httpApiClient(base = ''): ApiClient {
     async signup(b) { return (await call<{ user: Awaited<ReturnType<ApiClient['login']>> }>('/api/auth/signup', { method: 'POST', body: JSON.stringify(b) })).user; },
     async logout() { await call<void>('/api/auth/logout', { method: 'POST' }); },
     async patchMe(b) { return (await call<{ user: Awaited<ReturnType<ApiClient['login']>> }>('/api/me', { method: 'PATCH', body: JSON.stringify(b) })).user; },
+    items: {
+      precheck: (a) => call('/api/items/precheck', { method: 'POST', body: JSON.stringify(a) }),
+      create: (a) => call('/api/items', { method: 'POST', body: JSON.stringify(a) }),
+      appendChunks: async (id, start, chunks) => { await call(`/api/items/${encodeURIComponent(id)}/chunks`, { method: 'POST', body: JSON.stringify({ start, chunks }) }); },
+      uploadFile: async (id, file) => { await call<void>(`/api/items/${encodeURIComponent(id)}/file`, { method: 'PUT', body: file, headers: { 'content-type': file.type || 'application/octet-stream' } }); },
+      list: (q = {}) => call(`/api/items?limit=${q.limit ?? 30}${q.cursor ? `&cursor=${encodeURIComponent(q.cursor)}` : ''}`),
+      get: async (id) => (await call<{ item: ItemDto }>(`/api/items/${encodeURIComponent(id)}`)).item,
+    },
     admin: {
       invites: async () => (await call<{ invites: InviteDto[] }>('/api/admin/invites')).invites,
       createInvite: async () => (await call<{ invite: InviteDto }>('/api/admin/invites', { method: 'POST' })).invite,

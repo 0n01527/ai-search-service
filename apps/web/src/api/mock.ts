@@ -1,9 +1,9 @@
-import type { AdminSettingsDto, InviteDto, MemberDto, PublicUserDto } from '@dmi/api-contract';
+import type { AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
 /** 화면 테스트와 서버 없는 시연용 가짜 API. 실제 API와 같은 오류 코드를 낸다 */
-export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number } = {}): ApiClient & { users: (PublicUserDto & { password: string })[] } {
+export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; processMs?: number } = {}): ApiClient & { users: (PublicUserDto & { password: string })[] } {
   const users: (PublicUserDto & { password: string })[] = [
     { id: 'u_owner', email: 'doyun@hoseo.ac.kr', displayName: '오도윤', role: 'owner', locale: 'ko', createdAt: Date.UTC(2026, 10, 1), password: 'password1' },
   ];
@@ -11,6 +11,17 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number } = {
   const inviteRows: InviteDto[] = [{ code: 'HOSEO-7K2F', createdAt: Date.UTC(2026, 10, 20), expiresAt: Date.UTC(2026, 10, 27), usedAt: null, state: 'open', usedByEmail: null }];
   const status = new Map<string, MemberDto['status']>();
   let settings: AdminSettingsDto = { signupOpen: true, aiEnabled: true };
+  const items: (ItemDto & { owner: string; sha256: string; readyAt: number })[] = [];
+  const me = () => { if (!current) throw new ApiError('UNAUTHENTICATED', {}, 401); return current; };
+  /** 가짜 처리: processMs가 지나면 분류가 끝난 것으로 */
+  const view = (i: (typeof items)[number]): ItemDto => {
+    const { owner: _o, sha256: _s, readyAt, ...dto } = i;
+    if (dto.status === 'processing' && Date.now() >= readyAt) {
+      Object.assign(i, { status: 'ready', summaryShort: `${dto.title}의 요약`, tags: ['예시'], aiProvider: 'fake' });
+      return view(i);
+    }
+    return dto;
+  };
   const owner = () => { const u = users.find((x) => x.id === current); if (!u) throw new ApiError('UNAUTHENTICATED', {}, 401); if (u.role !== 'owner') throw new ApiError('FORBIDDEN', {}, 403); };
   let current: string | null = opts.signedIn ? 'u_owner' : null;
   const wait = () => new Promise((r) => setTimeout(r, opts.delayMs ?? 0));
@@ -50,6 +61,28 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number } = {
       if (!u) throw new ApiError('UNAUTHENTICATED', {}, 401);
       Object.assign(u, Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)));
       return pub(u);
+    },
+    items: {
+      async precheck(a) { await wait(); const u = me(); const d = items.find((i) => i.owner === u && i.sha256 === a.sha256); return { duplicate: d ? view(d) : null, error: null }; },
+      async create(a) {
+        await wait();
+        const u = me();
+        const d = items.find((i) => i.owner === u && i.sha256 === a.meta.sha256);
+        if (d) return { item: view(d), duplicate: true, needsFile: false };
+        if (a.storeOriginal && a.meta.size > 25 * 1024 * 1024) throw new ApiError('FILE_TOO_LARGE', { limit: 25 * 1024 * 1024 }, 413);
+        const now = Date.now();
+        const it = {
+          id: `it_${items.length + 1}`, kind: a.meta.kind, title: a.meta.title || a.meta.fileName, fileName: a.meta.fileName, mime: a.meta.mime, size: a.meta.size,
+          status: (a.meta.needsExtraction ? 'awaiting_extract' : 'processing') as ItemDto['status'], summaryShort: '', summaryLong: '', docType: '', categoryId: null, tags: [], docDate: null, entities: [], memo: '',
+          sourceUrl: a.meta.sourceUrl ?? null, hasFile: a.storeOriginal, aiProvider: null, createdAt: now, updatedAt: now, trashedAt: null, owner: u, sha256: a.meta.sha256, readyAt: now + (opts.processMs ?? 4000),
+        };
+        items.push(it);
+        return { item: view(it), duplicate: false, needsFile: a.storeOriginal };
+      },
+      async appendChunks() { await wait(); me(); },
+      async uploadFile() { await wait(); me(); },
+      async list(q = {}) { await wait(); const u = me(); return { items: items.filter((i) => i.owner === u).sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit ?? 30).map(view), nextCursor: null }; },
+      async get(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return view(i); },
     },
     admin: {
       async invites() { await wait(); owner(); return inviteRows.map((r) => ({ ...r })); },

@@ -39,3 +39,12 @@
 @media (max-width:639px){.search input{font-size:17px;padding:15px 16px 15px 46px}.search > svg{left:16px}}
 .modal .linkbox input{min-width:0}
 .code{white-space:nowrap}
+.add-sheet{display:grid;gap:8px;margin-top:12px}
+.add-sheet .btn{justify-content:center;padding:12px}
+.waiting-row{cursor:default}
+@media (max-width:639px){
+  .home-drop{display:none}
+  .item-row{grid-template-columns:52px 1fr auto;gap:12px;padding:10px 12px}
+  .item-row .thumb{width:52px;height:44px}
+  .item-row .meta .proc{display:none}
+}

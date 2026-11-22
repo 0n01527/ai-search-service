@@ -1,16 +1,99 @@
+import { useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { useNavigate, useSearchParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
 import { IconSearch } from '../../ui/icons';
+import { useContainer } from '../../providers';
+import { useIngest, useTasks } from '../ingest/IngestProvider';
+import { ItemRow, TaskRow, WaitingRow } from '../ingest/ItemRow';
+import { Modal } from '../../ui/Modal';
+import { PasteModal } from '../ingest/PasteModal';
 
-/** 홈의 자리: 검색창만. 드롭·최근 항목은 Day 13에서 */
+const EXAMPLES = ['home.example.1', 'home.example.2', 'home.example.3', 'home.example.4'];
+
+/** 홈: 큰 검색창, 드롭 카드, 예시 검색어, 처리 중·최근 항목, 통계 (FR-01·05) */
 export function HomePage() {
   const intl = useIntl();
+  const nav = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const { api } = useContainer();
+  const q = useIngest();
+  const tasks = useTasks();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [paste, setPaste] = useState(false);
+  const recent = useQuery({ queryKey: ['items', 'recent'], queryFn: () => api.items.list({ limit: 8 }) });
+  const waiting = tasks.filter((t) => t.stage === 'waiting').length;
+  const [sheet, setSheet] = useState(false);
+  const camRef = useRef<HTMLInputElement>(null);
+  const busy = tasks.some((t) => t.stage !== 'done' && t.stage !== 'error' && t.stage !== 'awaiting');
+
+  // 처리 중이면 최근 목록도 조금씩 새로 고친다
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => void recent.refetch(), 5000);
+    return () => clearInterval(t);
+  }, [busy, recent]);
+
+  // 모바일 하단 탭의 "추가"(?add=1)
+  useEffect(() => {
+    if (params.get('add')) { setSheet(true); setParams({}, { replace: true }); }
+  }, [params, setParams]);
+
+  const search = (text: string) => { const t = text.trim(); if (t) nav(`/search?q=${encodeURIComponent(t)}`); };
+  const shown = new Set(tasks.map((t) => t.itemId).filter(Boolean));
+  const items = (recent.data?.items ?? []).filter((i) => !shown.has(i.id));
+
   return (
     <div className="page">
-      <h1 style={{ marginBottom: 18 }}><FormattedMessage id="home.title" /></h1>
-      <form className="search" role="search" onSubmit={(e) => e.preventDefault()}>
+      <div className="home-top">
+        <div>
+          <h1><FormattedMessage id="home.title" /></h1>
+          <p><FormattedMessage id="home.lead" /></p>
+        </div>
+        <div className="drop home-drop">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 17v1.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V17" /></svg>
+          <b><FormattedMessage id="home.drop.title" /></b>
+          <span style={{ fontSize: 13 }}><FormattedMessage id="home.drop.kinds" /></span>
+          <div className="row">
+            <button className="btn" onClick={() => fileRef.current?.click()}><FormattedMessage id="home.drop.pick" /></button>
+            <button className="btn" onClick={() => setPaste(true)}><FormattedMessage id="home.drop.paste" /></button>
+          </div>
+          <input ref={fileRef} type="file" multiple hidden data-testid="file-input" onChange={(e) => { q.add(Array.from(e.target.files ?? []).map((file) => ({ type: 'file' as const, file }))); e.target.value = ''; }} />
+        </div>
+      </div>
+      <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); search(new FormData(e.currentTarget).get('q') as string); }}>
         <IconSearch />
-        <input name="q" aria-label={intl.formatMessage({ id: 'home.placeholder' })} placeholder={intl.formatMessage({ id: 'home.placeholder' })} />
+        <label className="sr" htmlFor="q"><FormattedMessage id="home.placeholder" /></label>
+        <input id="q" name="q" placeholder={intl.formatMessage({ id: 'home.placeholder' })} autoComplete="off" enterKeyHint="search" />
+        <button className="btn primary go"><FormattedMessage id="home.go" /></button>
       </form>
+      <div className="examples">
+        {EXAMPLES.map((id) => <button key={id} type="button" onClick={() => search(intl.formatMessage({ id }))}><FormattedMessage id={id} /></button>)}
+      </div>
+
+      <div className="section-h"><h2><FormattedMessage id="home.recent" /></h2><a href="/library" onClick={(e) => { e.preventDefault(); nav('/library'); }}><FormattedMessage id="home.seeAll" /></a></div>
+      <div className="list" aria-live="polite">
+        {tasks.filter((t) => t.stage !== 'waiting').map((t) => <TaskRow key={t.key} task={t} onDismiss={() => q.dismiss(t.key)} />)}
+        {waiting > 0 && <WaitingRow count={waiting} />}
+        {items.map((i) => <ItemRow key={i.id} item={i} onOpen={() => nav(`/items/${i.id}`)} />)}
+        {!tasks.length && !items.length && !recent.isPending && <div className="empty"><FormattedMessage id="home.empty" /></div>}
+      </div>
+
+      <div className="section-h"><h2><FormattedMessage id="home.stats" /></h2></div>
+      <div className="stats">
+        <div className="stat"><b><FormattedMessage id="home.stat.count" values={{ n: recent.data?.items.length ?? 0, more: recent.data?.nextCursor ? '+' : '' }} /></b><span><FormattedMessage id="home.stat.countLabel" /></span></div>
+        <div className="stat"><b>0</b><span><FormattedMessage id="home.stat.searchAi" /></span></div>
+        <div className="stat"><b>0</b><span><FormattedMessage id="home.stat.cost" /></span></div>
+      </div>
+      <PasteModal open={paste} onClose={() => setPaste(false)} />
+      <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { q.add(Array.from(e.target.files ?? []).map((file) => ({ type: 'file' as const, file }))); e.target.value = ''; }} />
+      <Modal open={sheet} title={intl.formatMessage({ id: 'nav.add' })} onClose={() => setSheet(false)}>
+        <div className="add-sheet">
+          <button className="btn" onClick={() => { setSheet(false); fileRef.current?.click(); }}><FormattedMessage id="home.drop.pick" /></button>
+          <button className="btn" onClick={() => { setSheet(false); camRef.current?.click(); }}><FormattedMessage id="home.drop.camera" /></button>
+          <button className="btn" onClick={() => { setSheet(false); setPaste(true); }}><FormattedMessage id="home.drop.paste" /></button>
+        </div>
+      </Modal>
     </div>
   );
 }
