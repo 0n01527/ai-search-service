@@ -5,6 +5,7 @@ import { csrf, session } from './session';
 import { authRoutes } from './routes/auth';
 import { adminRoutes } from './routes/admin';
 import { itemRoutes } from './routes/items';
+import { searchRoutes } from './routes/search';
 
 export type { AppEnv } from './env';
 
@@ -22,6 +23,7 @@ export function createApp(makeDeps: (env: Record<string, unknown>) => Deps) {
   app.route('/', authRoutes);
   app.route('/', adminRoutes);
   app.route('/', itemRoutes);
+  app.route('/', searchRoutes);
   app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404));
   app.onError((e, c) => {
     console.error(e);

@@ -77,6 +77,13 @@ export function memoryItems(): ItemRepository & { _all(): Item[] } {
     },
     async stats(u) { const xs = [...m.values()].filter((i) => i.userId === u); return { count: xs.length, bytes: xs.reduce((s, i) => s + i.size, 0) }; },
     async trashedBefore(at, limit) { return [...m.values()].filter((i) => i.trashedAt !== null && i.trashedAt < at).slice(0, limit).map(clone); },
+    async matchMeta(u, words, limit) {
+      const ws = words.map((w) => w.toLowerCase()).filter(Boolean);
+      if (!ws.length) return [];
+      return [...m.values()].filter((i) => i.userId === u && i.trashedAt === null)
+        .map((i) => ({ id: i.id, at: i.createdAt, n: ws.filter((w) => `${i.title}\n${i.fileName}\n${i.tags.join(' ')}\n${i.summaryShort}`.toLowerCase().includes(w)).length }))
+        .filter((x) => x.n > 0).sort((a, b) => b.n - a.n || b.at - a.at).slice(0, limit).map((x) => x.id);
+    },
   };
 }
 

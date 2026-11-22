@@ -113,6 +113,17 @@ export function itemRepositoryContract(name: string, make: () => Promise<ItemRep
       expect((await r.list(A, { tag: '중요' })).items.map((i) => i.id)).toEqual(['i3']);
       expect(await r.stats(A)).toEqual({ count: 5, bytes: 500 });
     });
+    it('제목·태그·요약의 낱말로 찾는다 (휴지통·남의 것 제외, 많이 맞은 순)', async () => {
+      await r.create(anItem({ id: asItemId('i1'), userId: A, title: 'UDP 소켓 정리', createdAt: 1 }));
+      await r.create(anItem({ id: asItemId('i2'), userId: A, title: '메모', tags: ['소켓'], summaryShort: 'UDP 경계', createdAt: 2 }));
+      await r.create(anItem({ id: asItemId('i3'), userId: A, title: '소켓 버린 것', trashedAt: 5 }));
+      await r.create(anItem({ id: asItemId('b1'), userId: B, title: 'UDP 소켓' }));
+      await r.create(anItem({ id: asItemId('i4'), userId: A, title: '100%_할인' }));
+      expect(await r.matchMeta(A, ['소켓'], 10)).toEqual(['i2', 'i1']);
+      expect((await r.matchMeta(A, ['udp', '소켓', '없는말'], 10))).toEqual(['i2', 'i1']);
+      expect(await r.matchMeta(A, ['%'], 10)).toEqual(['i4']);
+      expect(await r.matchMeta(A, [], 10)).toEqual([]);
+    });
     it('오래된 휴지통 항목을 찾는다', async () => {
       await r.create(anItem({ id: asItemId('i1'), userId: A, trashedAt: 10 }));
       await r.create(anItem({ id: asItemId('i2'), userId: B, trashedAt: 50 }));

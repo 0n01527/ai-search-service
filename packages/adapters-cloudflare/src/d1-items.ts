@@ -88,6 +88,16 @@ export function d1Items(db: D1Database): ItemRepository {
       const r = await db.prepare('SELECT COUNT(*) AS c, COALESCE(SUM(size), 0) AS b FROM items WHERE user_id = ?').bind(u).first<{ c: number; b: number }>();
       return { count: Number(r?.c ?? 0), bytes: Number(r?.b ?? 0) };
     },
+    async matchMeta(u, words, limit) {
+      const ws = [...new Set(words.map((w) => w.toLowerCase()).filter(Boolean))].slice(0, 8);
+      if (!ws.length) return [];
+      const esc = (w: string) => `%${w.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+      const hay = "LOWER(title || ' ' || file_name || ' ' || tags || ' ' || summary_short)";
+      const score = ws.map(() => `(CASE WHEN ${hay} LIKE ? ESCAPE '\\' THEN 1 ELSE 0 END)`).join(' + ');
+      const { results } = await db.prepare(`SELECT id, (${score}) AS n FROM items WHERE user_id = ? AND trashed_at IS NULL AND (${score}) > 0 ORDER BY n DESC, created_at DESC LIMIT ?`)
+        .bind(...ws.map(esc), u, ...ws.map(esc), limit).all<{ id: string }>();
+      return results.map((r) => asItemId(r.id));
+    },
     async trashedBefore(at, limit) {
       const { results } = await db.prepare('SELECT * FROM items WHERE trashed_at IS NOT NULL AND trashed_at < ? ORDER BY trashed_at LIMIT ?').bind(at, limit).all<Row>();
       return results.map(itemFrom);

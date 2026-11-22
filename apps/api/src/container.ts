@@ -1,5 +1,5 @@
 /** 조립 루트: 구체 어댑터를 아는 유일한 곳 (P3). 설정(env)으로 어댑터를 고른다 */
-import { d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1BruteForceIndex, htmlRewriterFetcher, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
+import { d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1BruteForceIndex, htmlRewriterFetcher, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
 import { createQuotaPolicy } from '@dmi/core';
 import type { Embedder, VectorIndex } from '@dmi/core';
 import { hashEmbedder } from '@dmi/adapters-local';
@@ -15,6 +15,8 @@ export interface WorkerEnv {
   EMBEDDER?: string;
   /** 'vectorize' 또는 로컬 'd1-brute' */
   VECTOR_INDEX?: string;
+  /** 의미 검색 최소 유사도 (모델마다 다름) */
+  MIN_VECTOR_SCORE?: string;
   PBKDF2_ITERATIONS?: string;
   [k: string]: unknown;
 }
@@ -60,5 +62,8 @@ export function buildDeps(raw: Record<string, unknown>): Deps {
     vectors: pickVectorIndex(env),
     embedder: pickEmbedder(env),
     usage: d1Usage(env.DB),
+    categories: d1Categories(env.DB),
+    // 로컬 해시 임베딩은 유사도 분포가 낮아 하한을 낮춘다
+    minVectorScore: Number(env.MIN_VECTOR_SCORE ?? ((env.EMBEDDER ?? 'hash').startsWith('hash') ? 0.1 : 0.3)),
   };
 }

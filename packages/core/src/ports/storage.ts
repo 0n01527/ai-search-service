@@ -68,6 +68,8 @@ export interface ItemRepository {
   /** 용량 계산용: 휴지통 항목도 비울 때까지 용량을 차지한다 */
   stats(userId: UserId): Promise<{ count: number; bytes: number }>;
   trashedBefore(at: number, limit: number): Promise<Item[]>;
+  /** 제목·파일 이름·태그·요약에 낱말이 든 항목 (짧은 검색어 보완, 휴지통 제외). 담은 낱말 수 순 */
+  matchMeta(userId: UserId, words: string[], limit: number): Promise<ItemId[]>;
 }
 
 export interface ChunkRepository {

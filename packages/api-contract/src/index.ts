@@ -84,3 +84,30 @@ export const itemDto = z.object({
 export type ItemDto = z.infer<typeof itemDto>;
 export type ItemMetaDto = z.infer<typeof itemMeta>;
 export type ChunkInputDto = z.input<typeof chunkInput>;
+
+export const searchQuery = z.object({
+  q: z.string().trim().min(1).max(300),
+  kind: z.string().optional(),
+  from: z.coerce.number().int().optional(),
+  to: z.coerce.number().int().optional(),
+  category: z.string().max(64).optional(),
+  tag: z.string().max(60).optional(),
+  locale: locale.optional(),
+});
+export const searchHitDto = z.object({
+  item: itemDto,
+  score: z.number(),
+  matched: z.object({ keyword: z.number().optional(), vector: z.number().optional(), title: z.number().optional() }),
+  evidence: z.object({
+    chunkId: z.string(), locator: locator, snippet: z.string(),
+    ranges: z.array(z.object({ start: z.number(), end: z.number() })), prefix: z.boolean(), suffix: z.boolean(),
+  }).nullable(),
+});
+export const searchResponse = z.object({
+  parsed: z.object({ words: z.array(z.string()), semantic: z.string(), from: z.number().optional(), to: z.number().optional(), kinds: z.array(itemKind).optional(), categoryHint: z.string().optional() }),
+  results: z.array(searchHitDto),
+  semantic: z.enum(['used', 'budget', 'error', 'empty']),
+  tookMs: z.number(),
+});
+export type SearchResponse = z.infer<typeof searchResponse>;
+export type SearchHitDto = z.infer<typeof searchHitDto>;
