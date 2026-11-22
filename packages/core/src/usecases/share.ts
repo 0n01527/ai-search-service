@@ -140,3 +140,23 @@ export async function resolveShare(d: Pick<ShareDeps, 'shares' | 'users' | 'item
   const categoryIds = target.category ? [target.category.id, ...(await d.categories.list(owner.id)).filter((c) => c.parentId === target.category!.id).map((c) => c.id)] : [];
   return ok({ share: s, owner, categoryIds, item: target.item ?? null, title: target.name });
 }
+
+// ── 공유 범위 안에서 읽기 (OpenShare, Day 34) ──
+
+/** 이 항목이 공유 범위 안인가 (휴지통은 언제나 밖) */
+export function inShare(o: OpenedShare, it: Item | null | undefined): it is Item {
+  if (!it || it.trashedAt !== null || it.userId !== o.owner.id) return false;
+  return o.share.scope === 'item' ? it.id === o.share.targetId : !!it.categoryId && o.categoryIds.includes(it.categoryId);
+}
+
+/** 범위 안 항목 목록 (최근 것부터, 커서) */
+export async function listShareItems(d: Pick<ShareDeps, 'items'>, o: OpenedShare, q: { cursor?: string | null; limit?: number }): Promise<{ items: Item[]; nextCursor: string | null }> {
+  if (o.share.scope === 'item') return { items: o.item ? [o.item] : [], nextCursor: null };
+  return d.items.list(o.owner.id, { categoryIds: o.categoryIds, cursor: q.cursor ?? null, limit: Math.min(q.limit ?? 30, 60) });
+}
+
+/** 범위 안 항목 하나. 범위 밖이면 없는 것과 같다 (404) */
+export async function getShareItem(d: Pick<ShareDeps, 'items'>, o: OpenedShare, id: ItemId): Promise<Item | null> {
+  const it = await d.items.get(o.owner.id, id);
+  return inShare(o, it) ? it : null;
+}

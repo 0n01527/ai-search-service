@@ -70,3 +70,45 @@ describe('공유 링크 API (FR-26)', () => {
     expect((await call('/api/s/not-a-real-token-at-all-000')).status).toBe(404);
   });
 });
+
+describe('공유로 열기: 범위 밖 항목은 어디서도 안 보인다 (FR-26·33)', () => {
+  let token = '', inId = '', outId = '', minaItem = '', shareId = '';
+  beforeAll(async () => {
+    const mk = async (cookie: string, sha: string, name: string, text: string) => (await call('/api/items', { cookie, body: { meta: { fileName: name, mime: 'text/plain', size: 10, sha256: sha.repeat(64), kind: 'text', textLength: text.length }, chunks: [{ text, locator: { page: 1 } }], storeOriginal: false } })).json.item.id as string;
+    inId = await mk(owner, 'b', 'tcp.txt', 'TCP 소켓은 연결형이다');
+    outId = await mk(owner, 'c', 'diary.txt', '일기: 소켓 공부하기 싫다');
+    const trashId = await mk(owner, 'd', 'old.txt', '소켓 옛날 정리');
+    minaItem = await mk(mina, 'e', 'mina.txt', '민아의 소켓 노트');
+    const cat = (await call(`/api/items/${inId}`, { method: 'PATCH', cookie: owner, body: { newCategory: '네트워크' } })).json.item.categoryId;
+    await call(`/api/items/${trashId}`, { method: 'PATCH', cookie: owner, body: { categoryId: cat } });
+    await call(`/api/items/${trashId}/trash`, { method: 'POST', cookie: owner });
+    await call(`/api/items/${outId}`, { method: 'PATCH', cookie: owner, body: { newCategory: '일기' } });
+    const r = await call('/api/shares', { cookie: owner, body: { scope: 'category', targetId: cat, access: 'link', expires: '7d' } });
+    token = r.json.share.path.slice(3);
+    shareId = r.json.share.id;
+  });
+  it('목록·상세에는 범위 안 항목만, 주인의 메모는 빠진다', async () => {
+    const list = await call(`/api/s/${token}/items`);
+    expect(list.json.items.map((i: { fileName: string }) => i.fileName)).toEqual(['tcp.txt']);
+    expect(list.json.items[0]).toMatchObject({ categoryName: '네트워크' });
+    expect(list.json.items[0].memo).toBeUndefined();
+    const one = await call(`/api/s/${token}/items/${inId}`);
+    expect(one.json.chunks[0].text).toBe('TCP 소켓은 연결형이다');
+  });
+  it('범위 밖·휴지통·남의 항목은 상세·원본·검색 어디서도 404 또는 빠짐', async () => {
+    for (const id of [outId, minaItem, itemId]) {
+      expect((await call(`/api/s/${token}/items/${id}`)).status).toBe(404);
+      expect((await call(`/api/s/${token}/items/${id}/file`)).status).toBe(404);
+    }
+    const found = await call(`/api/s/${token}/search?q=${encodeURIComponent('소켓')}`);
+    expect(found.status).toBe(200);
+    expect(found.json.results.map((h: { item: { fileName: string } }) => h.item.fileName)).toEqual(['tcp.txt']);
+    expect((await call(`/api/s/${token}/search?q=`)).status).toBe(400);
+  });
+  it('회수하면 목록·검색도 바로 410', async () => {
+    await call(`/api/shares/${shareId}`, { method: 'DELETE', cookie: owner });
+    expect((await call(`/api/s/${token}/items`)).status).toBe(410);
+    expect((await call(`/api/s/${token}/items/${inId}`)).status).toBe(410);
+    expect((await call(`/api/s/${token}/search?q=x`)).status).toBe(410);
+  });
+});

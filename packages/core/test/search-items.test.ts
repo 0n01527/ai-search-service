@@ -48,6 +48,12 @@ describe('하이브리드 검색 (설계서 12장 검색 케이스)', () => {
     const { snippet, ranges } = top.evidence!;
     expect(snippet.slice(ranges[0]!.start, ranges[0]!.end)).toBe('소켓');
   });
+  it('공유 범위가 있으면 그 안에서만 찾는다 (OpenShare)', async () => {
+    const d = await setup();
+    expect((await searchItems(d, me, '소켓', { scope: { categoryIds: [asCategoryId('net')] } })).hits.map((h) => h.item.id)).toEqual(['udp']);
+    expect((await searchItems(d, me, '소켓', { scope: { itemIds: [asItemId('en')] } })).hits.map((h) => h.item.id)).toEqual(['en']);
+    expect((await searchItems(d, me, '소켓', { scope: { categoryIds: [], itemIds: [] } })).hits).toEqual([]);
+  });
   it('휴지통과 다른 사용자 항목은 빠진다', async () => {
     const d = await setup();
     const ids = (await searchItems(d, me, '소켓')).hits.map((h) => h.item.id);

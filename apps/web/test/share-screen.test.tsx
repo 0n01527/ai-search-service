@@ -120,3 +120,42 @@ describe('공유로 연 화면 (로그인 없이)', () => {
     expect(screen.getByText('공유한 사람에게 새 링크를 받아 주세요.')).toBeInTheDocument();
   });
 });
+
+describe('공유 범위 안에서 읽기·검색 (OpenShare)', () => {
+  async function shared(scope: 'category' | 'item') {
+    const { api, id } = await setup();
+    const out = await api.items.create({ meta: { fileName: 'diary.txt', mime: 'text/plain', size: 1, sha256: 'f'.repeat(64), kind: 'text', textLength: 9 }, chunks: [{ text: '일기 UDP 공부 싫다' }], storeOriginal: false });
+    const cat = (await api.categories())[0]!;
+    const s = await api.shares.create({ scope, targetId: scope === 'category' ? cat.id : id, access: 'link', expires: '7d' });
+    await api.logout();
+    return { api, id, outId: out.item.id, path: s.path };
+  }
+  it('카테고리 공유: 범위 안 자료만 보이고, 찾으면 근거와 함께, 누르면 그 위치로', async () => {
+    const { api, path } = await shared('category');
+    render(<App container={tc(api)} memory={[path]} locale="ko" />);
+    expect(await screen.findByRole('link', { name: 'udp.txt' })).toBeInTheDocument();
+    expect(screen.queryByText('diary.txt')).toBeNull();
+    await userEvent.type(screen.getByLabelText('공유된 자료에서 찾기'), 'UDP{Enter}');
+    expect(await screen.findByText('1개 찾았어요.')).toBeInTheDocument();
+    expect(screen.queryByText('diary.txt')).toBeNull();
+    // 찾은 낱말에 형광펜이 칠해져 이름이 나뉜다
+    await userEvent.click(screen.getByRole('link', { name: /udp/u }));
+    expect(await screen.findByRole('heading', { name: 'udp.txt', level: 1 })).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('.focus-chunk')).toHaveTextContent('UDP 소켓 정리'));
+    // 메모·편집 같은 주인 기능은 없다
+    expect(screen.queryByRole('button', { name: '공유' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /저장/u })).toBeNull();
+  });
+  it('항목 공유: 목록 없이 바로 그 항목', async () => {
+    const { api, path } = await shared('item');
+    render(<App container={tc(api)} memory={[path]} locale="ko" />);
+    expect(await screen.findByRole('heading', { name: 'udp.txt', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText(/오도윤 님이 공유했어요/u)).toBeInTheDocument();
+  });
+  it('범위 밖 항목 주소를 직접 열어도 찾을 수 없다', async () => {
+    const { api, path, outId } = await shared('category');
+    render(<App container={tc(api)} memory={[`${path}/items/${outId}`]} locale="ko" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('찾을 수 없어요.');
+    expect(screen.queryByText('일기 UDP 공부 싫다')).toBeNull();
+  });
+});

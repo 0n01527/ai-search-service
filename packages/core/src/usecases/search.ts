@@ -1,4 +1,4 @@
-import type { CategoryId, Chunk, Item, ItemKind, Locale, User } from '../domain/types';
+import type { CategoryId, Chunk, Item, ItemId, ItemKind, Locale, User } from '../domain/types';
 import type { Clock } from '../ports/system';
 import type { Embedder } from '../ports/ai';
 import type { CategoryRepository, ChunkRepository, DailyCounters, ItemRepository } from '../ports/storage';
@@ -34,6 +34,8 @@ export interface SearchFilters {
   to?: number;
   categoryId?: CategoryId;
   tag?: string;
+  /** 공유 범위 (OpenShare): 이 카테고리들 또는 이 항목들 안에서만 */
+  scope?: { categoryIds?: CategoryId[]; itemIds?: ItemId[] };
 }
 export interface SearchHit {
   item: Item;
@@ -68,8 +70,10 @@ export async function searchItems(d: SearchDeps, user: User, q: string, filters:
   const words = parsed.words.slice(0, 8);
   const lists: RankList[] = [];
 
-  const keyword = words.length ? d.keywordIndex.search(user.id, words, 100) : Promise.resolve([]);
-  const meta = words.length ? d.items.matchMeta(user.id, words, 50) : Promise.resolve([]);
+  // 범위가 좁으면 더 많이 가져와 거른다 (전체 상위에 범위 안 항목이 묻히지 않게)
+  const wide = filters.scope ? 3 : 1;
+  const keyword = words.length ? d.keywordIndex.search(user.id, words, 100 * wide) : Promise.resolve([]);
+  const meta = words.length ? d.items.matchMeta(user.id, words, 50 * wide) : Promise.resolve([]);
   let semantic: SearchResult['semantic'] = 'empty';
   const vector = (async () => {
     if (!parsed.semantic.trim()) return [];
@@ -78,7 +82,7 @@ export async function searchItems(d: SearchDeps, user: User, q: string, filters:
     try {
       const { vectors } = await d.embedder.embed([parsed.semantic], 'query');
       semantic = 'used';
-      return await d.vectors.query(user.id, vectors[0]!, { topK: 50, kind: 'chunk' });
+      return await d.vectors.query(user.id, vectors[0]!, { topK: filters.scope ? 100 : 50, kind: 'chunk' });
     } catch {
       semantic = 'error';
       return [];
@@ -93,14 +97,16 @@ export async function searchItems(d: SearchDeps, user: User, q: string, filters:
   lists.push({ name: 'title', hits: mt.map((id) => ({ itemId: id, chunkId: null })), weight: w.title });
 
   const fused = rankFusion(lists, { k: w.k });
-  const items = new Map((await d.items.getMany(user.id, fused.slice(0, 150).map((f) => f.itemId))).map((i) => [i.id, i]));
+  const scope = filters.scope;
+  const inScope = (i: Item) => !scope || (scope.itemIds?.includes(i.id) ?? false) || (!!i.categoryId && (scope.categoryIds?.includes(i.categoryId) ?? false));
+  const items = new Map((await d.items.getMany(user.id, fused.slice(0, 150 * wide).map((f) => f.itemId))).map((i) => [i.id, i]));
   const kinds = filters.kinds?.length ? filters.kinds : parsed.kinds;
   const from = filters.from ?? parsed.from;
   const to = filters.to ?? parsed.to;
   const hint = parsed.categoryHint;
   const kept = fused
     .map((f) => ({ f, item: items.get(f.itemId) }))
-    .filter((x): x is { f: typeof x.f; item: Item } => !!x.item && x.item.trashedAt === null)
+    .filter((x): x is { f: typeof x.f; item: Item } => !!x.item && x.item.trashedAt === null && inScope(x.item))
     .filter(({ item }) => (!kinds?.length || kinds.includes(item.kind)) && inRange(item, from, to)
       && (!filters.categoryId || item.categoryId === filters.categoryId) && (!filters.tag || item.tags.includes(filters.tag)))
     .map(({ f, item }) => ({ f, item, score: f.score * (hint && item.categoryId === hint ? 1.2 : 1) }))

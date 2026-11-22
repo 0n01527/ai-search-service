@@ -80,6 +80,19 @@ function disposition(kind: 'inline' | 'attachment', name: string): string {
 /** 브라우저가 실행할 수 있는 형식은 미리보기에서 sandbox로 가둔다 (9장: 원본은 신뢰하지 않는 데이터) */
 const ACTIVE = /html|xml|svg|javascript|ecmascript/iu;
 
+/** 원본 응답 (주인 화면·공유 화면이 같이 쓴다) */
+export function fileResponse(it: Item, blob: { data: Uint8Array; mime: string }, opts: { download: boolean; cache: string }): Response {
+  const name = it.kind === 'url' ? `${it.title || 'page'}.html` : it.fileName;
+  const headers = new Headers({
+    'content-type': blob.mime,
+    'content-disposition': disposition(opts.download ? 'attachment' : 'inline', name),
+    'cache-control': opts.cache,
+    'x-content-type-options': 'nosniff',
+  });
+  if (ACTIVE.test(blob.mime) || it.kind === 'url') headers.set('content-security-policy', "sandbox; default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:");
+  return new Response(blob.data, { headers });
+}
+
 export const itemDetailRoutes = new Hono<AppEnv>()
   .patch('/items/:id', requireUser, async (c) => {
     const b = await body(c, patchItemBody);
@@ -113,14 +126,5 @@ export const itemDetailRoutes = new Hono<AppEnv>()
     if (!it?.blobKey) return fail(c, { code: 'not_found' });
     const blob = await d.blobs.get(it.blobKey);
     if (!blob) return fail(c, { code: 'not_found' });
-    const download = c.req.query('download') === '1';
-    const name = it.kind === 'url' ? `${it.title || 'page'}.html` : it.fileName;
-    const headers = new Headers({
-      'content-type': blob.mime,
-      'content-disposition': disposition(download ? 'attachment' : 'inline', name),
-      'cache-control': 'private, max-age=300',
-      'x-content-type-options': 'nosniff',
-    });
-    if (ACTIVE.test(blob.mime) || it.kind === 'url') headers.set('content-security-policy', "sandbox; default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:");
-    return new Response(blob.data, { headers });
+    return fileResponse(it, blob, { download: c.req.query('download') === '1', cache: 'private, max-age=300' });
   });

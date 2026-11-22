@@ -61,6 +61,10 @@ export function httpApiClient(base = ''): ApiClient {
       list: async () => (await call<{ shares: ShareDto[] }>('/api/shares')).shares,
       revoke: async (id) => { await call<void>(`/api/shares/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
       open: async (token) => (await call<{ share: OpenShareDto }>(`/api/s/${encodeURIComponent(token)}`)).share,
+      items: (token, cursor) => call(`/api/s/${encodeURIComponent(token)}/items${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
+      item: (token, id) => call(`/api/s/${encodeURIComponent(token)}/items/${encodeURIComponent(id)}`),
+      search: (token, q) => call(`/api/s/${encodeURIComponent(token)}/search?q=${encodeURIComponent(q)}`),
+      fileUrl: (token, id, download) => `${base}/api/s/${encodeURIComponent(token)}/items/${encodeURIComponent(id)}/file${download ? '?download=1' : ''}`,
     },
     library: (q) => {
       const p = new URLSearchParams();

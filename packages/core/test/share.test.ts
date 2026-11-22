@@ -104,3 +104,33 @@ describe('공유 링크 열기·목록·회수', () => {
     expect(await revokeShare(d, owner, asShareId('nope'))).toEqual({ ok: false, error: { code: 'not_found' } });
   });
 });
+
+describe('공유 범위 안에서 읽기 (OpenShare)', () => {
+  it('카테고리 공유: 자식 카테고리 항목까지, 다른 카테고리·휴지통은 밖', async () => {
+    const { getShareItem, inShare, listShareItems } = await import('@dmi/core');
+    const d = await setup();
+    await d.items.create(anItem({ id: asItemId('i_out'), userId: owner.id, title: '요리', categoryId: null }));
+    await d.items.create(anItem({ id: asItemId('i_trash'), userId: owner.id, title: '버림', categoryId: net, trashedAt: 5 }));
+    const r = await createShare(d, owner, { scope: 'category', targetId: net, access: 'link', expires: '7d' });
+    if (!r.ok) throw new Error();
+    const o = await resolveShare(d, r.value.share.token, null);
+    if (!o.ok) throw new Error();
+    expect((await listShareItems(d, o.value, {})).items.map((i) => i.id)).toEqual(['i1']);
+    expect(await getShareItem(d, o.value, asItemId('i1'))).not.toBeNull();
+    expect(await getShareItem(d, o.value, asItemId('i_out'))).toBeNull();
+    expect(await getShareItem(d, o.value, asItemId('i_trash'))).toBeNull();
+    // 다른 사람의 같은 id는 주인 범위로만 찾으므로 닿지 않는다
+    expect(inShare(o.value, anItem({ id: asItemId('i1'), userId: mina.id, categoryId: net }))).toBe(false);
+  });
+  it('항목 공유: 그 항목 하나만', async () => {
+    const { getShareItem, listShareItems } = await import('@dmi/core');
+    const d = await setup();
+    await d.items.create(anItem({ id: asItemId('i2'), userId: owner.id, categoryId: sock }));
+    const r = await createShare(d, owner, { scope: 'item', targetId: 'i1', access: 'link', expires: '7d' });
+    if (!r.ok) throw new Error();
+    const o = await resolveShare(d, r.value.share.token, null);
+    if (!o.ok) throw new Error();
+    expect((await listShareItems(d, o.value, {})).items.map((i) => i.id)).toEqual(['i1']);
+    expect(await getShareItem(d, o.value, asItemId('i2'))).toBeNull();
+  });
+});

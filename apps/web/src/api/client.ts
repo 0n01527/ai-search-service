@@ -1,4 +1,4 @@
-import type { CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
+import type { GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
 export interface ApiClient {
@@ -39,6 +39,11 @@ export interface ApiClient {
     revoke(id: string): Promise<void>;
     /** 공유 링크 열기 (로그인 없이도) */
     open(token: string): Promise<OpenShareDto>;
+    /** 공유 범위 안에서만: 목록·항목·검색·원본 주소 (OpenShare) */
+    items(token: string, cursor?: string | null): Promise<{ items: GuestItemDto[]; nextCursor: string | null }>;
+    item(token: string, id: string): Promise<{ item: GuestItemDto; chunks: { id: string; ord: number; text: string; locator: Record<string, string | number> }[] }>;
+    search(token: string, q: string): Promise<{ words: string[]; results: GuestSearchHitDto[] }>;
+    fileUrl(token: string, id: string, download?: boolean): string;
   };
   usage(): Promise<UsageSummaryDto>;
   setAiMode(mode: AiModeDto): Promise<AiModeDto>;

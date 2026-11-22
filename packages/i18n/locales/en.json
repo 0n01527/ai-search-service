@@ -356,5 +356,13 @@
   "errors.SHARE_LIMIT": "You already have {limit} open share links. Revoke one you no longer need, then try again.",
   "errors.SHARE_EXPIRED": "This share link has expired.",
   "errors.SHARE_REVOKED": "The person who shared this link has revoked it.",
-  "errors.SHARE_LOGIN_REQUIRED": "Sign in to open this share."
+  "errors.SHARE_LOGIN_REQUIRED": "Sign in to open this share.",
+  "share.guest.mine": "You shared this (this is what recipients see)",
+  "share.guest.searchLabel": "Search the shared items",
+  "share.guest.searchPlaceholder": "Search within this share (e.g. socket)",
+  "share.guest.found": "{n, plural, one {# item found.} other {# items found.}}",
+  "share.guest.showAll": "Show all",
+  "share.guest.noResults": "Nothing in this share matches. Try other words.",
+  "share.guest.emptyCategory": "This category has no items yet.",
+  "share.guest.back": "Back to the shared list"
 }

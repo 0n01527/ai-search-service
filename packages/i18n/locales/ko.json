@@ -356,5 +356,13 @@
   "errors.SHARE_LIMIT": "열어 둔 공유 링크가 {limit}개예요. 안 쓰는 링크를 회수한 뒤 다시 만들어 주세요.",
   "errors.SHARE_EXPIRED": "기간이 지난 공유 링크예요.",
   "errors.SHARE_REVOKED": "공유한 사람이 회수한 링크예요.",
-  "errors.SHARE_LOGIN_REQUIRED": "로그인해야 열 수 있는 공유예요."
+  "errors.SHARE_LOGIN_REQUIRED": "로그인해야 열 수 있는 공유예요.",
+  "share.guest.mine": "내가 공유한 화면이에요 (받는 사람에게 이렇게 보여요)",
+  "share.guest.searchLabel": "공유된 자료에서 찾기",
+  "share.guest.searchPlaceholder": "이 공유 안에서 찾기 (예: 소켓)",
+  "share.guest.found": "{n}개 찾았어요.",
+  "share.guest.showAll": "전체 보기",
+  "share.guest.noResults": "이 공유 안에는 맞는 자료가 없어요. 다른 낱말로 찾아보세요.",
+  "share.guest.emptyCategory": "아직 이 카테고리에 자료가 없어요.",
+  "share.guest.back": "공유 목록으로"
 }

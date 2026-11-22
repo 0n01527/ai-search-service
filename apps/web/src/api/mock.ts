@@ -1,4 +1,4 @@
-import type { ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
+import type { GuestItemDto, ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
 import { cosine, getUniverse, hashUnit, highlight, keywordScoreText, nearNeighbours, parseQuery, plainForSnippet, quantize, spherePoint, UNIVERSE } from '@dmi/core';
 import type { CategoryId, ItemId, Layout, UniverseDeps, UserId } from '@dmi/core';
 import type { ApiClient } from './client';
@@ -32,7 +32,20 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   // ── 지식 우주 가짜 데이터: 글자 3개 해시 벡터로 실제와 같은 core 배치 규칙을 돌린다 ──
   const shares: (ShareDto & { owner: string; token: string; members: string[] })[] = [];
   const shareDto = ({ owner: _o, token: _t, members: _m, ...s }: (typeof shares)[number]): ShareDto => ({ ...s, state: s.revokedAt ? 'revoked' : s.expiresAt !== null && s.expiresAt <= Date.now() ? 'expired' : 'active' });
+  /** 공유 범위 안 항목 (실제 서버의 resolveShare + inShare와 같은 규칙) */
+  const sharedItems = async (token: string) => {
+    const head = await api.shares.open(token);
+    void head;
+    const s = shares.find((x) => x.token === token)!;
+    const ids = s.scope === 'category' ? [s.targetId, ...cats.filter((c) => c.parentId === s.targetId).map((c) => c.id)] : [];
+    return items.filter((i) => i.owner === s.owner && !i.trashedAt && (s.scope === 'item' ? i.id === s.targetId : !!i.categoryId && ids.includes(i.categoryId))).sort((a, b) => b.createdAt - a.createdAt);
+  };
+  const guest = (i: (typeof items)[number]): GuestItemDto => {
+    const c = cats.find((x) => x.id === i.categoryId);
+    return { id: i.id, kind: i.kind, title: i.title, fileName: i.fileName, mime: i.mime, size: i.size, summaryShort: view(i).summaryShort, summaryLong: i.summaryLong, docType: i.docType, tags: i.tags, docDate: i.docDate, createdAt: i.createdAt, hasFile: !!i.file, sourceUrl: i.sourceUrl, categoryName: c?.name ?? null, categoryColor: c?.color ?? null };
+  };
   const layouts = new Map<string, Layout>();
+  const fileUrls = new Map<string, string>();
   const mockSettings = new Map<string, string>();
   const vecCache = new Map<string, Float32Array>();
   const vecOf = (i: (typeof items)[number]) => {
@@ -68,7 +81,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       .sort((a, b) => b.score - a.score).slice(0, UNIVERSE.linkTop)));
   };
   const pub = ({ password: _p, ...u }: PublicUserDto & { password: string }): PublicUserDto => u;
-  return {
+  const api: ReturnType<typeof mockApiClient> = {
     users,
     /** 화면 E2E가 저장된 조각을 들여다보는 용도 */
     _items: items,
@@ -291,6 +304,28 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         const o = users.find((x) => x.id === s.owner)!;
         return { scope: s.scope, title: s.targetName ?? '', ownerName: o.displayName, access: s.access, expiresAt: s.expiresAt, canUpload: false, isOwner: viewer?.id === s.owner };
       },
+      async items(token, cursor) {
+        const live = await sharedItems(token);
+        const start = Number(cursor ?? 0);
+        return { items: live.slice(start, start + 30).map(guest), nextCursor: start + 30 < live.length ? String(start + 30) : null };
+      },
+      async item(token, id) {
+        const it = (await sharedItems(token)).find((i) => i.id === id);
+        if (!it) throw new ApiError('not_found', {}, 404);
+        return { item: guest(it), chunks: it.chunks.map((c, k) => ({ id: `${it.id}:${k}`, ord: k, text: c.text, locator: c.locator as Record<string, string | number> })) };
+      },
+      async search(token, q) {
+        const live = await sharedItems(token);
+        const p = parseQuery(q, { locale: 'ko', now: Date.now(), categories: [] });
+        const results = live.map((i) => {
+          const best = i.chunks.map((c, k) => ({ c, k, s: keywordScoreText(c.text, p.words) })).sort((a, b) => b.s - a.s)[0];
+          const s = (best?.s ?? 0) + (p.words.some((w) => i.title.toLowerCase().includes(w.toLowerCase())) ? 1 : 0);
+          return { i, best, s };
+        }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 20)
+          .map(({ i, best }) => ({ item: guest(i), evidence: best && best.s ? { chunkId: `${i.id}:${best.k}`, locator: best.c.locator as Record<string, never>, ...highlight(plainForSnippet(best.c.text), p.words, 180) } : null }));
+        return { words: p.words, results };
+      },
+      fileUrl: (token, id) => { const it = items.find((i) => i.id === id); return it?.file ? (fileUrls.get(id) ?? (fileUrls.set(id, URL.createObjectURL(it.file)), fileUrls.get(id)!)) : `/api/s/${token}/items/${id}/file`; },
     },
     async usage(): Promise<UsageSummaryDto> {
       await wait();
@@ -327,6 +362,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       async patchSettings(p) { await wait(); owner(); settings = { ...settings, ...p }; return { ...settings }; },
     },
   };
+  return api;
 }
 
 const MOCK_DIM = 64;

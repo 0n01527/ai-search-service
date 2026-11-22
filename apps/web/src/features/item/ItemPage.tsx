@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { ItemDto } from '@dmi/api-contract';
 import { useContainer } from '../../providers';
 import { Thumb } from '../ingest/ItemRow';
 import { formatLocator } from '../search/locator';
@@ -13,7 +12,8 @@ import { MetaEditor } from './MetaEditor';
 import { ShareButton } from '../share/ShareModal';
 
 type Tab = 'orig' | 'text';
-const PREVIEWABLE: ItemDto['kind'][] = ['pdf', 'img', 'url'];
+/** 원본을 화면에 그릴 수 있는 종류 (공유 화면도 같이 쓴다) */
+export const PREVIEWABLE: string[] = ['pdf', 'img', 'url'];
 
 /** 항목 상세 (FR-18·19): 원본 미리보기·본문(검색용 변환)·근거 위치 강조·AI 정보·비슷한 자료 */
 export function ItemPage() {
@@ -102,7 +102,7 @@ export function ItemPage() {
   );
 }
 
-function Original({ item, url, page }: { item: ItemDto; url: string; page?: number }) {
+export function Original({ item, url, page }: { item: { kind: string; title: string }; url: string; page?: number }) {
   const intl = useIntl();
   if (!url) return <p className="muted"><FormattedMessage id="item.noPreview" /></p>;
   if (item.kind === 'img') return <img src={url} alt={item.title} />;
@@ -111,7 +111,7 @@ function Original({ item, url, page }: { item: ItemDto; url: string; page?: numb
   return <iframe className="viewer" title={intl.formatMessage({ id: 'item.snapshot' })} src={url} sandbox="" referrerPolicy="no-referrer" />;
 }
 
-function Body({ chunks, focus, words }: { chunks: { id: string; text: string; locator: Record<string, string | number> }[]; focus: string | null; words: string[] }) {
+export function Body({ chunks, focus, words }: { chunks: { id: string; text: string; locator: Record<string, string | number> }[]; focus: string | null; words: string[] }) {
   const intl = useIntl();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

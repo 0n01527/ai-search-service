@@ -202,3 +202,11 @@ export interface ShareDto {
 }
 /** 공유로 연 화면의 머리 정보 (Day 34에서 항목 목록·검색이 붙는다) */
 export interface OpenShareDto { scope: 'category' | 'item'; title: string; ownerName: string; access: 'members' | 'link'; expiresAt: number | null; canUpload: boolean; isOwner: boolean }
+
+/** 공유로 보는 항목: 주인의 메모·편집 기록·AI 공급자는 빼고 */
+export interface GuestItemDto {
+  id: string; kind: string; title: string; fileName: string; mime: string; size: number;
+  summaryShort: string; summaryLong: string; docType: string; tags: string[]; docDate: string | null;
+  createdAt: number; hasFile: boolean; sourceUrl: string | null; categoryName: string | null; categoryColor: string | null;
+}
+export interface GuestSearchHitDto { item: GuestItemDto; evidence: z.infer<typeof searchHitDto>['evidence'] }
