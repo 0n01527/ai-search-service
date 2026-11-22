@@ -4,9 +4,12 @@ import { readFileSync } from 'node:fs';
 const { ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID, TOKEN = process.env.CLOUDFLARE_API_TOKEN } = {};
 if (!ACCOUNT || !TOKEN) { console.error('CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN이 필요해요'); process.exit(1); }
 const set = JSON.parse(readFileSync(new URL('./mini-set.json', import.meta.url), 'utf8'));
+// embeddinggemma-2는 입력 이름이 input이고 결과가 data[i].embedding이다 (docs/research.md), bge-m3는 text·data[i]
 async function embed(model, texts, extra = {}) {
-  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/ai/run/${model}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ text: texts, ...extra }) });
-  const j = await r.json(); if (!j.success) throw new Error(JSON.stringify(j.errors)); return j.result.data;
+  const gemma = model.includes('embeddinggemma-2');
+  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/ai/run/${model}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ [gemma ? 'input' : 'text']: texts, ...extra }) });
+  const j = await r.json(); if (!j.success) throw new Error(JSON.stringify(j.errors));
+  return gemma ? j.result.data.map((x) => x.embedding) : j.result.data;
 }
 const cos = (a, b) => { let d = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; x += a[i] ** 2; y += b[i] ** 2; } return d / Math.sqrt(x * y); };
 for (const [model, extra, qp, dp] of [['@cf/google/embeddinggemma-2', { dimensions: 256 }, 'task: search result | query: ', 'title: none | text: '], ['@cf/baai/bge-m3', {}, '', '']]) {

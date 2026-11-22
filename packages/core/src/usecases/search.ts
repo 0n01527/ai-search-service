@@ -24,6 +24,8 @@ export interface SearchDeps {
   clock: Clock;
   /** 의미 검색 최소 유사도 (모델마다 분포가 달라 설정으로, Day 21 평가로 조정). 기본 0.3 */
   minVectorScore?: number;
+  /** RRF 가중치·k (Day 21 평가로 조정) */
+  weights?: { keyword?: number; vector?: number; title?: number; k?: number };
 }
 
 export interface SearchFilters {
@@ -83,13 +85,14 @@ export async function searchItems(d: SearchDeps, user: User, q: string, filters:
     }
   })();
   const [kw, mt, vc] = await Promise.all([keyword, meta, vector]);
-  lists.push({ name: 'keyword', hits: kw.map((h) => ({ itemId: h.itemId, chunkId: h.chunkId })) });
+  const w = { keyword: 1, vector: 1, title: 1.2, k: 60, ...d.weights };
+  lists.push({ name: 'keyword', hits: kw.map((h) => ({ itemId: h.itemId, chunkId: h.chunkId })), weight: w.keyword });
   // 의미 검색은 점수가 너무 낮은 것(관련 없음)은 버린다
   const floor = d.minVectorScore ?? 0.3;
-  lists.push({ name: 'vector', hits: vc.filter((h) => h.score >= floor).map((h) => ({ itemId: h.itemId, chunkId: h.id })) });
-  lists.push({ name: 'title', hits: mt.map((id) => ({ itemId: id, chunkId: null })), weight: 1.2 });
+  lists.push({ name: 'vector', hits: vc.filter((h) => h.score >= floor).map((h) => ({ itemId: h.itemId, chunkId: h.id })), weight: w.vector });
+  lists.push({ name: 'title', hits: mt.map((id) => ({ itemId: id, chunkId: null })), weight: w.title });
 
-  const fused = rankFusion(lists);
+  const fused = rankFusion(lists, { k: w.k });
   const items = new Map((await d.items.getMany(user.id, fused.slice(0, 150).map((f) => f.itemId))).map((i) => [i.id, i]));
   const kinds = filters.kinds?.length ? filters.kinds : parsed.kinds;
   const from = filters.from ?? parsed.from;

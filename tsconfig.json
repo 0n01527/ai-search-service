@@ -36,6 +36,7 @@
     "packages/*/src",
     "packages/*/test",
     "apps/runner/src",
+    "scripts/eval",
     "apps/runner/test"
   ]
 }

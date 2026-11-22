@@ -23,3 +23,10 @@
 2. 배포 뒤 20쪽 PDF 하나를 넣고 `ai_usage`의 neurons를 본다(설계 추정: 약 2뉴런).
    `npx wrangler d1 execute dropmyinfo --remote --command "SELECT purpose, input_tokens, neurons FROM ai_usage ORDER BY created_at DESC LIMIT 5"`
 3. Vectorize 쓰기는 비동기라 넣고 몇 초 뒤부터 의미 검색에 잡히는지 확인한다.
+
+## Day 21 확인 (검색 품질, 실제 임베딩)
+
+1. `EVAL_EMBEDDER=workers-ai CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… npm run eval` → `docs/eval/search-embeddinggemma-2.md` (목표 hit@5 80%)
+2. 실제 자료 세트: 내 자료 200건에서 뽑은 문서와 질문 50개를 `eval/private/dataset.json`(.gitignore)에 만들고 `EVAL_SET=eval/private/dataset.json`로 다시 돌린다.
+3. 가장 좋은 조합의 가중치·의미 하한을 `wrangler.jsonc`의 `MIN_VECTOR_SCORE`와 검색 기본값에 반영한다.
+4. 배포 뒤 `/api/search` 응답의 `tookMs`로 실제 D1·Vectorize 시간을 잰다.
