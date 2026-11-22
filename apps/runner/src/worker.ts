@@ -1,4 +1,4 @@
-import { ExtractorRegistry, docxExtractor, hwpExtractor, pdfExtractor, textExtractor } from '@dmi/extractors';
+import { ExtractorRegistry, csvExtractor, docxExtractor, hwpExtractor, pdfExtractor, pptxExtractor, textExtractor, xlsxExtractor } from '@dmi/extractors';
 import type { HwpLib, PdfLib } from '@dmi/extractors';
 import type { RunnerTask } from '@dmi/core';
 import type { RunnerApi } from './api';
@@ -12,8 +12,11 @@ export interface RunnerDepsLocal {
 
 /** 노드에서 쓰는 추출기: 브라우저가 못 읽은 HWP 등을 러너가 대신 읽는다 */
 export const nodeExtractors = new ExtractorRegistry([
+  csvExtractor,
   textExtractor,
   docxExtractor,
+  pptxExtractor,
+  xlsxExtractor,
   hwpExtractor(async () => (await import('@ssabrojs/hwpxjs')) as unknown as HwpLib),
   pdfExtractor(async () => (await import('pdfjs-dist/legacy/build/pdf.mjs')) as unknown as PdfLib),
 ]);

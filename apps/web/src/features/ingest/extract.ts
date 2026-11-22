@@ -1,4 +1,4 @@
-import { ExtractorRegistry as Registry, docxExtractor, textExtractor } from '@dmi/extractors';
+import { ExtractorRegistry as Registry, csvExtractor, docxExtractor, pptxExtractor, textExtractor, xlsxExtractor } from '@dmi/extractors';
 import type { ExtractResult } from '@dmi/extractors';
 
 export type { ExtractResult };
@@ -31,7 +31,8 @@ export class ExtractorRegistry implements Extractors {
   private worker: Worker | null = null;
   private seq = 0;
   private pending = new Map<number, (r: ExtractResult) => void>();
-  private local = new Registry([textExtractor, docxExtractor]);
+  // Worker가 없을 때 같은 스레드에서도 돌릴 수 있는 가벼운 것들 (zip·XML·글만)
+  private local = new Registry([csvExtractor, textExtractor, docxExtractor, pptxExtractor, xlsxExtractor]);
   constructor(private readonly makeWorker?: () => Worker) {}
 
   async extract(data: ArrayBuffer, name: string, mime: string): Promise<ExtractResult> {

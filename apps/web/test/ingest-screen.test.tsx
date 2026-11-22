@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/// <reference types="node" />
 import { render, screen, cleanup, within, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
@@ -6,6 +7,7 @@ import { mockApiClient } from '../src/api/mock';
 import { IngestQueue, MAX_WAITING } from '../src/features/ingest/queue';
 import { defaultExtractors } from '../src/container';
 import { tc } from './helpers';
+import { existsSync, readFileSync } from 'node:fs';
 
 afterEach(cleanup);
 
@@ -49,4 +51,26 @@ describe('드롭 화면과 처리 중 카드 (FR-01·05)', () => {
     expect(r.accepted).toBe(MAX_WAITING);
     expect(r.rejected).toBe(10);
   });
+});
+
+describe('추가 형식 PPTX·XLSX (FR-03)', () => {
+  // 저장소 루트에서도 apps/web에서도 돌 수 있게
+  const fixture = (n: string) => [`${process.cwd()}/packages/extractors/test/fixtures/${n}`, `${process.cwd()}/../../packages/extractors/test/fixtures/${n}`].find((p) => existsSync(p))!;
+  const fx = (n: string, type: string) => new File([readFileSync(fixture(n))], n, { type });
+  it('슬라이드·시트 위치가 붙은 조각으로 저장되고, 검색 근거에 "슬라이드 2"가 보인다', async () => {
+    const api = mockApiClient({ signedIn: true, processMs: 0 });
+    render(<App container={tc(api)} memory={['/']} locale="ko" />);
+    const input = await screen.findByTestId('file-input');
+    fireEvent.change(input, { target: { files: [fx('presentation.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'), fx('budget.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')] } });
+    await waitFor(async () => expect((await api.items.list()).items).toHaveLength(2), { timeout: 8000 });
+    const items = (await api.items.list()).items;
+    const ppt = items.find((i) => i.fileName === 'presentation.pptx')!;
+    expect(ppt).toMatchObject({ kind: 'ppt', title: '소프트웨어공학 중간 발표' });
+    expect((await api.items.chunks(ppt.id)).some((c) => c.locator.slide === 2 && c.text.includes('발표자 노트'))).toBe(true);
+    const xls = items.find((i) => i.fileName === 'budget.xlsx')!;
+    expect((await api.items.chunks(xls.id)).every((c) => c.locator.sheet)).toBe(true);
+    const s = await api.search({ q: '매칭 점수' });
+    expect(s.results[0]?.item.fileName).toBe('presentation.pptx');
+    expect(s.results[0]?.evidence?.locator).toMatchObject({ slide: 2 });
+  }, 15_000);
 });

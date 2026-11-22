@@ -5,3 +5,4 @@ export * from './pdf';
 export * from './hwp';
 export * from './ocr';
 export * from './xml';
+export * from './office';
