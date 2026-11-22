@@ -1,1 +1,1 @@
-{ "name": "@dmi/core", "version": "0.0.0", "private": true, "type": "module", "main": "src/index.ts", "exports": { ".": "./src/index.ts" } }
+{ "name": "@dmi/core", "version": "0.0.0", "private": true, "type": "module", "main": "src/index.ts", "exports": { ".": "./src/index.ts", "./testing": "./src/testing/index.ts" } }

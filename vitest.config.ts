@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export const alias = {
+  '@dmi/core/testing': r('./packages/core/src/testing/index.ts'),
   '@dmi/core': r('./packages/core/src/index.ts'),
   '@dmi/contracts': r('./packages/contracts/src/index.ts'),
   '@dmi/adapters-local': r('./packages/adapters-local/src/index.ts'),

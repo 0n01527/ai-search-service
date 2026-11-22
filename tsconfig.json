@@ -3,6 +3,7 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
+      "@dmi/core/testing": ["packages/core/src/testing/index.ts"],
       "@dmi/core": [
         "packages/core/src/index.ts"
       ],

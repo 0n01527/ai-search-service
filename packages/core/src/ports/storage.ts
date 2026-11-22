@@ -1,0 +1,104 @@
+import type { Category, CategoryId, Chunk, ChunkId, Item, ItemId, Job, JobId, JobKind, UsageRecord, User, UserId } from '../domain/types';
+
+/** 저장소는 바꾸기 쉬워야 한다: 원본 파일 포트 (KV ↔ R2 ↔ 메모리) */
+export interface BlobStorage {
+  put(key: string, data: Uint8Array, meta: { mime: string }): Promise<void>;
+  get(key: string): Promise<{ data: Uint8Array; mime: string } | null>;
+  delete(key: string): Promise<void>;
+}
+
+/** 모든 조회는 userId 범위 안에서만 한다 (P9) */
+export interface UserRepository {
+  create(user: User): Promise<void>;
+  findByEmail(email: string): Promise<User | null>;
+  findById(id: UserId): Promise<User | null>;
+  update(id: UserId, patch: Partial<Omit<User, 'id' | 'createdAt'>>): Promise<void>;
+  list(): Promise<User[]>;
+  count(): Promise<number>;
+  delete(id: UserId): Promise<void>;
+}
+
+export interface Session {
+  idHash: string;
+  userId: UserId;
+  createdAt: number;
+  expiresAt: number;
+}
+export interface SessionRepository {
+  create(s: Session): Promise<void>;
+  find(idHash: string): Promise<Session | null>;
+  delete(idHash: string): Promise<void>;
+  deleteForUser(userId: UserId, exceptIdHash?: string): Promise<void>;
+}
+
+export interface Invite {
+  code: string;
+  createdBy: UserId;
+  createdAt: number;
+  expiresAt: number;
+  usedBy: UserId | null;
+  usedAt: number | null;
+}
+export interface InviteRepository {
+  create(i: Invite): Promise<void>;
+  find(code: string): Promise<Invite | null>;
+  markUsed(code: string, userId: UserId, at: number): Promise<boolean>;
+  list(): Promise<Invite[]>;
+}
+
+export interface ItemQuery {
+  categoryId?: CategoryId | null;
+  kinds?: Item['kind'][];
+  from?: number;
+  to?: number;
+  tag?: string;
+  trashed?: boolean;
+  limit?: number;
+  cursor?: string | null;
+}
+export interface ItemRepository {
+  create(item: Item): Promise<void>;
+  get(userId: UserId, id: ItemId): Promise<Item | null>;
+  getMany(userId: UserId, ids: ItemId[]): Promise<Item[]>;
+  findBySha(userId: UserId, sha256: string): Promise<Item | null>;
+  update(userId: UserId, id: ItemId, patch: Partial<Omit<Item, 'id' | 'userId' | 'createdAt'>>): Promise<void>;
+  delete(userId: UserId, id: ItemId): Promise<void>;
+  list(userId: UserId, q: ItemQuery): Promise<{ items: Item[]; nextCursor: string | null }>;
+  stats(userId: UserId): Promise<{ count: number; bytes: number }>;
+  trashedBefore(at: number, limit: number): Promise<Item[]>;
+}
+
+export interface ChunkRepository {
+  insertMany(chunks: Chunk[]): Promise<void>;
+  listByItem(userId: UserId, itemId: ItemId): Promise<Chunk[]>;
+  getMany(userId: UserId, ids: ChunkId[]): Promise<Chunk[]>;
+  deleteByItem(userId: UserId, itemId: ItemId): Promise<void>;
+}
+
+export interface CategoryRepository {
+  list(userId: UserId): Promise<Category[]>;
+  create(c: Category): Promise<void>;
+  rename(userId: UserId, id: CategoryId, name: string): Promise<void>;
+  delete(userId: UserId, id: CategoryId): Promise<void>;
+  counts(userId: UserId): Promise<Map<CategoryId, number>>;
+  moveItems(userId: UserId, from: CategoryId, to: CategoryId): Promise<number>;
+}
+
+/** 작업 큐 포트: 임대(lease) 방식, 버전으로 동시 갱신을 막는다 */
+export interface JobQueue {
+  enqueue(job: Job): Promise<void>;
+  lease(opts: { kinds: JobKind[]; userIds?: UserId[]; now: number; leaseMs: number; by: string; limit: number }): Promise<Job[]>;
+  complete(id: JobId, version: number): Promise<boolean>;
+  fail(id: JobId, version: number, error: string, retryAt: number | null): Promise<boolean>;
+  defer(id: JobId, version: number, runAfter: number): Promise<boolean>;
+  releaseExpired(now: number): Promise<number>;
+  get(id: JobId): Promise<Job | null>;
+  list(userId: UserId, limit: number): Promise<Job[]>;
+}
+
+export interface UsageLedger {
+  record(r: UsageRecord): Promise<void>;
+  /** 하루(UTC) 합계 */
+  daily(day: string, userId?: UserId): Promise<{ calls: number; neurons: number; inputTokens: number; outputTokens: number }>;
+  range(userId: UserId | null, fromDay: string, toDay: string): Promise<{ day: string; provider: string; calls: number; inputTokens: number; outputTokens: number; neurons: number }[]>;
+}
