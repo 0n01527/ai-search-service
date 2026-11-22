@@ -30,3 +30,12 @@
 2. 실제 자료 세트: 내 자료 200건에서 뽑은 문서와 질문 50개를 `eval/private/dataset.json`(.gitignore)에 만들고 `EVAL_SET=eval/private/dataset.json`로 다시 돌린다.
 3. 가장 좋은 조합의 가중치·의미 하한을 `wrangler.jsonc`의 `MIN_VECTOR_SCORE`와 검색 기본값에 반영한다.
 4. 배포 뒤 `/api/search` 응답의 `tookMs`로 실제 D1·Vectorize 시간을 잰다.
+
+## Day 24 확인 (노트북 러너)
+
+1. 러너 토큰 만들기: `openssl rand -base64 36` → `npx wrangler secret put RUNNER_TOKEN` → 같은 값을 `runner.env`에.
+2. `claude` 로그인 확인(Pro): `claude -p "안녕" --output-format json --model haiku --tools ""`
+3. 바로 실행: `npm run build -w @dmi/runner && DMI_URL=… RUNNER_TOKEN=… npm start -w @dmi/runner`
+   또는 Docker: `docker compose up -d runner` (호스트 ~/.claude를 붙여 씀).
+4. 확인할 것: 러너를 끈 채 PDF를 드롭 → "AI 정리 대기" → 러너를 켜면 곧 "완료"(처리 경로: 러너). 회원 자료는 러너 로그에 나타나지 않아야 한다.
+5. 진짜 HWP(한컴오피스로 만든 것) 중 브라우저가 못 읽은 파일이 러너에서 추출되는지.

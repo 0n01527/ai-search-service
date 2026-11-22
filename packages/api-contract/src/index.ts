@@ -35,7 +35,7 @@ export const ERROR_CODES = [
   'not_found', 'VALIDATION', 'UNAUTHENTICATED', 'FORBIDDEN', 'CSRF_REJECTED', 'INTERNAL',
   'INVITE_INVALID', 'INVITE_USED', 'INVITE_EXPIRED', 'EMAIL_TAKEN', 'INVALID_EMAIL', 'WEAK_PASSWORD', 'UNSUPPORTED_LOCALE', 'INVALID_NAME',
   'SIGNUP_CLOSED', 'INVALID_CREDENTIALS', 'RATE_LIMITED', 'ACCOUNT_SUSPENDED', 'OWNER_EXISTS',
-  'FILE_TOO_LARGE', 'STORAGE_QUOTA_EXCEEDED', 'DAILY_UPLOAD_LIMIT', 'TOO_MANY_CHUNKS', 'VECTOR_QUOTA_EXCEEDED',
+  'JOB_CONFLICT', 'FILE_TOO_LARGE', 'STORAGE_QUOTA_EXCEEDED', 'DAILY_UPLOAD_LIMIT', 'TOO_MANY_CHUNKS', 'VECTOR_QUOTA_EXCEEDED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export interface ApiError { error: { code: string; params?: Record<string, string | number | boolean> } }
@@ -114,3 +114,15 @@ export type SearchHitDto = z.infer<typeof searchHitDto>;
 
 export const categoryDto = z.object({ id: z.string(), name: z.string(), parentId: z.string().nullable(), color: z.string(), count: z.number() });
 export type CategoryDto = z.infer<typeof categoryDto>;
+
+/** 노트북 러너 API (러너 토큰) */
+export const runnerLeaseBody = z.object({ runnerId: z.string().min(1).max(64), limit: z.number().int().min(1).max(5).default(2) });
+export const runnerCompleteBody = z.object({
+  runnerId: z.string().min(1).max(64),
+  version: z.number().int().min(0),
+  result: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('classify'), text: z.string().max(20_000), inputTokens: z.number().int().min(0).optional(), outputTokens: z.number().int().min(0).optional(), model: z.string().max(80).optional(), ms: z.number().int().min(0).optional() }),
+    z.object({ kind: z.literal('extract'), title: z.string().max(300).optional(), blocks: z.array(z.object({ text: z.string().max(20_000), locator: locator.default({}) })).max(5000) }),
+  ]),
+});
+export const runnerFailBody = z.object({ runnerId: z.string().min(1).max(64), version: z.number().int().min(0), error: z.string().max(1000) });

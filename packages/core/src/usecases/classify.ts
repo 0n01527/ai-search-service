@@ -120,7 +120,8 @@ export async function runClassifyJob(d: ClassifyDeps, job: Job): Promise<Classif
   }
   if (route.route === 'wait') {
     await d.items.update(user.id, item.id, { status: 'awaiting_ai', updatedAt: now });
-    await d.jobs.defer(job.id, job.version, now + 10 * MS.minute);
+    // 러너만 소유자 분류를 가져가므로 바로 다시 줄을 세운다 (러너가 켜지면 곧장 처리)
+    await d.jobs.defer(job.id, job.version, now);
     return 'waiting';
   }
   if (route.route === 'rules' || route.route === 'none') {

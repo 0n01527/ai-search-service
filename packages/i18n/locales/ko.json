@@ -172,5 +172,6 @@
   "kind.chat": "대화",
   "kind.mail": "메일",
   "kind.video": "영상",
-  "search.whereFile": "근거 위치: {file}"
+  "search.whereFile": "근거 위치: {file}",
+  "errors.JOB_CONFLICT": "이미 다른 곳에서 처리한 작업이에요."
 }

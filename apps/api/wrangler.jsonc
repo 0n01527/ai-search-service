@@ -36,7 +36,9 @@
         "OWNER_LLM": "fake",
         "MEMBER_LLM": "fake",
         "DAILY_NEURON_BUDGET": "9000",
-        "MEMBER_DAILY_AI": "30"
+        "MEMBER_DAILY_AI": "30",
+        // 로컬 전용 러너 토큰 (운영은 `wrangler secret put RUNNER_TOKEN`)
+        "RUNNER_TOKEN": "local-runner-token-0123456789abcdef0123"
       }
     }
   }

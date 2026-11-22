@@ -1,0 +1,132 @@
+import type { Item, Job, JobId, Locator, User } from '../domain/types';
+import { asChunkId, asJobId } from '../domain/types';
+import { err, ok } from '../domain/result';
+import type { Result } from '../domain/result';
+import { MS } from '../domain/util';
+import type { Clock } from '../ports/system';
+import type { BlobStorage, CategoryRepository, ChunkRepository, DailyCounters, ItemRepository, JobQueue, UsageLedger, UserRepository } from '../ports/storage';
+import type { KeywordIndex } from '../ports/search';
+import type { RunnerPresence } from '../ports/io';
+import type { IdGenerator } from '../ports/system';
+import { buildClassifyPrompt } from '../ai/prompts';
+import { parseClassifyOutput } from '../ai/outputs';
+import { classifyByRules } from '../ai/rules-classifier';
+import { chunkBlocks } from '../search/chunker';
+import { LIMITS } from '../policy/limits';
+import { applyClassification, classifyInput, recordLlmUsage } from './classify';
+
+export interface RunnerDeps {
+  items: ItemRepository;
+  chunks: ChunkRepository;
+  users: UserRepository;
+  categories: CategoryRepository;
+  keywordIndex: KeywordIndex;
+  blobs: BlobStorage;
+  jobs: JobQueue;
+  usage: UsageLedger;
+  counters: DailyCounters;
+  presence: RunnerPresence;
+  ids: IdGenerator;
+  clock: Clock;
+}
+
+/** 러너에게 넘기는 일감: 러너는 D1·KV를 모르고 이것만 보고 일한다 */
+export type RunnerTask =
+  | { jobId: JobId; version: number; kind: 'classify'; system: string; prompt: string; locale: User['locale'] }
+  | { jobId: JobId; version: number; kind: 'extract'; fileName: string; mime: string; size: number };
+
+const RUNNER_KINDS = ['classify', 'reclassify', 'extract'] as const;
+
+/** 소유자 작업만 임대한다 (D-28: 회원 자료는 러너가 가져가지 못함) */
+export async function leaseRunnerTasks(d: RunnerDeps, a: { runnerId: string; limit: number }): Promise<RunnerTask[]> {
+  const now = d.clock.now();
+  await d.presence.heartbeat(a.runnerId, now);
+  const owners = (await d.users.list()).filter((u) => u.role === 'owner').map((u) => u.id);
+  if (!owners.length) return [];
+  const jobs = await d.jobs.lease({ kinds: [...RUNNER_KINDS], userIds: owners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit: Math.min(a.limit, 5) });
+  const tasks: RunnerTask[] = [];
+  for (const j of jobs) {
+    const item = j.itemId ? await d.items.get(j.userId, j.itemId) : null;
+    const user = await d.users.findById(j.userId);
+    if (!item || !user || item.trashedAt !== null) { await d.jobs.complete(j.id, j.version); continue; }
+    if (j.kind === 'extract') {
+      if (!item.blobKey) { await d.jobs.fail(j.id, j.version, 'no_original', null); continue; }
+      tasks.push({ jobId: j.id, version: j.version, kind: 'extract', fileName: item.fileName, mime: item.mime, size: item.size });
+    } else {
+      const cats = (await d.categories.list(user.id)).map((c) => c.name);
+      const p = buildClassifyPrompt({ locale: user.locale, fileName: item.fileName, kind: item.kind, text: await classifyInput(d, item), categories: cats });
+      tasks.push({ jobId: j.id, version: j.version, kind: 'classify', system: p.system, prompt: p.prompt, locale: user.locale });
+    }
+  }
+  return tasks;
+}
+
+/** 러너가 원본을 받아 갈 때: 자기가 임대한 추출 작업의 원본만 */
+export async function runnerBlob(d: RunnerDeps, jobId: JobId, runnerId: string): Promise<{ data: Uint8Array; mime: string } | null> {
+  const job = await d.jobs.get(jobId);
+  if (!job || job.kind !== 'extract' || job.status !== 'leased' || job.leasedBy !== runnerId || !job.itemId) return null;
+  const item = await d.items.get(job.userId, job.itemId);
+  return item?.blobKey ? d.blobs.get(item.blobKey) : null;
+}
+
+export type RunnerResult =
+  | { kind: 'classify'; text: string; inputTokens?: number; outputTokens?: number; model?: string; ms?: number }
+  | { kind: 'extract'; title?: string; blocks: { text: string; locator: Locator }[] };
+
+async function ownedLeased(d: RunnerDeps, jobId: JobId, version: number, runnerId: string): Promise<{ job: Job; item: Item; user: User } | null> {
+  const job = await d.jobs.get(jobId);
+  if (!job || job.status !== 'leased' || job.version !== version || job.leasedBy !== runnerId || !job.itemId) return null;
+  const [item, user] = await Promise.all([d.items.get(job.userId, job.itemId), d.users.findById(job.userId)]);
+  return item && user && user.role === 'owner' ? { job, item, user } : null;
+}
+
+/** 러너의 결과 보고. 버전이 맞아야 반영한다 (두 번 반영되지 않게) */
+export async function completeRunnerTask(d: RunnerDeps, a: { jobId: JobId; version: number; runnerId: string; result: RunnerResult }): Promise<Result<{ applied: string }>> {
+  const ctx = await ownedLeased(d, a.jobId, a.version, a.runnerId);
+  if (!ctx) return err('JOB_CONFLICT');
+  const { job, item, user } = ctx;
+  const now = d.clock.now();
+  if (a.result.kind === 'classify') {
+    if (job.kind !== 'classify' && job.kind !== 'reclassify') return err('VALIDATION', { field: 'kind' });
+    await recordLlmUsage(d, user, { provider: 'runner', model: a.result.model ?? 'claude', inputTokens: a.result.inputTokens ?? 0, outputTokens: a.result.outputTokens ?? 0, neurons: 0 }, 'classify', a.result.ms ?? 0);
+    const parsed = parseClassifyOutput(a.result.text);
+    const out = parsed ?? classifyByRules({ fileName: item.fileName, kind: item.kind, text: await classifyInput(d, item), locale: user.locale });
+    await applyClassification(d, item, out, parsed ? 'runner' : 'rules');
+    if (!(await d.jobs.complete(job.id, job.version))) return err('JOB_CONFLICT');
+    return ok({ applied: parsed ? 'runner' : 'rules' });
+  }
+  if (job.kind !== 'extract') return err('VALIDATION', { field: 'kind' });
+  const drafts = chunkBlocks(a.result.blocks.map((b) => ({ text: String(b.text).slice(0, 20_000), locator: b.locator }))).slice(0, 2000);
+  const chunks = drafts.map((c) => ({ id: asChunkId(`${item.id}:${c.ord}`), itemId: item.id, userId: user.id, ord: c.ord, text: c.text, locator: c.locator }));
+  if (chunks.length) {
+    await d.chunks.insertMany(chunks);
+    await d.keywordIndex.index(user.id, chunks.map((c) => ({ id: c.id, itemId: item.id, text: c.text })));
+  }
+  const patch: Partial<Item> = { status: chunks.length ? 'processing' : 'ready', textLength: drafts.reduce((s, c) => s + c.text.length, 0), updatedAt: now };
+  if (a.result.title && !item.userEdited.title) patch.title = a.result.title.slice(0, 200);
+  await d.items.update(user.id, item.id, patch);
+  if (chunks.length) {
+    for (const kind of ['embed', 'classify'] as const) {
+      if (await d.jobs.get(asJobId(`${item.id}:${kind}:0`))) continue;
+      await d.jobs.enqueue({ id: asJobId(`${item.id}:${kind}:0`), userId: user.id, itemId: item.id, kind, status: 'queued', attempts: 0, runAfter: now, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: now });
+    }
+  }
+  if (!(await d.jobs.complete(job.id, job.version))) return err('JOB_CONFLICT');
+  return ok({ applied: `extract:${chunks.length}` });
+}
+
+/** 러너의 실패 보고: 3번까지 다시 시도, 그 뒤엔 실패로 두고 분류는 규칙으로라도 정리 */
+export async function failRunnerTask(d: RunnerDeps, a: { jobId: JobId; version: number; runnerId: string; error: string }): Promise<Result<{ retry: boolean }>> {
+  const ctx = await ownedLeased(d, a.jobId, a.version, a.runnerId);
+  if (!ctx) return err('JOB_CONFLICT');
+  const { job, item, user } = ctx;
+  const now = d.clock.now();
+  const retry = job.attempts < LIMITS.jobAttempts;
+  await d.jobs.fail(job.id, job.version, a.error.slice(0, 300), retry ? now + 2 ** job.attempts * MS.minute : null);
+  if (!retry) {
+    if (job.kind === 'extract') await d.items.update(user.id, item.id, { status: 'failed', updatedAt: now });
+    else await applyClassification(d, item, classifyByRules({ fileName: item.fileName, kind: item.kind, text: await classifyInput(d, item), locale: user.locale }), 'rules');
+  }
+  return ok({ retry });
+}
+

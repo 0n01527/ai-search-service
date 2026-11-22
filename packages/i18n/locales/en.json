@@ -172,5 +172,6 @@
   "kind.chat": "Chat",
   "kind.mail": "Mail",
   "kind.video": "Video",
-  "search.whereFile": "Found in: {file}"
+  "search.whereFile": "Found in: {file}",
+  "errors.JOB_CONFLICT": "This job was already handled elsewhere."
 }

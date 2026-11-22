@@ -4,3 +4,12 @@ services:
     build: { context: ., dockerfile: docker/dev.Dockerfile }
     volumes: [".:/app", "/app/node_modules"]
     ports: ["127.0.0.1:8787:8787"]
+
+  # 소유자 자료의 AI 분류(claude -p)와 HWP 추출을 맡는 러너. 노트북이 켜져 있을 때만 돈다.
+  runner:
+    build: { context: ., dockerfile: docker/runner.Dockerfile }
+    restart: unless-stopped
+    env_file: [runner.env]          # DMI_URL, RUNNER_TOKEN, (선택) CLAUDE_MODEL — 저장소에 넣지 않는다
+    volumes:
+      - ${HOME}/.claude:/home/runner/.claude
+      - ${HOME}/.claude.json:/home/runner/.claude.json
