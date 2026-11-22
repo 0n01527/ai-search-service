@@ -1,1 +1,1 @@
-{"name":"@dmi/extractors","version":"0.0.0","private":true,"type":"module","main":"src/index.ts","exports":{".":"./src/index.ts"},"dependencies":{"fflate":"^0.8.3","pdfjs-dist":"^5.7.284"}}
+{"name":"@dmi/extractors","version":"0.0.0","private":true,"type":"module","main":"src/index.ts","exports":{".":"./src/index.ts"},"dependencies":{"@ssabrojs/hwpxjs":"^0.4.0","fflate":"^0.8.3","pdfjs-dist":"^5.7.284"}}

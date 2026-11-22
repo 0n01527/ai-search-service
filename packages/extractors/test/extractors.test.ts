@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ExtractorRegistry, docxExtractor, pdfExtractor, textExtractor, decode, elements, toMarkdown } from '@dmi/extractors';
-import type { PdfLib } from '@dmi/extractors';
+import { ExtractorRegistry, docxExtractor, hwpExtractor, pdfExtractor, textExtractor, decode, elements, toMarkdown, markdownBlocks } from '@dmi/extractors';
+import type { HwpLib, PdfLib } from '@dmi/extractors';
 import { chunkBlocks } from '@dmi/core';
 
 const fx = (n: string) => new Uint8Array(readFileSync(fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url))));
 const pdf = pdfExtractor(async () => (await import('pdfjs-dist/legacy/build/pdf.mjs')) as unknown as PdfLib);
-const reg = new ExtractorRegistry([textExtractor, docxExtractor, pdf]);
+const hwp = hwpExtractor(async () => (await import('@ssabrojs/hwpxjs')) as unknown as HwpLib);
+const reg = new ExtractorRegistry([textExtractor, docxExtractor, pdf, hwp]);
 
 describe('PDF 추출 (pdf.js)', () => {
   it('쪽 번호·제목·본문이 기대값과 맞다', async () => {
@@ -75,5 +76,31 @@ describe('XML 도구', () => {
   });
   it('Markdown 합치기는 쪽 표시를 남긴다', () => {
     expect(toMarkdown([{ text: 'a', locator: { page: 1 } }, { text: 'b', locator: { page: 2 } }])).toBe('<!-- p.1 -->\n\na\n\n<!-- p.2 -->\n\nb');
+  });
+});
+
+describe('한글 문서 (HWPX·HWP)', () => {
+  it('HWPX의 문단·표·제목을 구역 위치와 함께', async () => {
+    const r = await reg.extract(fx('os-assignment.hwpx'), 'os-assignment.hwpx', '');
+    expect(r.title).toBe('운영체제 과제 안내');
+    const texts = r.blocks.map((b) => b.text);
+    expect(texts[0]).toBe('# 운영체제 과제 안내');
+    expect(texts).toContain('## 제출 방법');
+    expect(texts.find((t) => t.startsWith('|'))).toBe('| 항목 | 배점 |\n| --- | --- |\n| 스케줄러 구현 | 50 |\n| 보고서 | 30 |');
+    const q = r.blocks.find((b) => b.text.includes('교착 상태'));
+    expect(q?.locator.section).toBe('평가 기준');
+    expect(typeof q?.locator.offset).toBe('number');
+  });
+  it('확장자가 .hwp여도 안이 ZIP(HWPX)이면 HWPX로 읽는다', async () => {
+    const r = await reg.extract(fx('os-assignment.hwpx'), '이름만hwp.hwp', '');
+    expect(r.title).toBe('운영체제 과제 안내');
+  });
+  it('깨진 HWP는 "추출 대기"로 (원본은 그대로 저장)', async () => {
+    const r = await reg.extract(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1, 2, 3]), '깨짐.hwp', '');
+    expect(r).toEqual({ blocks: [], needsExtraction: true });
+  });
+  it('굵은 문장(마침표로 끝남)은 제목으로 보지 않는다', () => {
+    expect(markdownBlocks('**중요한 공지입니다.**\n\n본문').blocks[0]!.text).toBe('중요한 공지입니다.');
+    expect(markdownBlocks('과제는 **11월 28일**까지').blocks[0]!.text).toBe('과제는 11월 28일까지');
   });
 });

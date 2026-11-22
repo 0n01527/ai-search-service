@@ -5,3 +5,8 @@
 - [ ] Day 2: `wrangler login` → `wrangler d1 create dropmyinfo` → `wrangler kv namespace create BLOBS` → `wrangler vectorize create chunks-eg2-256 --dimensions=256 --metric=cosine` → 나온 ID를 `apps/api/wrangler.jsonc`에 채우기 → `npm run deploy -w @dmi/api`
 - [ ] Day 4: `scripts/experiments/`의 세 실험을 돌려 `docs/experiments.md` 표를 채우기
 - [ ] 이 저장소 번들을 노트북 저장소에 합치고 GitHub에 푸시
+
+## Day 15 확인 (실제 한글 파일)
+
+- 클라우드 작업 공간에서는 한컴오피스로 만든 진짜 HWP 5.0 샘플을 만들 수 없어 HWPX(라이브러리로 생성)와 깨진 HWP만 시험했다.
+- 노트북에서 내 강의자료·과제 HWP 몇 개를 드롭해 본문이 나오는지 확인하고, 안 나오면 그 파일은 러너(Day 24)가 맡는지 본다. 개인 정보가 든 파일은 저장소에 넣지 않는다.
