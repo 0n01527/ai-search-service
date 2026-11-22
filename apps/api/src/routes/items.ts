@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
-import { appendChunks, asItemId, attachFile, createItem, getItemChunks, getRelatedItems, LIMITS, precheck } from '@dmi/core';
+import { appendChunks, asItemId, attachFile, createItem, getItemChunks, getRelatedItems, LIMITS, precheck, purgeItem, restoreItem, trashItem, updateItemMeta } from '@dmi/core';
 import { kickItemJobs } from '../jobs';
 import type { Item } from '@dmi/core';
-import { appendChunksBody, createItemBody, itemKind, precheckBody } from '@dmi/api-contract';
+import { appendChunksBody, createItemBody, itemKind, patchItemBody, precheckBody } from '@dmi/api-contract';
 import type { ItemDto } from '@dmi/api-contract';
 import type { AppEnv } from '../env';
 import { body, fail } from '../http';
@@ -81,6 +81,24 @@ function disposition(kind: 'inline' | 'attachment', name: string): string {
 const ACTIVE = /html|xml|svg|javascript|ecmascript/iu;
 
 export const itemDetailRoutes = new Hono<AppEnv>()
+  .patch('/items/:id', requireUser, async (c) => {
+    const b = await body(c, patchItemBody);
+    if (!b.ok) return b.res;
+    const r = await updateItemMeta(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')), b.data);
+    return r.ok ? c.json({ item: toItemDto(r.value) }) : fail(c, r.error);
+  })
+  .post('/items/:id/trash', requireUser, async (c) => {
+    const r = await trashItem(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')));
+    return r.ok ? c.body(null, 204) : fail(c, r.error);
+  })
+  .post('/items/:id/restore', requireUser, async (c) => {
+    const r = await restoreItem(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')));
+    return r.ok ? c.body(null, 204) : fail(c, r.error);
+  })
+  .delete('/items/:id', requireUser, async (c) => {
+    const r = await purgeItem(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')));
+    return r.ok ? c.body(null, 204) : fail(c, r.error);
+  })
   .get('/items/:id/chunks', requireUser, async (c) => {
     const cs = await getItemChunks(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')));
     return cs ? c.json({ chunks: cs.map((x) => ({ id: x.id, ord: x.ord, text: x.text, locator: x.locator })) }) : fail(c, { code: 'not_found' });

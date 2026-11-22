@@ -1,4 +1,4 @@
-import { asJobId, getAiMode, LIMITS, processUrlJob, runClassifyJob, runEmbedJob } from '@dmi/core';
+import { asJobId, getAiMode, LIMITS, processUrlJob, purgeOldTrash, runClassifyJob, runEmbedJob } from '@dmi/core';
 import type { ItemId, Job, JobKind, UserId } from '@dmi/core';
 import type { Deps } from './deps';
 
@@ -32,7 +32,7 @@ export async function kickItemJobs(d: Deps, itemId: ItemId, kinds: JobKind[] = [
  */
 export async function runCloudJobs(d: Deps, opts: { max?: number } = {}): Promise<Record<string, number>> {
   const now = d.clock.now();
-  const stats: Record<string, number> = { released: await d.jobs.releaseExpired(now) };
+  const stats: Record<string, number> = { released: await d.jobs.releaseExpired(now), purged: await purgeOldTrash(d, 10) };
   // 클라우드가 분류할 사용자: 회원 + 처리 방식을 Workers AI·끄기로 바꾼 소유자 (구독 러너 몫은 제외)
   const members: UserId[] = [];
   for (const u of await d.users.list()) {

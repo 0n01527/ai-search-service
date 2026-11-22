@@ -13,6 +13,7 @@ import { Soon } from './features/placeholder/Soon';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { SearchPage } from './features/search/SearchPage';
 import { ItemPage } from './features/item/ItemPage';
+import { TrashPage } from './features/item/TrashPage';
 import { useMe } from './features/auth/session';
 import type { ReactNode } from 'react';
 
@@ -25,6 +26,7 @@ export const routes: RouteObject[] = [
       { path: 'welcome', element: <WelcomePage /> },
       { path: 'search', element: <SearchPage /> },
       { path: 'items/:id', element: <ItemPage /> },
+      { path: 'trash', element: <TrashPage /> },
       { path: 'library', element: <Soon titleId="nav.library" /> },
       { path: 'universe', element: <Soon titleId="nav.universe" /> },
       { path: 'settings', element: <SettingsPage /> },

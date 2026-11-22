@@ -9,6 +9,7 @@ import { formatLocator } from '../search/locator';
 import { useErrorText } from '../../i18n/errors';
 import { ChunkText } from '../../ui/ChunkText';
 import { PdfViewer } from './PdfViewer';
+import { MetaEditor } from './MetaEditor';
 
 type Tab = 'orig' | 'text';
 const PREVIEWABLE: ItemDto['kind'][] = ['pdf', 'img', 'url'];
@@ -77,12 +78,12 @@ export function ItemPage() {
               {!!it.entities.length && <><dt><FormattedMessage id="item.entities" /></dt><dd>{it.entities.join(', ')}</dd></>}
               <dt><FormattedMessage id="item.file" /></dt><dd style={{ overflowWrap: 'anywhere' }}>{it.fileName}</dd>
             </dl>
-            {!!it.tags.length && <div className="tags" style={{ marginTop: 8 }}>{it.tags.map((t) => <span key={t} className="chip">#{t}</span>)}</div>}
             <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
               {it.hasFile && <a className="btn" href={api.items.fileUrl(it.id, true)} download={it.fileName}><FormattedMessage id="item.download" /></a>}
               {it.sourceUrl && <a className="btn ghost" href={it.sourceUrl} target="_blank" rel="noopener noreferrer"><FormattedMessage id="item.openSource" /></a>}
             </div>
           </div>
+          <MetaEditor item={it} />
           <div className="box related">
             <h3><FormattedMessage id="item.related" /></h3>
             {related.data?.length ? related.data.map((r) => (

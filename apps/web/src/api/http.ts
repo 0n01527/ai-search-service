@@ -37,6 +37,11 @@ export function httpApiClient(base = ''): ApiClient {
       get: async (id) => (await call<{ item: ItemDto }>(`/api/items/${encodeURIComponent(id)}`)).item,
       chunks: async (id) => (await call<{ chunks: { id: string; ord: number; text: string; locator: Record<string, string | number> }[] }>(`/api/items/${encodeURIComponent(id)}/chunks`)).chunks,
       related: async (id) => (await call<{ related: { item: ItemDto; score: number | null }[] }>(`/api/items/${encodeURIComponent(id)}/related`)).related,
+      update: async (id, p) => (await call<{ item: ItemDto }>(`/api/items/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(p) })).item,
+      trash: async (id) => { await call<void>(`/api/items/${encodeURIComponent(id)}/trash`, { method: 'POST' }); },
+      restore: async (id) => { await call<void>(`/api/items/${encodeURIComponent(id)}/restore`, { method: 'POST' }); },
+      purge: async (id) => { await call<void>(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+      listTrash: async () => (await call<{ items: ItemDto[] }>('/api/items?trashed=1&limit=100')).items,
       fileUrl: (id, download) => `${base}/api/items/${encodeURIComponent(id)}/file${download ? '?download=1' : ''}`,
     },
     search: (q) => {

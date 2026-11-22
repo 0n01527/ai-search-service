@@ -8,3 +8,4 @@ export * from './classify';
 export * from './runner';
 export * from './queue';
 export * from './item';
+export * from './edit';

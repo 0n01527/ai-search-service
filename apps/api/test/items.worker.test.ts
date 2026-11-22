@@ -106,3 +106,21 @@ describe('항목 상세 API (Day 26)', () => {
     cookie = save;
   });
 });
+
+describe('편집·휴지통 API (Day 27)', () => {
+  it('고치고, 버리고, 영구 삭제하면 D1·FTS·KV에서 사라진다', async () => {
+    const r = await call('/api/items', { body: { meta: meta({ sha256: sha('7'), size: 2 }), chunks: [{ text: '교착 상태 회피' }] } });
+    const id = r.json.item.id;
+    await call(`/api/items/${id}/file`, { method: 'PUT', raw: new Uint8Array([1, 2]), headers: { 'content-type': 'application/pdf', 'content-length': '2' } });
+    const p = await call(`/api/items/${id}`, { method: 'PATCH', body: { title: '고친 제목', tags: ['시험'], newCategory: '운영체제' } });
+    expect(p.json.item).toMatchObject({ title: '고친 제목', tags: ['시험'] });
+    expect((await call(`/api/items/${id}`, { method: 'DELETE' })).status).toBe(400);
+    expect((await call(`/api/items/${id}/trash`, { method: 'POST' })).status).toBe(204);
+    expect((await call('/api/items?trashed=1')).json.items.map((i: { id: string }) => i.id)).toContain(id);
+    expect((await call(`/api/items/${id}`, { method: 'DELETE' })).status).toBe(204);
+    expect(await e.DB.prepare('SELECT COUNT(*) AS n FROM chunks WHERE item_id = ?').bind(id).first('n')).toBe(0);
+    expect((await e.DB.prepare("SELECT COUNT(*) AS n FROM chunks_fts WHERE chunks_fts MATCH '\"교착 상\"'").first('n'))).toBe(0);
+    const me = (await call('/api/me')).json.user.id;
+    expect(await e.BLOBS.get(`blob/${me}/${sha('7')}`)).toBeNull();
+  });
+});

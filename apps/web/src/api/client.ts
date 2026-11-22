@@ -18,6 +18,11 @@ export interface ApiClient {
     related(id: string): Promise<{ item: ItemDto; score: number | null }[]>;
     /** 원본 주소 (미리보기·내려받기) */
     fileUrl(id: string, download?: boolean): string;
+    update(id: string, p: { title?: string; categoryId?: string | null; newCategory?: string; tags?: string[]; memo?: string }): Promise<ItemDto>;
+    trash(id: string): Promise<void>;
+    restore(id: string): Promise<void>;
+    purge(id: string): Promise<void>;
+    listTrash(): Promise<ItemDto[]>;
   };
   search(q: { q: string; kind?: string; from?: number; to?: number; category?: string; tag?: string }): Promise<SearchResponse>;
   categories(): Promise<CategoryDto[]>;

@@ -1,4 +1,5 @@
 import { FormattedMessage } from 'react-intl';
+import { Link } from 'react-router';
 import { useMe, useAuthActions } from '../auth/session';
 import { AdminBox } from './AdminBox';
 import { AiBox } from './AiBox';
@@ -22,6 +23,7 @@ export function SettingsPage() {
         <div className="box">
           <h3><FormattedMessage id="settings.account" /></h3>
           <p style={{ margin: '0 0 10px' }}><b>{u.displayName}</b> <span className="muted">{u.email}</span></p>
+          <p style={{ margin: '0 0 10px' }}><Link to="/trash"><FormattedMessage id="trash.title" /></Link></p>
           <div className="field">
             <label htmlFor="locale"><FormattedMessage id="auth.language" /></label>
             <select id="locale" value={u.locale} onChange={(e) => change(e.target.value as SupportedLocale)}>

@@ -137,3 +137,11 @@ export const usageSummaryDto = z.object({
 export type AiModeDto = z.infer<typeof aiMode>;
 export type JobDto = z.infer<typeof jobDto>;
 export type UsageSummaryDto = z.infer<typeof usageSummaryDto>;
+
+export const patchItemBody = z.object({
+  title: z.string().max(200).optional(),
+  categoryId: z.string().max(64).nullable().optional(),
+  newCategory: z.string().max(61).optional(),
+  tags: z.array(z.string().max(40)).max(20).optional(),
+  memo: z.string().max(5000).optional(),
+}).strict();

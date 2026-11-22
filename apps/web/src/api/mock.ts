@@ -13,6 +13,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   const status = new Map<string, MemberDto['status']>();
   let settings: AdminSettingsDto = { signupOpen: true, aiEnabled: true };
   let aiMode: AiModeDto = 'auto';
+  const cats: { id: string; name: string; parentId: string | null; color: string }[] = [];
   const items: (ItemDto & { owner: string; sha256: string; readyAt: number; chunks: { text: string; locator: Record<string, unknown> }[]; file?: Blob })[] = [];
   const me = () => { if (!current) throw new ApiError('UNAUTHENTICATED', {}, 401); return current; };
   /** 가짜 처리: processMs가 지나면 분류가 끝난 것으로 */
@@ -85,7 +86,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       },
       async appendChunks(id, _start, cs) { await wait(); me(); items.find((i) => i.id === id)?.chunks.push(...cs.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } }))); },
       async uploadFile(id, file) { await wait(); me(); const it = items.find((i) => i.id === id); if (it) it.file = file; },
-      async list(q = {}) { await wait(); const u = me(); return { items: items.filter((i) => i.owner === u).sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit ?? 30).map(view), nextCursor: null }; },
+      async list(q = {}) { await wait(); const u = me(); return { items: items.filter((i) => i.owner === u && !i.trashedAt).sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit ?? 30).map(view), nextCursor: null }; },
       async chunks(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return i.chunks.map((c, k) => ({ id: `${id}:${k}`, ord: k, text: c.text, locator: c.locator as Record<string, string | number> })); },
       async related(id) {
         await wait(); const u = me();
@@ -94,6 +95,21 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         const words = base.title.split(/\s+/u).concat(base.chunks.map((c) => c.text).join(' ').split(/\s+/u).slice(0, 30));
         return items.filter((x) => x.owner === u && x.id !== id && !x.trashedAt).map((x) => ({ item: view(x), score: keywordScoreText(x.chunks.map((c) => c.text).join(' '), words) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
       },
+      async update(id, p) {
+        await wait(); const u = me();
+        const i = items.find((x) => x.id === id && x.owner === u);
+        if (!i) throw new ApiError('not_found', {}, 404);
+        if (p.title !== undefined) i.title = p.title.trim();
+        if (p.tags !== undefined) i.tags = [...new Set(p.tags.map((t) => t.replace(/^#/u, '').trim()).filter(Boolean))];
+        if (p.memo !== undefined) i.memo = p.memo;
+        if (p.categoryId !== undefined) i.categoryId = p.categoryId;
+        if (p.newCategory) { const c = { id: `cat_${cats.length + 1}`, name: p.newCategory, parentId: null, color: '#3B5590' }; cats.push(c); i.categoryId = c.id; }
+        return view(i);
+      },
+      async trash(id) { await wait(); const i = items.find((x) => x.id === id && x.owner === me()); if (i) i.trashedAt = Date.now(); },
+      async restore(id) { await wait(); const i = items.find((x) => x.id === id && x.owner === me()); if (i) i.trashedAt = null; },
+      async purge(id) { await wait(); const k = items.findIndex((x) => x.id === id && x.owner === me()); if (k >= 0) items.splice(k, 1); },
+      async listTrash() { await wait(); const u = me(); return items.filter((i) => i.owner === u && i.trashedAt).map(view); },
       fileUrl(id) { const f = items.find((x) => x.id === id)?.file; return f ? URL.createObjectURL(f) : ''; },
       async get(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return view(i); },
     },
@@ -118,7 +134,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         }));
       return { parsed: { words: p.words, semantic: p.semantic, from: p.from, to: p.to, kinds: p.kinds }, results, semantic: 'used', tookMs: Date.now() - t0 };
     },
-    async categories() { await wait(); me(); return []; },
+    async categories() { await wait(); const u = me(); return cats.map((c) => ({ ...c, count: items.filter((i) => i.owner === u && !i.trashedAt && i.categoryId === c.id).length })); },
     async usage(): Promise<UsageSummaryDto> {
       await wait();
       const u = me();
