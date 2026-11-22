@@ -27,7 +27,7 @@ export function TaskRow({ task, onDismiss }: { task: Task; onDismiss: () => void
   const kind = task.name.startsWith('http') ? 'url' : kindOf(task.name, '');
   const label = intl.formatMessage({ id: `ingest.stage.${task.stage}` });
   return (
-    <div className="item-row" data-busy="1" aria-busy={task.stage !== 'done' && task.stage !== 'error'}>
+    <div className="item-row" data-busy="1" data-stage={task.stage} aria-busy={task.stage !== 'done' && task.stage !== 'error'}>
       <Thumb kind={kind} name={task.name} />
       <div style={{ minWidth: 0 }}>
         <h3>{task.name}</h3>

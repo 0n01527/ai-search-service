@@ -99,3 +99,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 }
 .btn.sm{min-height:32px;padding:3px 9px;font-size:13px}
 .share-box tr.off td{color:var(--ink-3)}
+
+/* 모바일: 알림은 하단 탭 위에 뜨게 (기본 .toast 규칙보다 뒤에 둔다) */
+@media (max-width:639px){.toast{bottom:calc(84px + env(safe-area-inset-bottom))}}

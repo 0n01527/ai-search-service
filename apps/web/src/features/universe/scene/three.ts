@@ -77,8 +77,9 @@ export function threeSceneRenderer(): SceneRenderer {
   let morph: { from: Float32Array; to: Float32Array; t0: number } | null = null;
   let tween: { fromPos: THREE.Vector3; toPos: THREE.Vector3; fromT: THREE.Vector3; toT: THREE.Vector3; t0: number } | null = null;
   let focusCluster: string | null = null;
-  /** 처음 자리: 별 95%가 화면에 들어오는 거리 */
+  /** 처음 자리: 별들의 가운데를 보고, 별 95%가 화면에 들어오는 거리 */
   let homeDist = HOME.length();
+  const homeTarget = new THREE.Vector3();
   let framed = false;
   let hoverId: string | null = null;
 
@@ -243,13 +244,18 @@ export function threeSceneRenderer(): SceneRenderer {
     }
     // 별 95%가 들어오도록 처음 거리를 맞춘다
     if (n) {
-      const ds = data.stars.map((s) => Math.hypot(...target3(s))).sort((x, y) => x - y);
+      const c = new THREE.Vector3();
+      data.stars.forEach((s) => c.add(new THREE.Vector3(...target3(s))));
+      c.divideScalar(n);
+      const ds = data.stars.map((s) => c.distanceTo(new THREE.Vector3(...target3(s)))).sort((x, y) => x - y);
       const r = Math.max(15, ds[Math.floor(ds.length * 0.95)] ?? 15);
+      const prevTarget = homeTarget.clone();
+      homeTarget.copy(c);
       homeDist = Math.min(420, Math.max(45, (r / Math.tan((camera.fov * Math.PI) / 360)) * 1.08));
-      // 처음이거나, 성단에 들어가 있지 않은데 크기가 크게 달라졌으면 다시 맞춘다
+      // 처음이거나, 성단에 들어가 있지 않은데 크기·가운데가 크게 달라졌으면 다시 맞춘다
       const far = camera.position.distanceTo(controls?.target ?? new THREE.Vector3());
-      if (controls && (!framed || (!focusCluster && Math.abs(far - homeDist) / homeDist > 0.35))) {
-        if (!framed) { camera.position.copy(HOME).setLength(homeDist); controls.target.set(0, 0, 0); } else flyTo([0, 0, 0], homeDist);
+      if (controls && (!framed || (!focusCluster && (Math.abs(far - homeDist) / homeDist > 0.35 || prevTarget.distanceTo(c) > r * 0.5)))) {
+        if (!framed) { camera.position.copy(HOME).setLength(homeDist).add(c); controls.target.copy(c); } else flyTo([c.x, c.y, c.z], homeDist);
         framed = true;
       }
     }
@@ -492,7 +498,7 @@ export function threeSceneRenderer(): SceneRenderer {
       if (!t || 'cluster' in t) { ring.visible = false; selectedIdx = -1; clearPlanets(); }
       if (!t) {
         focusCluster = null;
-        flyTo([0, 0, 0], homeDist * (opts.flat ? 1.1 : 1));
+        flyTo([homeTarget.x, opts.flat ? 0 : homeTarget.y, homeTarget.z], homeDist * (opts.flat ? 1.1 : 1));
       } else if ('cluster' in t) {
         const c = data.clusters[clusterIndex.get(t.cluster) ?? -1];
         if (!c) return;

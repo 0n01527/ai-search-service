@@ -46,3 +46,11 @@
 ## Day 31 지식 우주
 - [ ] `python3 scripts/e2e/universe.py http://127.0.0.1:4173 /tmp/shots 5000`을 노트북(실제 GPU)에서 돌려 `fps5000`이 50 이상인지 (가짜 API 빌드: `VITE_API=mock npx vite build --outDir /tmp/webmock && npx vite preview --outDir /tmp/webmock --port 4173`)
 - [ ] 휴대폰에서 한 손가락 회전·두 손가락 확대·별 탭 → 하단 시트
+
+## Day 35 배포와 M2 시연 (노트북)
+- [ ] `npx wrangler login`(OAuth — 직접), `wrangler d1 migrations apply dropmyinfo --remote` (0001~0006)
+- [ ] Vectorize 인덱스 `chunks-eg2-256`(cosine, 256) + 메타데이터 인덱스 `item_id`, `wrangler.jsonc`의 운영 env 값 확인
+- [ ] `wrangler secret put RUNNER_TOKEN`, `npm run deploy` → workers.dev 주소에서 `/api/health`
+- [ ] 배포 주소로 `python3 scripts/e2e/must.py https://<주소>` (가짜 API 대신 실제 서버이므로 가입은 실제 초대 코드로: 스크립트의 HOSEO-7K2F를 새 코드로 바꿔 실행)
+- [ ] 실제 20쪽 PDF를 드롭해 "완료"까지 시간 재기 (NFR-02: 60초)
+- [ ] 이 저장소를 노트북의 `0n01527/ai-search-service`에 합치고 push

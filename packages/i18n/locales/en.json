@@ -290,7 +290,7 @@
   "universe.relayout": "Rearrange",
   "universe.relayouting": "Rearranging {pct}%",
   "universe.relayoutDone": "The universe has been rearranged.",
-  "universe.legend.count": "{stars} items · {clusters} clusters",
+  "universe.legend.count": "{stars, plural, one {# item} other {# items}} · {clusters, plural, one {# cluster} other {# clusters}}",
   "universe.legend.hint": "Bright stars were added in the last 7 days. Bigger stars have more content.",
   "universe.help": "Drag to rotate and scroll to zoom. Click a star for details and double-click to go one level deeper. Press Esc to go back one level.",
   "universe.helpTouch": "Rotate with one finger and zoom with two. Double-tap a cluster to enter it.",
