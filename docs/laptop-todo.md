@@ -42,3 +42,7 @@
 
 ## Day 30 재배치
 - [ ] 노트북 크롬에서 실제 자료로 `재배치` 시간 재기(Worker, 2,000개 목표 10초 안), 계산 중 화면 스크롤·입력이 끊기지 않는지
+
+## Day 31 지식 우주
+- [ ] `python3 scripts/e2e/universe.py http://127.0.0.1:4173 /tmp/shots 5000`을 노트북(실제 GPU)에서 돌려 `fps5000`이 50 이상인지 (가짜 API 빌드: `VITE_API=mock npx vite build --outDir /tmp/webmock && npx vite preview --outDir /tmp/webmock --port 4173`)
+- [ ] 휴대폰에서 한 손가락 회전·두 손가락 확대·별 탭 → 하단 시트

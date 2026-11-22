@@ -5,7 +5,7 @@ import type { ApiClient } from './client';
 import { ApiError } from './client';
 
 /** 화면 테스트와 서버 없는 시연용 가짜 API. 실제 API와 같은 오류 코드를 낸다 */
-export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; processMs?: number } = {}): ApiClient & { users: (PublicUserDto & { password: string })[]; _items: unknown[] } {
+export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; processMs?: number } = {}): ApiClient & { users: (PublicUserDto & { password: string })[]; _items: unknown[]; seedUniverse(n: number): void } {
   const users: (PublicUserDto & { password: string })[] = [
     { id: 'u_owner', email: 'doyun@hoseo.ac.kr', displayName: '오도윤', role: 'owner', locale: 'ko', createdAt: Date.UTC(2026, 10, 1), password: 'password1' },
   ];
@@ -45,7 +45,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
     const root = (id: string | null) => { const c = cats.find((x) => x.id === id); return c?.parentId ?? c?.id ?? null; };
     for (const i of live) {
       if (layouts.has(i.id)) continue;
-      const placed = live.filter((o) => o.id !== i.id && layouts.has(o.id) && root(o.categoryId) === root(i.categoryId));
+      const placed = live.filter((o) => o.id !== i.id && layouts.has(o.id) && root(o.categoryId) === root(i.categoryId)).slice(-200);
       const near = placed.map((o) => ({ o, s: cosine(vecOf(i), vecOf(o)) })).sort((a, b) => b.s - a.s).slice(0, UNIVERSE.neighbours);
       if (near.length) { layouts.set(i.id, nearNeighbours(i.id, near.map((n) => layouts.get(n.o.id)!))); continue; }
       const k = root(i.categoryId) ? (catIndex.get(root(i.categoryId)!) ?? 0) + 1 : 0;
@@ -55,15 +55,49 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
     }
     return live;
   };
-  /** 해시 벡터는 실제 임베딩보다 유사도가 낮게 나와 0.6 + 0.4×코사인으로 늘려 연결선 규칙(0.75)을 그대로 쓴다 */
-  const mockLinks = (live: (typeof items)) => live.flatMap((i) => live.filter((o) => o.id !== i.id)
-    .map((o) => ({ itemId: i.id as ItemId, otherId: o.id as ItemId, score: 0.6 + 0.4 * cosine(vecOf(i), vecOf(o)) }))
-    .sort((a, b) => b.score - a.score).slice(0, UNIVERSE.linkTop));
+  /** 해시 벡터는 실제 임베딩보다 유사도가 낮게 나와 0.6 + 0.4×코사인으로 늘려 연결선 규칙(0.75)을 그대로 쓴다.
+   *  후보는 같은 성단에서 저장 순서가 가까운 60개만 (가짜 데이터 수천 개에서도 빠르게) */
+  const mockLinks = (live: (typeof items)) => {
+    const root = (id: string | null) => { const c = cats.find((x) => x.id === id); return c?.parentId ?? c?.id ?? null; };
+    const groups = new Map<string | null, typeof items>();
+    for (const i of live) { const k = root(i.categoryId); const g = groups.get(k) ?? []; g.push(i); groups.set(k, g); }
+    return [...groups.values()].flatMap((g) => g.flatMap((i, k) => g.slice(Math.max(0, k - 30), k + 31).filter((o) => o.id !== i.id)
+      .map((o) => ({ itemId: i.id as ItemId, otherId: o.id as ItemId, score: 0.6 + 0.4 * cosine(vecOf(i), vecOf(o)) }))
+      .sort((a, b) => b.score - a.score).slice(0, UNIVERSE.linkTop)));
+  };
   const pub = ({ password: _p, ...u }: PublicUserDto & { password: string }): PublicUserDto => u;
   return {
     users,
     /** 화면 E2E가 저장된 조각을 들여다보는 용도 */
     _items: items,
+    /** 시연·성능 측정용: 분류가 끝난 가짜 자료 n개를 한 번에 (지식 우주 5,000개 측정) */
+    seedUniverse(n: number) {
+      const topics: [string, string[]][] = [
+        ['네트워크', ['소켓', 'TCP', 'UDP', '라우팅', '패킷', '포트']], ['운영체제', ['프로세스', '스레드', '스케줄링', '메모리', '파이프']],
+        ['데이터베이스', ['SQL', '정규화', '인덱스', '트랜잭션', '조인']], ['기계학습', ['회귀', '분류', '경사하강', '과적합', '신경망']],
+        ['소프트웨어공학', ['요구사항', 'UML', '테스트', '애자일', '설계']], ['수학', ['미분', '적분', '행렬', '확률', '증명']],
+        ['요리', ['파스타', '김치찌개', '레시피', '소스', '굽기']], ['여행', ['일정', '숙소', '항공권', '지도', '맛집']],
+        ['영수증', ['카드', '결제', '금액', '부가세', '가맹점']], ['공지', ['일정', '학과', '제출', '마감', '안내']],
+        ['취업', ['자기소개서', '면접', '포트폴리오', '공고', '인턴']], ['교양', ['역사', '철학', '인물', '사건', '연도']],
+      ];
+      const u = current ?? 'u_owner';
+      for (const [name] of topics) if (!cats.some((c) => c.name === name)) cats.push({ id: `cat_${cats.length + 1}`, name, parentId: null, color: ['#3B5590', '#0E5E59', '#9A5B13', '#7A3E8E', '#2F6F3E', '#A33A3A', '#B07A1E', '#2C6E8F', '#5A5A5A', '#8C4A2F', '#3D7A75', '#6B4FA0'][cats.length % 12]! });
+      let seed = items.length * 7919 + 1;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let k = 0; k < n; k++) {
+        const [name, words] = topics[Math.floor(rnd() * topics.length)]!;
+        const w = Array.from({ length: 4 }, () => words[Math.floor(rnd() * words.length)]!);
+        const id = `it_seed_${items.length + 1}`;
+        const at = Date.now() - Math.floor(rnd() * 60) * 86_400_000;
+        const text = `${name} ${w.join(' ')} 정리 노트 ${k}`;
+        items.push({
+          id, owner: u, sha256: id.padEnd(64, '0'), readyAt: 0, chunks: [{ text: text.repeat(1 + Math.floor(rnd() * 20)), locator: {} }],
+          kind: 'text', title: `${w[0]} ${w[1]} ${name} 자료 ${k + 1}`, fileName: `${id}.txt`, mime: 'text/plain', size: text.length, status: 'ready',
+          summaryShort: `${name}: ${w.join(', ')}에 관한 자료`, summaryLong: '', docType: '노트', categoryId: cats.find((c) => c.name === name)!.id, tags: w.slice(0, 2), docDate: null, entities: [], memo: '',
+          sourceUrl: null, hasFile: false, aiProvider: 'fake', createdAt: at, updatedAt: at, trashedAt: null,
+        } as (typeof items)[number]);
+      }
+    },
     async me() { await wait(); const u = users.find((x) => x.id === current); return u ? pub(u) : null; },
     async login(email, password) {
       await wait();

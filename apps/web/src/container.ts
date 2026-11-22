@@ -8,6 +8,7 @@ import type { Ocr } from '@dmi/extractors';
 import { browserOcr } from './features/ingest/ocr';
 import { inlineLayoutRunner, workerLayoutRunner } from './features/universe/relayout';
 import type { LayoutRunner } from './features/universe/relayout';
+import type { SceneRenderer } from './features/universe/scene/types';
 
 export interface Container {
   api: ApiClient;
@@ -15,6 +16,8 @@ export interface Container {
   ocr?: Ocr;
   /** 지식 우주 재배치 (없으면 같은 스레드) */
   layout?: LayoutRunner;
+  /** 지식 우주 그리기 (없으면 WebGL → Three.js, 테스트는 가짜) */
+  scene?: () => SceneRenderer;
 }
 
 export const defaultLayoutRunner = (): LayoutRunner =>

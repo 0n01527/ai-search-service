@@ -15,6 +15,7 @@ import { SearchPage } from './features/search/SearchPage';
 import { ItemPage } from './features/item/ItemPage';
 import { TrashPage } from './features/item/TrashPage';
 import { LibraryPage } from './features/library/LibraryPage';
+import { UniversePage } from './features/universe/UniversePage';
 import { useMe } from './features/auth/session';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -38,7 +39,7 @@ export const routes: RouteObject[] = [
       { path: 'items/:id', element: <ItemPage /> },
       { path: 'trash', element: <TrashPage /> },
       { path: 'library', element: <LibraryPage /> },
-      { path: 'universe', element: <Soon titleId="nav.universe" /> },
+      { path: 'universe', element: <UniversePage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <Soon titleId="errors.not_found" /> },
     ],
