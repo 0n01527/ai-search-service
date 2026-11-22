@@ -49,6 +49,8 @@ export interface InviteRepository {
 
 export interface ItemQuery {
   categoryId?: CategoryId | null;
+  /** 여러 카테고리 중 하나 (부모를 고르면 자식까지) */
+  categoryIds?: CategoryId[];
   kinds?: Item['kind'][];
   from?: number;
   to?: number;

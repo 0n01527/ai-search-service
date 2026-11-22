@@ -47,6 +47,7 @@ export function memoryInvites(): InviteRepository {
 export function matchesItemQuery(i: Item, q: ItemQuery): boolean {
   if (Boolean(q.trashed) !== (i.trashedAt !== null)) return false;
   if (q.categoryId !== undefined && i.categoryId !== q.categoryId) return false;
+  if (q.categoryIds && !(i.categoryId && q.categoryIds.includes(i.categoryId))) return false;
   if (q.kinds && q.kinds.length && !q.kinds.includes(i.kind)) return false;
   if (q.from !== undefined && i.createdAt < q.from) return false;
   if (q.to !== undefined && i.createdAt > q.to) return false;

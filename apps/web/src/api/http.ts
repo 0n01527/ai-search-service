@@ -1,4 +1,4 @@
-import type { AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
+import type { CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -50,6 +50,14 @@ export function httpApiClient(base = ''): ApiClient {
       return call<SearchResponse>(`/api/search?${p}`);
     },
     categories: async () => (await call<{ categories: CategoryDto[] }>('/api/categories')).categories,
+    categoryTree: () => call<{ tree: CategoryNodeDto[]; uncategorized: number; all: number }>('/api/categories/tree'),
+    renameCategory: async (id, name) => { await call<void>(`/api/categories/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) }); },
+    mergeCategory: (id, into) => call<{ moved: number }>(`/api/categories/${encodeURIComponent(id)}/merge`, { method: 'POST', body: JSON.stringify({ into }) }),
+    library: (q) => {
+      const p = new URLSearchParams();
+      for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== '') p.set(k, String(v));
+      return call<{ items: ItemDto[]; nextCursor: string | null }>(`/api/library?${p}`);
+    },
     usage: () => call<UsageSummaryDto>('/api/usage/summary'),
     setAiMode: async (mode) => (await call<{ mode: AiModeDto }>('/api/me/ai-mode', { method: 'PUT', body: JSON.stringify({ mode }) })).mode,
     jobs: async () => (await call<{ jobs: JobDto[] }>('/api/jobs')).jobs,

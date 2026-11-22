@@ -14,20 +14,30 @@ import { SettingsPage } from './features/settings/SettingsPage';
 import { SearchPage } from './features/search/SearchPage';
 import { ItemPage } from './features/item/ItemPage';
 import { TrashPage } from './features/item/TrashPage';
+import { LibraryPage } from './features/library/LibraryPage';
 import { useMe } from './features/auth/session';
 import type { ReactNode } from 'react';
+import { FormattedMessage } from 'react-intl';
+
+/** 화면 하나가 터져도 앱 전체가 하얘지지 않게 */
+function ErrorScreen() {
+  return (
+    <div className="page"><div className="empty" role="alert"><h3><FormattedMessage id="errors.INTERNAL" /></h3><p><a href="/"><FormattedMessage id="item.backHome" /></a></p></div></div>
+  );
+}
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <AuthPage /> },
   {
     element: <Shell />,
+    errorElement: <ErrorScreen />,
     children: [
       { index: true, element: <HomePage /> },
       { path: 'welcome', element: <WelcomePage /> },
       { path: 'search', element: <SearchPage /> },
       { path: 'items/:id', element: <ItemPage /> },
       { path: 'trash', element: <TrashPage /> },
-      { path: 'library', element: <Soon titleId="nav.library" /> },
+      { path: 'library', element: <LibraryPage /> },
       { path: 'universe', element: <Soon titleId="nav.universe" /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <Soon titleId="errors.not_found" /> },

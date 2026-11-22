@@ -72,6 +72,7 @@ export function d1Items(db: D1Database): ItemRepository {
       where.push(q.trashed ? 'trashed_at IS NOT NULL' : 'trashed_at IS NULL');
       if (q.categoryId === null) where.push('category_id IS NULL');
       else if (q.categoryId !== undefined) { where.push('category_id = ?'); args.push(q.categoryId); }
+      if (q.categoryIds) { if (!q.categoryIds.length) return { items: [], nextCursor: null }; where.push(`category_id IN (${marks(q.categoryIds.length)})`); args.push(...q.categoryIds); }
       if (q.kinds?.length) { where.push(`kind IN (${marks(q.kinds.length)})`); args.push(...q.kinds); }
       if (q.from !== undefined) { where.push('created_at >= ?'); args.push(q.from); }
       if (q.to !== undefined) { where.push('created_at <= ?'); args.push(q.to); }

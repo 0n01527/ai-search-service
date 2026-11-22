@@ -256,5 +256,18 @@
   "trash.purge": "지금 지우기",
   "trash.confirm": "'{title}'을(를) 영구히 지울까요? 되돌릴 수 없어요.",
   "trash.restored": "되살렸어요.",
-  "trash.purged": "영구히 지웠어요."
+  "trash.purged": "영구히 지웠어요.",
+  "errors.CATEGORY_EXISTS": "같은 이름의 카테고리가 이미 있어요. 합치기를 써 보세요.",
+  "lib.lead": "카테고리는 AI가 만들어요. 이름을 바꾸거나 합치고 싶을 때만 손대면 돼요.",
+  "lib.all": "전체",
+  "lib.empty": "이 카테고리에는 아직 자료가 없어요.",
+  "lib.manage": "카테고리 관리",
+  "lib.manage.title": "'{name}' 카테고리",
+  "lib.rename": "새 이름",
+  "lib.rename.do": "이름 바꾸기",
+  "lib.merge": "다른 카테고리와 합치기",
+  "lib.merge.note": "이 카테고리(하위 포함)의 자료가 모두 고른 카테고리로 옮겨지고 이 카테고리는 사라져요.",
+  "lib.merge.do": "합치기",
+  "lib.merged": "{n}개 자료를 옮겼어요.",
+  "lib.more": "더 보기"
 }

@@ -1,4 +1,4 @@
-import type { AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
+import type { CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
 import { highlight, keywordScoreText, parseQuery, plainForSnippet } from '@dmi/core';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
@@ -135,6 +135,26 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       return { parsed: { words: p.words, semantic: p.semantic, from: p.from, to: p.to, kinds: p.kinds }, results, semantic: 'used', tookMs: Date.now() - t0 };
     },
     async categories() { await wait(); const u = me(); return cats.map((c) => ({ ...c, count: items.filter((i) => i.owner === u && !i.trashedAt && i.categoryId === c.id).length })); },
+    async categoryTree() {
+      await wait(); const u = me();
+      const live = items.filter((i) => i.owner === u && !i.trashedAt);
+      const node = (c: (typeof cats)[number]): CategoryNodeDto => {
+        const children = cats.filter((x) => x.parentId === c.id).map(node);
+        const count = live.filter((i) => i.categoryId === c.id).length;
+        return { id: c.id, name: c.name, color: c.color, count, total: count + children.reduce((s, x) => s + x.total, 0), children };
+      };
+      return { tree: cats.filter((c) => !c.parentId).map(node), uncategorized: live.filter((i) => !i.categoryId).length, all: live.length };
+    },
+    async renameCategory(id, name) { await wait(); me(); const c = cats.find((x) => x.id === id); if (c) c.name = name; },
+    async mergeCategory(id, into) { await wait(); const u = me(); let moved = 0; for (const i of items) if (i.owner === u && i.categoryId === id) { i.categoryId = into; moved++; } cats.splice(cats.findIndex((c) => c.id === id), 1); return { moved }; },
+    async library(q) {
+      await wait(); const u = me();
+      const ids = q.category && q.category !== 'none' ? cats.filter((c) => c.id === q.category || c.parentId === q.category).map((c) => c.id) : null;
+      const all = items.filter((i) => i.owner === u && !i.trashedAt && (q.category === 'none' ? !i.categoryId : !ids || (i.categoryId && ids.includes(i.categoryId)))).sort((a, b) => b.createdAt - a.createdAt);
+      const start = Number(q.cursor ?? 0);
+      const limit = q.limit ?? 40;
+      return { items: all.slice(start, start + limit).map(view), nextCursor: start + limit < all.length ? String(start + limit) : null };
+    },
     async usage(): Promise<UsageSummaryDto> {
       await wait();
       const u = me();

@@ -256,5 +256,18 @@
   "trash.purge": "Delete now",
   "trash.confirm": "Delete '{title}' for good? This can't be undone.",
   "trash.restored": "Restored.",
-  "trash.purged": "Deleted for good."
+  "trash.purged": "Deleted for good.",
+  "errors.CATEGORY_EXISTS": "A category with that name already exists. Try merging instead.",
+  "lib.lead": "AI makes the categories. Touch them only when you want to rename or merge.",
+  "lib.all": "All",
+  "lib.empty": "Nothing in this category yet.",
+  "lib.manage": "Manage category",
+  "lib.manage.title": "Category '{name}'",
+  "lib.rename": "New name",
+  "lib.rename.do": "Rename",
+  "lib.merge": "Merge into another category",
+  "lib.merge.note": "Everything in this category (and its subcategories) moves to the one you pick, and this category goes away.",
+  "lib.merge.do": "Merge",
+  "lib.merged": "Moved {n} files.",
+  "lib.more": "Show more"
 }

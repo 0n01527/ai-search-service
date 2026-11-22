@@ -41,7 +41,7 @@ export function PdfViewer({ url, page, title }: { url: string; page?: number; ti
 
   // 화면 가까이 온 쪽만 그린다
   useEffect(() => {
-    if (!doc || !box.current) return;
+    if (!doc || !box.current || typeof IntersectionObserver === 'undefined') return;
     const done = new Set<number>();
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {

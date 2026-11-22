@@ -108,6 +108,8 @@ export function itemRepositoryContract(name: string, make: () => Promise<ItemRep
       expect((await r.list(A, { trashed: true })).items.map((i) => i.id)).toEqual(['i5']);
       expect((await r.list(A, { categoryId: asCategoryId('c1') })).items).toHaveLength(2);
       expect((await r.list(A, { categoryId: null })).items.map((i) => i.id)).toEqual(['i4', 'i3']);
+      expect((await r.list(A, { categoryIds: [asCategoryId('c1'), asCategoryId('zz')] })).items.map((i) => i.id)).toEqual(['i2', 'i1']);
+      expect((await r.list(A, { categoryIds: [] })).items).toEqual([]);
       expect((await r.list(A, { kinds: ['pdf'] })).items.map((i) => i.id)).toEqual(['i3', 'i1']);
       expect((await r.list(A, { from: 20, to: 30 })).items.map((i) => i.id)).toEqual(['i3', 'i2']);
       expect((await r.list(A, { tag: '중요' })).items.map((i) => i.id)).toEqual(['i3']);

@@ -35,7 +35,7 @@ export const ERROR_CODES = [
   'not_found', 'VALIDATION', 'UNAUTHENTICATED', 'FORBIDDEN', 'CSRF_REJECTED', 'INTERNAL',
   'INVITE_INVALID', 'INVITE_USED', 'INVITE_EXPIRED', 'EMAIL_TAKEN', 'INVALID_EMAIL', 'WEAK_PASSWORD', 'UNSUPPORTED_LOCALE', 'INVALID_NAME',
   'SIGNUP_CLOSED', 'INVALID_CREDENTIALS', 'RATE_LIMITED', 'ACCOUNT_SUSPENDED', 'OWNER_EXISTS',
-  'JOB_CONFLICT', 'FILE_TOO_LARGE', 'STORAGE_QUOTA_EXCEEDED', 'DAILY_UPLOAD_LIMIT', 'TOO_MANY_CHUNKS', 'VECTOR_QUOTA_EXCEEDED',
+  'JOB_CONFLICT', 'CATEGORY_EXISTS', 'FILE_TOO_LARGE', 'STORAGE_QUOTA_EXCEEDED', 'DAILY_UPLOAD_LIMIT', 'TOO_MANY_CHUNKS', 'VECTOR_QUOTA_EXCEEDED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export interface ApiError { error: { code: string; params?: Record<string, string | number | boolean> } }
@@ -145,3 +145,7 @@ export const patchItemBody = z.object({
   tags: z.array(z.string().max(40)).max(20).optional(),
   memo: z.string().max(5000).optional(),
 }).strict();
+
+export interface CategoryNodeDto { id: string; name: string; color: string; count: number; total: number; children: CategoryNodeDto[] }
+export const renameCategoryBody = z.object({ name: z.string().min(1).max(30) });
+export const mergeCategoryBody = z.object({ into: z.string().min(1).max(64) });
