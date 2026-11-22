@@ -12,7 +12,8 @@
     "test": "vitest run",
     "deps": "depcruise packages apps --config .dependency-cruiser.cjs",
     "check": "npm run lint && npm run typecheck && npm run deps && npm run test",
-    "dev": "npm run build -w @dmi/web && npm run dev -w @dmi/api"
+    "dev": "npm run build -w @dmi/web && npm run dev -w @dmi/api",
+    "screens": "VITE_API=mock npm run build -w @dmi/web && python3 scripts/e2e/screens.py"
   },
   "engines": {
     "node": ">=22"

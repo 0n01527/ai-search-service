@@ -17,7 +17,7 @@ export default defineConfig({
   resolve: { alias },
   test: {
     projects: [
-      { resolve: { alias }, test: { name: 'unit', globals: true, include: ['packages/*/test/**/*.test.ts', 'apps/*/test/**/*.test.{ts,tsx}'], exclude: ['**/*.worker.test.ts', '**/node_modules/**'] } },
+      { resolve: { alias }, test: { name: 'unit', globals: true, include: ['packages/*/test/**/*.test.ts', 'apps/*/test/**/*.test.{ts,tsx}'], exclude: ['**/*.worker.test.ts', '**/node_modules/**'], setupFiles: ['./apps/web/test/setup.ts'] } },
       './apps/api/vitest.config.ts',
     ],
   },
