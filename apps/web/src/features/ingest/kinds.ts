@@ -19,9 +19,7 @@ export function kindOf(name: string, mime: string): Kind {
   return 'doc';
 }
 
-/** 카톡 대화 내보내기(.txt)는 첫 줄로 알아본다 */
-export function looksLikeKakao(text: string): boolean {
-  return /^(.{0,40}님과 카카오톡 대화|Talk_\d{4}\.|KakaoTalk Chats with )/mu.test(text.slice(0, 300));
-}
+/** 카톡 대화 내보내기(.txt)는 첫 줄로 알아본다 (파서와 같은 규칙) */
+export { looksLikeKakao } from '@dmi/extractors';
 
 export const isUrl = (s: string) => /^https?:\/\/[^\s]+$/iu.test(s.trim());

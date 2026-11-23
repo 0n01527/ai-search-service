@@ -7,6 +7,7 @@ export function formatLocator(intl: IntlShape, l: { page?: number; slide?: numbe
   if (l.slide !== undefined) parts.push(intl.formatMessage({ id: 'loc.slide' }, { n: l.slide }));
   if (l.sheet) parts.push(intl.formatMessage({ id: 'loc.sheet' }, { name: l.sheet, row: l.row ?? 0 }));
   if (l.time) parts.push(l.time);
-  if (l.section) parts.push(intl.formatMessage({ id: 'loc.section' }, { name: l.section }));
+  // 대화·메일은 "언제 · 누가" (따옴표 없이)
+  if (l.section) parts.push(l.time ? l.section : intl.formatMessage({ id: 'loc.section' }, { name: l.section }));
   return parts.join(' · ');
 }

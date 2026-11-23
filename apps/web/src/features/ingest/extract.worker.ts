@@ -1,11 +1,12 @@
 /// <reference lib="webworker" />
 /** 추출은 Web Worker에서: 큰 PDF를 읽어도 화면이 멈추지 않는다 (P12) */
-import { ExtractorRegistry, csvExtractor, docxExtractor, hwpExtractor, pdfExtractor, pptxExtractor, textExtractor, xlsxExtractor } from '@dmi/extractors';
+import { ExtractorRegistry, csvExtractor, emlExtractor, docxExtractor, hwpExtractor, pdfExtractor, pptxExtractor, textExtractor, xlsxExtractor } from '@dmi/extractors';
 import type { HwpLib, PdfLib } from '@dmi/extractors';
 
 const origin = self.location.origin;
 const registry = new ExtractorRegistry([
   csvExtractor,
+  emlExtractor,
   textExtractor,
   docxExtractor,
   pptxExtractor,

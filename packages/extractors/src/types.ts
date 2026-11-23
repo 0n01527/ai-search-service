@@ -16,6 +16,8 @@ export interface ExtractResult {
   /** 글자 없는 쪽을 그린 그림 (OCR 대상) */
   pageImages?: { page: number; image: Blob }[];
   docDate?: string | null;
+  /** 내용으로 알아낸 종류 (카톡 대화 .txt → chat, .eml → mail) */
+  kind?: 'chat' | 'mail';
 }
 export interface Extractor {
   readonly name: string;

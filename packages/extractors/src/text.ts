@@ -1,5 +1,6 @@
 import type { Extractor } from './types';
 import { ext } from './types';
+import { kakaoResult } from './chat';
 
 const TEXT = new Set(['txt', 'md', 'markdown', 'log', 'json']);
 
@@ -9,6 +10,8 @@ export const textExtractor: Extractor = {
   accepts: (n, mime) => TEXT.has(ext(n)) || mime === 'text/plain' || mime === 'text/markdown',
   async extract(data, fileName) {
     let text = decode(data);
+    // 카톡 대화 내보내기면 "누가 언제" 묶음으로
+    if (ext(fileName) === 'txt' || !ext(fileName)) { const chat = kakaoResult(text); if (chat) return chat; }
     if (ext(fileName) === 'json') { try { text = JSON.stringify(JSON.parse(text), null, 2); } catch { /* 그대로 */ } }
     const blocks: { text: string; locator: { section?: string } }[] = [];
     let section: string | undefined;

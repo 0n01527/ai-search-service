@@ -5,6 +5,8 @@ import type { Extractors } from './extract';
 import type { Ocr } from '@dmi/extractors';
 import { readBytes, sha256Hex } from './extract';
 import { isUrl, kindOf, looksLikeKakao } from './kinds';
+import { kakaoResult } from '@dmi/extractors';
+import type { Locator } from '@dmi/core';
 
 /** 처리 단계: 브라우저에서 읽기 → 서버가 분류 → 검색용 변환 → 우주 배치 → 완료 */
 export type Stage = 'waiting' | 'read' | 'ocr' | 'classify' | 'embed' | 'layout' | 'done' | 'error' | 'awaiting';
@@ -119,10 +121,12 @@ export class IngestQueue {
     }
     if (src.type === 'text') {
       const text = src.text.trim();
-      const kind = looksLikeKakao(text) ? ('chat' as const) : ('text' as const);
-      const blocks = text.split(/\n\s*\n/u).map((t) => ({ text: t, locator: {} }));
+      // 붙여 넣은 카톡 대화도 파일과 같이 "누가 언제" 묶음으로
+      const chat = looksLikeKakao(text) ? kakaoResult(text) : null;
+      const kind = chat ? ('chat' as const) : ('text' as const);
+      const blocks: { text: string; locator: Locator }[] = chat ? chat.blocks : text.split(/\n\s*\n/u).map((t) => ({ text: t, locator: {} }));
       const chunks = chunkBlocks(blocks).map((c) => ({ text: c.text, locator: c.locator }));
-      const title = src.title ?? text.split('\n')[0]!.slice(0, 60);
+      const title = src.title ?? chat?.title ?? text.split('\n')[0]!.slice(0, 60);
       return { meta: { fileName: `${title || 'memo'}.txt`.slice(0, 255), mime: 'text/plain', size: new Blob([text]).size, sha256: await sha256Hex(text), kind, title, textLength: text.length }, chunks, storeOriginal: false };
     }
     return prepareFile(this.extractors, this.ocr, src.file, onStage);
@@ -158,7 +162,8 @@ export async function prepareFile(extractors: Extractors, ocr: Ocr | null, f: Fi
     }
   }
   const chunks = chunkBlocks(blocks).map((c) => ({ text: c.text, locator: c.locator }));
-  if (kind === 'text' && looksLikeKakao(blocks[0]?.text ?? '')) kind = 'chat';
+  if (ex.kind) kind = ex.kind;
+  else if (kind === 'text' && looksLikeKakao(blocks[0]?.text ?? '')) kind = 'chat';
   const textLength = blocks.reduce((s, b) => s + b.text.length, 0);
   return {
     meta: { fileName: f.name.slice(0, 255) || 'file', mime: f.type || 'application/octet-stream', size: f.size, sha256: sha, kind, title: ex.title, textLength, docDate: ex.docDate ?? null, needsExtraction: needsExtraction || (chunks.length === 0 && kind !== 'img') || undefined },

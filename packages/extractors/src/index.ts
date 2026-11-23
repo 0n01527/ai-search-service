@@ -6,3 +6,5 @@ export * from './hwp';
 export * from './ocr';
 export * from './xml';
 export * from './office';
+export * from './chat';
+export * from './mail';
