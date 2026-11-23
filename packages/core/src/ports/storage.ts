@@ -194,3 +194,23 @@ export interface InboxRepository {
   setFilePending(userId: UserId, itemId: ItemId, pending: boolean): Promise<void>;
   remove(userId: UserId, itemId: ItemId): Promise<void>;
 }
+
+/** 댓글 (FR-28) */
+export interface Comment {
+  id: string;
+  /** 항목 주인 */
+  userId: UserId;
+  itemId: ItemId;
+  authorKind: 'owner' | 'member' | 'guest';
+  authorName: string;
+  authorUserId: UserId | null;
+  shareId: ShareId | null;
+  body: string;
+  createdAt: number;
+}
+export interface CommentRepository {
+  add(c: Comment): Promise<void>;
+  list(userId: UserId, itemId: ItemId): Promise<Comment[]>;
+  remove(userId: UserId, id: string): Promise<boolean>;
+  removeByItem(userId: UserId, itemId: ItemId): Promise<void>;
+}

@@ -429,5 +429,15 @@
   "errors.INBOX_CLOSED": "이 공유 링크로는 자료를 보낼 수 없어요.",
   "errors.INBOX_DAILY_LIMIT": "이 링크로 오늘 보낼 수 있는 {limit}개를 다 보냈어요. 내일 다시 보내 주세요.",
   "errors.INBOX_FULL": "받는 사람의 저장 공간이 가득 찼어요.",
-  "errors.INBOX_FILE_MISSING": "원본이 아직 다 올라오지 않아 처리할 수 없어요. 잠시 뒤 다시 해 주세요."
+  "errors.INBOX_FILE_MISSING": "원본이 아직 다 올라오지 않아 처리할 수 없어요. 잠시 뒤 다시 해 주세요.",
+  "comments.title": "댓글 {n}",
+  "comments.empty": "아직 댓글이 없어요.",
+  "comments.kind.owner": "주인",
+  "comments.kind.guest": "손님",
+  "comments.kind.member": "회원",
+  "comments.delete": "지우기",
+  "comments.deleteFor": "{name} 님 댓글 지우기",
+  "comments.name": "내 이름",
+  "comments.write": "댓글 쓰기",
+  "comments.post": "올리기"
 }

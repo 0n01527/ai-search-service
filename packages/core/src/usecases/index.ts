@@ -14,3 +14,4 @@ export * from './universe';
 export * from './share';
 export * from './answer';
 export * from './inbox';
+export * from './comments';

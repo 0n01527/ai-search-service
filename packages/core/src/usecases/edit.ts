@@ -3,7 +3,7 @@ import { asCategoryId } from '../domain/types';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import type { Clock, IdGenerator } from '../ports/system';
-import type { BlobStorage, CategoryRepository, ChunkRepository, ItemRepository } from '../ports/storage';
+import type { BlobStorage, CategoryRepository, ChunkRepository, ItemRepository, CommentRepository } from '../ports/storage';
 import type { ItemLinks, KeywordIndex, VectorIndex } from '../ports/search';
 import { LIMITS } from '../policy/limits';
 import { matchCategory } from '../policy/category-matcher';
@@ -16,6 +16,8 @@ export interface EditDeps {
   keywordIndex: KeywordIndex;
   vectors: VectorIndex;
   links: ItemLinks;
+  /** 없으면 댓글은 건너뛴다 (테스트 편의) */
+  comments?: CommentRepository;
   blobs: BlobStorage;
   ids: IdGenerator;
   clock: Clock;
@@ -96,6 +98,7 @@ export async function deleteItemForever(d: EditDeps, item: Item): Promise<void> 
   await d.vectors.removeItem(item.userId, item.id, [...chunks.map((c) => c.id as string), `item:${item.id}`]);
   await d.keywordIndex.remove(item.userId, item.id);
   await d.links.removeItem(item.userId, item.id);
+  await d.comments?.removeByItem(item.userId, item.id);
   await d.chunks.deleteByItem(item.userId, item.id);
   if (item.blobKey) await d.blobs.delete(item.blobKey);
   await d.items.delete(item.userId, item.id);

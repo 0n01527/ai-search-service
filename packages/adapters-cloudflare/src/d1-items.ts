@@ -1,6 +1,6 @@
 import { asCategoryId, asChunkId, asItemId, asJobId, asShareId, asUserId, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
-  InboxEntry, InboxRepository, AnswerStore, StoredAnswer, BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, CategoryId, DailyCounters, DailyField, Item, ItemKind, ItemLinks, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Share, ShareRepository, UsageLedger,
+  Comment, CommentRepository, InboxEntry, InboxRepository, AnswerStore, StoredAnswer, BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, CategoryId, DailyCounters, DailyField, Item, ItemKind, ItemLinks, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Share, ShareRepository, UsageLedger,
 } from '@dmi/core';
 
 type Row = Record<string, unknown>;
@@ -379,5 +379,18 @@ export function d1Inbox(db: D1Database): InboxRepository {
     async list(u) { const { results } = await db.prepare('SELECT * FROM inbox WHERE user_id = ? ORDER BY created_at DESC, item_id DESC LIMIT 200').bind(u).all<Row>(); return results.map(from); },
     async setFilePending(u, id, p) { await db.prepare('UPDATE inbox SET file_pending = ? WHERE user_id = ? AND item_id = ?').bind(p ? 1 : 0, u, id).run(); },
     async remove(u, id) { await db.prepare('DELETE FROM inbox WHERE user_id = ? AND item_id = ?').bind(u, id).run(); },
+  };
+}
+
+export function d1Comments(db: D1Database): CommentRepository {
+  const from = (r: Row): Comment => ({ id: String(r.id), userId: asUserId(String(r.user_id)), itemId: asItemId(String(r.item_id)), authorKind: r.author_kind as Comment['authorKind'], authorName: String(r.author_name), authorUserId: r.author_user_id ? asUserId(String(r.author_user_id)) : null, shareId: r.share_id ? asShareId(String(r.share_id)) : null, body: String(r.body), createdAt: Number(r.created_at) });
+  return {
+    async add(c) {
+      await db.prepare('INSERT INTO comments (id, user_id, item_id, author_kind, author_name, author_user_id, share_id, body, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+        .bind(c.id, c.userId, c.itemId, c.authorKind, c.authorName, c.authorUserId, c.shareId, c.body, c.createdAt).run();
+    },
+    async list(u, it) { const { results } = await db.prepare('SELECT * FROM comments WHERE user_id = ? AND item_id = ? ORDER BY created_at, id LIMIT 500').bind(u, it).all<Row>(); return results.map(from); },
+    async remove(u, id) { const r = await db.prepare('DELETE FROM comments WHERE user_id = ? AND id = ?').bind(u, id).run(); return (r.meta.changes ?? 0) > 0; },
+    async removeByItem(u, it) { await db.prepare('DELETE FROM comments WHERE user_id = ? AND item_id = ?').bind(u, it).run(); },
   };
 }

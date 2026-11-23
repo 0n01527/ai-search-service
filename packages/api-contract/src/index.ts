@@ -250,3 +250,7 @@ export const inboxSendBody = z.object({
 }).strict();
 export type InboxSendBody = z.infer<typeof inboxSendBody>;
 export interface InboxItemDto { item: ItemDto; guestName: string; note: string; shareTitle: string | null; filePending: boolean; createdAt: number }
+
+// ── 댓글 (FR-28) ──
+export const commentBody = z.object({ body: z.string().min(1).max(1000), name: z.string().max(40).optional() }).strict();
+export interface CommentDto { id: string; authorKind: 'owner' | 'member' | 'guest'; authorName: string; body: string; createdAt: number; mine: boolean }

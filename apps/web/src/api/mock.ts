@@ -1,4 +1,4 @@
-import type { AnswerDto, GuestItemDto, ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
+import type { CommentDto, AnswerDto, GuestItemDto, ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
 import { cosine, getUniverse, hashUnit, highlight, keywordScoreText, nearNeighbours, parseQuery, plainForSnippet, quantize, spherePoint, UNIVERSE } from '@dmi/core';
 import type { CategoryId, ItemId, Layout, UniverseDeps, UserId } from '@dmi/core';
 import type { ApiClient } from './client';
@@ -30,6 +30,8 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   let current: string | null = opts.signedIn ? 'u_owner' : null;
   const wait = () => new Promise((r) => setTimeout(r, opts.delayMs ?? 0));
   // ── 지식 우주 가짜 데이터: 글자 3개 해시 벡터로 실제와 같은 core 배치 규칙을 돌린다 ──
+  const comments: { id: string; itemId: string; authorKind: CommentDto['authorKind']; authorName: string; authorId: string | null; body: string; createdAt: number }[] = [];
+  const commentView = (c: (typeof comments)[number], me: string | null): CommentDto => ({ id: c.id, authorKind: c.authorKind, authorName: c.authorName, body: c.body, createdAt: c.createdAt, mine: !!me && c.authorId === me });
   const inboxEntries: { itemId: string; shareId: string; guestName: string; note: string; filePending: boolean; createdAt: number }[] = [];
   const answers = new Map<string, Extract<AnswerDto, { status: 'done' }>>();
   const answerJobs = new Map<string, { at: number; result: Extract<AnswerDto, { status: 'done' }> }>();
@@ -170,6 +172,18 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       async appendChunks(id, _start, cs) { await wait(); me(); items.find((i) => i.id === id)?.chunks.push(...cs.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } }))); },
       async uploadFile(id, file) { await wait(); me(); const it = items.find((i) => i.id === id); if (it) it.file = file; },
       async list(q = {}) { await wait(); const u = me(); return { items: items.filter((i) => i.owner === u && !i.trashedAt && i.status !== 'inbox').sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit ?? 30).map(view), nextCursor: null }; },
+      async comments(id) { await wait(); const u = me(); if (!items.some((i) => i.id === id && i.owner === u)) throw new ApiError('not_found', {}, 404); return comments.filter((c) => c.itemId === id).map((c) => commentView(c, u)); },
+      async addComment(id, body) {
+        await wait(); const u = me();
+        if (!items.some((i) => i.id === id && i.owner === u)) throw new ApiError('not_found', {}, 404);
+        const text = body.trim().slice(0, 1000);
+        if (!text) throw new ApiError('VALIDATION', { field: 'body' }, 400);
+        const who = users.find((x) => x.id === u)!;
+        const c = { id: `cm_${comments.length + 1}`, itemId: id, authorKind: who.role === 'owner' ? 'owner' as const : 'member' as const, authorName: who.displayName, authorId: u, body: text, createdAt: Date.now() };
+        comments.push(c);
+        return commentView(c, u);
+      },
+      async deleteComment(id, cid) { await wait(); const u = me(); const k = comments.findIndex((c) => c.id === cid && c.itemId === id && items.some((i) => i.id === id && i.owner === u)); if (k < 0) throw new ApiError('not_found', {}, 404); comments.splice(k, 1); },
       async chunks(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return i.chunks.map((c, k) => ({ id: `${id}:${k}`, ord: k, text: c.text, locator: c.locator as Record<string, string | number> })); },
       async related(id) {
         await wait(); const u = me();
@@ -387,6 +401,22 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         } as (typeof items)[number]);
         inboxEntries.unshift({ itemId: id, shareId: s.id, guestName: b.guestName, note: b.note ?? '', filePending: b.storeOriginal, createdAt: now });
         return { itemId: id, needsFile: b.storeOriginal };
+      },
+      async comments(token, id) {
+        if (!(await sharedItems(token)).some((i) => i.id === id)) throw new ApiError('not_found', {}, 404);
+        return comments.filter((c) => c.itemId === id).map((c) => commentView(c, current));
+      },
+      async addComment(token, id, b) {
+        if (!(await sharedItems(token)).some((i) => i.id === id)) throw new ApiError('not_found', {}, 404);
+        const text = b.body.trim().slice(0, 1000);
+        const viewer = users.find((x) => x.id === current);
+        const name = viewer?.displayName ?? (b.name ?? '').trim().slice(0, 40);
+        if (!text) throw new ApiError('VALIDATION', { field: 'body' }, 400);
+        if (!name) throw new ApiError('VALIDATION', { field: 'name' }, 400);
+        const s = shares.find((x) => x.token === token)!;
+        const c = { id: `cm_${comments.length + 1}`, itemId: id, authorKind: viewer?.id === s.owner ? 'owner' as const : viewer ? 'member' as const : 'guest' as const, authorName: name, authorId: viewer?.id ?? null, body: text, createdAt: Date.now() };
+        comments.push(c);
+        return commentView(c, current);
       },
       async inboxFile(token, id, file) {
         await wait();

@@ -13,6 +13,8 @@ import { Thumb } from '../ingest/ItemRow';
 import { formatLocator } from '../search/locator';
 import { Body, Original, PREVIEWABLE } from '../item/ItemPage';
 import { GuestSend } from './GuestSend';
+import { Comments } from '../comments/Comments';
+import { useMe } from '../auth/session';
 import './share.css';
 
 /** 공유 화면 공통 틀: 로그인 없이, 읽기 전용 표시, 거절 사유 */
@@ -193,6 +195,8 @@ export function ShareItemPage() {
 
 function GuestItemView({ token, id, single }: { token: string; id: string; single?: boolean }) {
   const { api } = useContainer();
+  // 로그인한 사람이면 그 이름으로, 아니면 이름을 적는다
+  const me = useMe();
   const intl = useIntl();
   const nav = useNavigate();
   const errText = useErrorText();
@@ -245,6 +249,7 @@ function GuestItemView({ token, id, single }: { token: string; id: string; singl
           </div>
         </aside>
       </div>
+      <Comments source={{ key: ['share', token, 'item', it.id, 'comments'], askName: !me.data, list: () => api.shares.comments(token, it.id), add: (b) => api.shares.addComment(token, it.id, b) }} />
     </>
   );
 }

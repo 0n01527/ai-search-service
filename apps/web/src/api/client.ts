@@ -1,4 +1,4 @@
-import type { InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
+import type { CommentDto, InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
 export interface ApiClient {
@@ -15,6 +15,9 @@ export interface ApiClient {
     list(q?: { limit?: number; cursor?: string | null }): Promise<{ items: ItemDto[]; nextCursor: string | null }>;
     get(id: string): Promise<ItemDto>;
     chunks(id: string): Promise<{ id: string; ord: number; text: string; locator: Record<string, string | number> }[]>;
+    comments(id: string): Promise<CommentDto[]>;
+    addComment(id: string, body: string): Promise<CommentDto>;
+    deleteComment(id: string, commentId: string): Promise<void>;
     related(id: string): Promise<{ item: ItemDto; score: number | null }[]>;
     /** 원본 주소 (미리보기·내려받기) */
     fileUrl(id: string, download?: boolean): string;
@@ -56,6 +59,8 @@ export interface ApiClient {
     /** 받은 자료함으로 보내기 (게스트, FR-27) */
     inbox(token: string, b: InboxSendBody): Promise<{ itemId: string | null; needsFile: boolean }>;
     inboxFile(token: string, itemId: string, file: File): Promise<void>;
+    comments(token: string, itemId: string): Promise<CommentDto[]>;
+    addComment(token: string, itemId: string, b: { body: string; name?: string }): Promise<CommentDto>;
   };
   usage(): Promise<UsageSummaryDto>;
   setAiMode(mode: AiModeDto): Promise<AiModeDto>;

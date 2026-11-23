@@ -1,13 +1,13 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { approveInbox, attachInboxFile, listInbox, rejectInbox, sendToInbox, asItemId, createShare, getShareItem, listShareItems, resolveShare, revokeShare, searchItems, asShareId, listShares } from '@dmi/core';
+import { addShareComment, listShareComments, approveInbox, attachInboxFile, listInbox, rejectInbox, sendToInbox, asItemId, createShare, getShareItem, listShareItems, resolveShare, revokeShare, searchItems, asShareId, listShares } from '@dmi/core';
 import type { Category, Item, OpenedShare, ShareView } from '@dmi/core';
-import { createShareBody, inboxSendBody } from '@dmi/api-contract';
+import { commentBody, createShareBody, inboxSendBody } from '@dmi/api-contract';
 import type { InboxItemDto, GuestItemDto, GuestSearchHitDto, OpenShareDto, ShareDto } from '@dmi/api-contract';
 import type { AppEnv } from '../env';
 import { body, fail } from '../http';
 import { requireUser } from '../session';
-import { fileResponse, toItemDto } from './items';
+import { commentDto, fileResponse, toItemDto } from './items';
 
 export const toShareDto = (v: ShareView): ShareDto => ({
   id: v.share.id, path: `/s/${v.share.token}`, scope: v.share.scope, targetId: v.share.targetId, targetName: v.targetName, access: v.share.access,
@@ -98,6 +98,18 @@ export const openShareRoutes = new Hono<AppEnv>()
     if (!Number.isFinite(size) || !stream) return fail(c, { code: 'VALIDATION', params: { field: 'body' } });
     const r = await attachInboxFile(c.get('deps'), c.req.param('token'), c.get('user') ?? null, asItemId(c.req.param('id')), { body: stream, size });
     return r.ok ? c.body(null, 204) : fail(c, r.error);
+  })
+  .get('/s/:token/items/:id/comments', async (c) => {
+    const me = c.get('user') ?? null;
+    const r = await listShareComments(c.get('deps'), c.req.param('token'), me, asItemId(c.req.param('id')));
+    return r.ok ? c.json({ comments: r.value.map((x) => commentDto(x, me?.id ?? null)) }) : fail(c, r.error);
+  })
+  .post('/s/:token/items/:id/comments', async (c) => {
+    const b = await body(c, commentBody);
+    if (!b.ok) return b.res;
+    const me = c.get('user') ?? null;
+    const r = await addShareComment(c.get('deps'), c.req.param('token'), me, asItemId(c.req.param('id')), b.data);
+    return r.ok ? c.json({ comment: commentDto(r.value, me?.id ?? null) }, 201) : fail(c, r.error);
   })
   .get('/s/:token/search', async (c) => {
     const r = await opened(c);

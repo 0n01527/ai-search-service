@@ -1,5 +1,5 @@
-import { inboxRepositoryContract, answerStoreContract, shareRepositoryContract, itemLinksContract, dailyCountersContract, rateLimiterContract, settingsStoreContract, blobStorageContract, categoryRepositoryContract, chunkRepositoryContract, inviteRepositoryContract, itemRepositoryContract, jobQueueContract, keywordIndexContract, sessionRepositoryContract, usageLedgerContract, userRepositoryContract, vectorIndexContract } from '@dmi/contracts';
-import { memoryInbox, memoryAnswers, memoryShares, memoryItemLinks, memoryDailyCounters, memoryRateLimiter, memorySettings, memoryBlobs, memoryCategories, memoryChunks, memoryInvites, memoryItems, memoryJobs, memoryKeywordIndex, memorySessions, memoryUsage, memoryUsers, memoryVectorIndex } from '@dmi/adapters-local';
+import { commentRepositoryContract, inboxRepositoryContract, answerStoreContract, shareRepositoryContract, itemLinksContract, dailyCountersContract, rateLimiterContract, settingsStoreContract, blobStorageContract, categoryRepositoryContract, chunkRepositoryContract, inviteRepositoryContract, itemRepositoryContract, jobQueueContract, keywordIndexContract, sessionRepositoryContract, usageLedgerContract, userRepositoryContract, vectorIndexContract } from '@dmi/contracts';
+import { memoryComments, memoryInbox, memoryAnswers, memoryShares, memoryItemLinks, memoryDailyCounters, memoryRateLimiter, memorySettings, memoryBlobs, memoryCategories, memoryChunks, memoryInvites, memoryItems, memoryJobs, memoryKeywordIndex, memorySessions, memoryUsage, memoryUsers, memoryVectorIndex } from '@dmi/adapters-local';
 
 userRepositoryContract('memory', async () => memoryUsers());
 sessionRepositoryContract('memory', async () => memorySessions());
@@ -19,3 +19,4 @@ itemLinksContract('memory', async () => memoryItemLinks());
 shareRepositoryContract('memory', async () => memoryShares());
 answerStoreContract('memory', async () => memoryAnswers());
 inboxRepositoryContract('memory', async () => memoryInbox());
+commentRepositoryContract('memory', async () => memoryComments());

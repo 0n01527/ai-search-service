@@ -1,7 +1,7 @@
 /** 메모리 어댑터: 테스트·로컬 시연용. 모든 계약을 통과해야 한다 (P4) */
 import { classifyByRules, cosine, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
-  InboxEntry, InboxRepository, AnswerStore, StoredAnswer, BlobStorage, Share, ShareRepository, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
+  Comment, CommentRepository, InboxEntry, InboxRepository, AnswerStore, StoredAnswer, BlobStorage, Share, ShareRepository, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
   ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
   UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, ItemLink, ItemLinks, RateLimiter, SettingsStore, DailyCounters, DailyField, LanguageModel, ItemKind,
 } from '@dmi/core';
@@ -360,5 +360,15 @@ export function memoryInbox(): InboxRepository {
     async list(u) { return [...m.values()].filter((e) => e.userId === u).sort((a, b) => b.createdAt - a.createdAt || (a.itemId < b.itemId ? 1 : -1)).map((e) => ({ ...e })); },
     async setFilePending(u, id, p) { const e = m.get(id); if (e && e.userId === u) e.filePending = p; },
     async remove(u, id) { const e = m.get(id); if (e && e.userId === u) m.delete(id); },
+  };
+}
+
+export function memoryComments(): CommentRepository {
+  const m = new Map<string, Comment>();
+  return {
+    async add(c) { m.set(c.id, { ...c }); },
+    async list(u, it) { return [...m.values()].filter((c) => c.userId === u && c.itemId === it).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)).map((c) => ({ ...c })); },
+    async remove(u, id) { const c = m.get(id); if (!c || c.userId !== u) return false; m.delete(id); return true; },
+    async removeByItem(u, it) { for (const [k, c] of m) if (c.userId === u && c.itemId === it) m.delete(k); },
   };
 }

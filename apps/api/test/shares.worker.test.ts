@@ -105,6 +105,24 @@ describe('공유로 열기: 범위 밖 항목은 어디서도 안 보인다 (FR-
     expect(found.json.results.map((h: { item: { fileName: string } }) => h.item.fileName)).toEqual(['tcp.txt']);
     expect((await call(`/api/s/${token}/search?q=`)).status).toBe(400);
   });
+  it('댓글: 손님은 이름과 함께, 범위 밖엔 못 달고, 주인만 지운다 (FR-28)', async () => {
+    const path = `/api/s/${token}/items/${inId}/comments`;
+    expect((await call(path, { body: { body: '좋아요' } })).status).toBe(400);
+    const g = await call(path, { body: { body: '<b>질문</b> 있어요', name: '민아' } });
+    expect(g.status).toBe(201);
+    expect(g.json.comment).toMatchObject({ authorKind: 'guest', authorName: '민아', body: '<b>질문</b> 있어요', mine: false });
+    expect((await call(`/api/s/${token}/items/${outId}/comments`, { body: { body: 'x', name: '민아' } })).status).toBe(404);
+    expect((await call(`/api/s/${token}/items/${outId}/comments`)).status).toBe(404);
+    const m = await call(path, { cookie: jun, body: { body: '저도요', name: '가짜이름' } });
+    expect(m.json.comment).toMatchObject({ authorKind: 'member', authorName: 'jun', mine: true });
+    expect((await call(path)).json.comments.map((c: { body: string }) => c.body)).toEqual(['<b>질문</b> 있어요', '저도요']);
+    const own = await call(`/api/items/${inId}/comments`, { cookie: owner });
+    expect(own.json.comments).toHaveLength(2);
+    expect((await call(`/api/items/${inId}/comments`, { cookie: mina })).status).toBe(404);
+    expect((await call(`/api/items/${inId}/comments/${g.json.comment.id}`, { method: 'DELETE', cookie: mina })).status).toBe(404);
+    expect((await call(`/api/items/${inId}/comments/${g.json.comment.id}`, { method: 'DELETE', cookie: owner })).status).toBe(204);
+    expect((await call(path)).json.comments).toHaveLength(1);
+  });
   it('회수하면 목록·검색도 바로 410', async () => {
     await call(`/api/shares/${shareId}`, { method: 'DELETE', cookie: owner });
     expect((await call(`/api/s/${token}/items`)).status).toBe(410);

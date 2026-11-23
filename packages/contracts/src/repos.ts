@@ -1,5 +1,5 @@
 import { asCategoryId, asChunkId, asItemId, asShareId, asUserId } from '@dmi/core';
-import type { InboxEntry, InboxRepository, AnswerStore, StoredAnswer, CategoryRepository, ChunkRepository, InviteRepository, ItemRepository, SessionRepository, Share, ShareRepository, UserRepository } from '@dmi/core';
+import type { Comment, CommentRepository, InboxEntry, InboxRepository, AnswerStore, StoredAnswer, CategoryRepository, ChunkRepository, InviteRepository, ItemRepository, SessionRepository, Share, ShareRepository, UserRepository } from '@dmi/core';
 import { aCategory, aChunk, anItem, aUser } from '@dmi/core/testing';
 
 const A = asUserId('u_a');
@@ -267,6 +267,23 @@ export function inboxRepositoryContract(name: string, make: () => Promise<InboxR
       expect(await r.get(A, asItemId('i1'))).not.toBeNull();
       await r.remove(A, asItemId('i1'));
       expect((await r.list(A)).map((x) => x.itemId)).toEqual(['i2']);
+    });
+  });
+}
+
+export function commentRepositoryContract(name: string, make: () => Promise<CommentRepository>) {
+  describe(`CommentRepository 계약: ${name}`, () => {
+    it('항목별 오래된 순, 주인만 지우고, 항목째 지운다', async () => {
+      const r = await make();
+      const c = (id: string, at: number, over: Partial<Comment> = {}): Comment => ({ id, userId: A, itemId: asItemId('i1'), authorKind: 'guest', authorName: '민아', authorUserId: null, shareId: asShareId('s1'), body: '좋아요', createdAt: at, ...over });
+      await r.add(c('c2', 2)); await r.add(c('c1', 1, { authorKind: 'owner', authorUserId: A, shareId: null })); await r.add(c('c3', 3, { itemId: asItemId('i2') })); await r.add(c('b1', 1, { userId: B }));
+      expect((await r.list(A, asItemId('i1'))).map((x) => x.id)).toEqual(['c1', 'c2']);
+      expect((await r.list(A, asItemId('i1')))[0]).toEqual(c('c1', 1, { authorKind: 'owner', authorUserId: A, shareId: null }));
+      expect(await r.remove(B, 'c2')).toBe(false);
+      expect(await r.remove(A, 'c2')).toBe(true);
+      await r.removeByItem(A, asItemId('i2'));
+      expect(await r.list(A, asItemId('i2'))).toEqual([]);
+      expect(await r.list(B, asItemId('i1'))).toHaveLength(1);
     });
   });
 }

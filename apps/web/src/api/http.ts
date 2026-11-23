@@ -1,4 +1,4 @@
-import type { InboxItemDto, AnswerDto, AnswerJobDto, OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
+import type { CommentDto, InboxItemDto, AnswerDto, AnswerJobDto, OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -35,6 +35,9 @@ export function httpApiClient(base = ''): ApiClient {
       uploadFile: async (id, file) => { await call<void>(`/api/items/${encodeURIComponent(id)}/file`, { method: 'PUT', body: file, headers: { 'content-type': file.type || 'application/octet-stream' } }); },
       list: (q = {}) => call(`/api/items?limit=${q.limit ?? 30}${q.cursor ? `&cursor=${encodeURIComponent(q.cursor)}` : ''}`),
       get: async (id) => (await call<{ item: ItemDto }>(`/api/items/${encodeURIComponent(id)}`)).item,
+      comments: async (id) => (await call<{ comments: CommentDto[] }>(`/api/items/${encodeURIComponent(id)}/comments`)).comments,
+      addComment: async (id, body) => (await call<{ comment: CommentDto }>(`/api/items/${encodeURIComponent(id)}/comments`, { method: 'POST', body: JSON.stringify({ body }) })).comment,
+      deleteComment: async (id, cid) => { await call<void>(`/api/items/${encodeURIComponent(id)}/comments/${encodeURIComponent(cid)}`, { method: 'DELETE' }); },
       chunks: async (id) => (await call<{ chunks: { id: string; ord: number; text: string; locator: Record<string, string | number> }[] }>(`/api/items/${encodeURIComponent(id)}/chunks`)).chunks,
       related: async (id) => (await call<{ related: { item: ItemDto; score: number | null }[] }>(`/api/items/${encodeURIComponent(id)}/related`)).related,
       update: async (id, p) => (await call<{ item: ItemDto }>(`/api/items/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(p) })).item,
@@ -73,6 +76,8 @@ export function httpApiClient(base = ''): ApiClient {
       item: (token, id) => call(`/api/s/${encodeURIComponent(token)}/items/${encodeURIComponent(id)}`),
       search: (token, q) => call(`/api/s/${encodeURIComponent(token)}/search?q=${encodeURIComponent(q)}`),
       inbox: (token, b) => call(`/api/s/${encodeURIComponent(token)}/inbox`, { method: 'POST', body: JSON.stringify(b) }),
+      comments: async (token, id) => (await call<{ comments: CommentDto[] }>(`/api/s/${encodeURIComponent(token)}/items/${encodeURIComponent(id)}/comments`)).comments,
+      addComment: async (token, id, b) => (await call<{ comment: CommentDto }>(`/api/s/${encodeURIComponent(token)}/items/${encodeURIComponent(id)}/comments`, { method: 'POST', body: JSON.stringify(b) })).comment,
       inboxFile: async (token, id, file) => { await call<void>(`/api/s/${encodeURIComponent(token)}/inbox/${encodeURIComponent(id)}/file`, { method: 'PUT', body: file, headers: { 'content-type': file.type || 'application/octet-stream' } }); },
       fileUrl: (token, id, download) => `${base}/api/s/${encodeURIComponent(token)}/items/${encodeURIComponent(id)}/file${download ? '?download=1' : ''}`,
     },

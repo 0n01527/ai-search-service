@@ -4,7 +4,7 @@ import type { AppEnv } from './env';
 import { csrf, session } from './session';
 import { authRoutes } from './routes/auth';
 import { adminRoutes } from './routes/admin';
-import { itemDetailRoutes, itemRoutes } from './routes/items';
+import { itemDetailRoutes, itemRoutes, commentRoutes } from './routes/items';
 import { searchRoutes } from './routes/search';
 import { categoryRoutes } from './routes/categories';
 import { runnerRoutes } from './routes/runner';
@@ -37,6 +37,7 @@ export function createApp(makeDeps: (env: Record<string, unknown>) => Deps) {
   app.route('/', universeRoutes);
   app.route('/', shareRoutes);
   app.route('/', inboxRoutes);
+  app.route('/', commentRoutes);
   app.route('/', answerRoutes);
   app.route('/', openShareRoutes);
   app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404));

@@ -10,6 +10,7 @@ import { ChunkText } from '../../ui/ChunkText';
 import { PdfViewer } from './PdfViewer';
 import { MetaEditor } from './MetaEditor';
 import { ShareButton } from '../share/ShareModal';
+import { Comments } from '../comments/Comments';
 
 type Tab = 'orig' | 'text';
 /** 원본을 화면에 그릴 수 있는 종류 (공유 화면도 같이 쓴다) */
@@ -98,6 +99,10 @@ export function ItemPage() {
           </div>
         </aside>
       </div>
+      <Comments source={{
+        key: ['item', it.id, 'comments'], askName: false,
+        list: () => api.items.comments(it.id), add: (b) => api.items.addComment(it.id, b.body), remove: (cid) => api.items.deleteComment(it.id, cid),
+      }} />
     </div>
   );
 }

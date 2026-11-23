@@ -429,5 +429,15 @@
   "errors.INBOX_CLOSED": "This share link doesn't accept files.",
   "errors.INBOX_DAILY_LIMIT": "You've sent the {limit} files this link allows today. Please try again tomorrow.",
   "errors.INBOX_FULL": "The recipient's storage is full.",
-  "errors.INBOX_FILE_MISSING": "The original hasn't finished uploading, so it can't be processed yet. Try again shortly."
+  "errors.INBOX_FILE_MISSING": "The original hasn't finished uploading, so it can't be processed yet. Try again shortly.",
+  "comments.title": "Comments ({n})",
+  "comments.empty": "No comments yet.",
+  "comments.kind.owner": "Owner",
+  "comments.kind.guest": "Guest",
+  "comments.kind.member": "Member",
+  "comments.delete": "Delete",
+  "comments.deleteFor": "Delete comment by {name}",
+  "comments.name": "Your name",
+  "comments.write": "Write a comment",
+  "comments.post": "Post"
 }
