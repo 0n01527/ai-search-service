@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
 import { mockApiClient } from '../src/api/mock';
@@ -21,6 +21,7 @@ function fakeScene() {
     setOptions(o) { log.push(`opts:${JSON.stringify(o)}`); },
     focus(t) { log.push(`focus:${t ? ('cluster' in t ? `c:${t.cluster}` : `s:${t.star}`) : 'home'}`); },
     highlight(ids) { log.push(`hl:${ids ? ids.size : 'all'}`); },
+    reveal(n) { log.push(`reveal:${n ?? 'all'}`); },
     showPlanets(star, list) { log.push(`planets:${star ?? '-'}:${list?.length ?? 0}`); },
     resize() {}, dispose() { log.push('dispose'); }, fps: () => 60,
     data: () => data,
@@ -183,5 +184,33 @@ describe('지식 우주 화면 (FR-23)', () => {
     render(<App container={{ ...tc(api), scene: () => fakeScene() }} memory={['/universe']} locale="en" />);
     expect(await screen.findByRole('heading', { name: 'Knowledge universe' })).toBeInTheDocument();
     expect(await screen.findByText('3 items · 2 clusters')).toBeInTheDocument();
+  });
+});
+
+describe('지식 우주 확장 (Day 43)', () => {
+  it('우주에서 찾으면 맞는 별만 또렷하고 1위로 카메라가 간다', async () => {
+    const { api, a } = await seeded();
+    const scene = fakeScene();
+    render(<App container={{ ...tc(api), scene: () => scene, layout: inlineLayoutRunner() }} memory={['/universe']} locale="ko" />);
+    await waitFor(() => expect(scene.log).toContain('data:3'));
+    await userEvent.type(screen.getByLabelText('우주에서 찾기'), 'UDP{Enter}');
+    expect(await screen.findByText('“UDP”에 맞는 별 1개가 반짝여요. 1위로 옮겼어요.')).toBeInTheDocument();
+    expect(scene.log).toContain('hl:1');
+    expect(scene.log).toContain(`focus:s:${a}`);
+    await userEvent.click(screen.getByRole('button', { name: '검색 지우기' }));
+    expect(scene.log.at(-1)).toBe('focus:home');
+  });
+  it('2D 지도 전환과 타임라인', async () => {
+    const { api } = await seeded();
+    const scene = fakeScene();
+    render(<App container={{ ...tc(api), scene: () => scene, layout: inlineLayoutRunner() }} memory={['/universe']} locale="ko" />);
+    await waitFor(() => expect(scene.log).toContain('data:3'));
+    await userEvent.click(screen.getByRole('button', { name: '2D 지도' }));
+    expect(scene.log).toContain('opts:{"flat":true}');
+    const slider = screen.getByLabelText('타임라인');
+    fireEvent.change(slider, { target: { value: '1' } });
+    expect(scene.log).toContain('reveal:1');
+    fireEvent.change(slider, { target: { value: '3' } });
+    expect(scene.log.at(-1)).toBe('reveal:all');
   });
 });

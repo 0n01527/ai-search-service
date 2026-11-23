@@ -19,6 +19,8 @@ export function canvas2dSceneRenderer(): SceneRenderer {
   let selected = -1;
   let focusCluster: string | null = null;
   let hoverId: string | null = null;
+  /** 타임라인: 앞에서 몇 개만 그릴지 */
+  let shownCount: number | null = null;
   const labelEls: HTMLDivElement[] = [];
   // 화면 변환: 화면 = (월드 - c) × s + 화면 중앙
   let view = { cx: 0, cy: 0, s: 3 };
@@ -74,7 +76,7 @@ export function canvas2dSceneRenderer(): SceneRenderer {
       ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
     }
     // 연결선
-    if (opts.links && data.links.length) {
+    if (opts.links && data.links.length && shownCount === null) {
       ctx.lineWidth = 1;
       ctx.globalAlpha = dim.some(Boolean) ? 0.1 : 0.22;
       ctx.strokeStyle = '#8FB0D4';
@@ -91,7 +93,7 @@ export function canvas2dSceneRenderer(): SceneRenderer {
     // 별: 흐린 것 먼저, 밝은 것 나중
     for (const pass of [1, 0]) {
       data.stars.forEach((s, i) => {
-        if (dim[i] !== pass) return;
+        if (dim[i] !== pass || (shownCount !== null && i >= shownCount)) return;
         const p = toScreen(s.pos2[0], s.pos2[1]);
         if (p.x < -10 || p.y < -10 || p.x > w + 10 || p.y > h + 10) return;
         const r = starR(s.size);
@@ -292,6 +294,7 @@ export function canvas2dSceneRenderer(): SceneRenderer {
       const s = data.stars[i]!;
       goTo({ cx: s.pos2[0], cy: s.pos2[1], s: Math.max(view.s, planets ? 14 : 8) });
     },
+    reveal(n) { shownCount = n; invalidate(); },
     highlight(ids) { dim = Uint8Array.from(data.stars, (s) => (ids && !ids.has(s.id) ? 1 : 0)); invalidate(); },
     showPlanets(starId, list) {
       const i = starId ? index.get(starId) : undefined;

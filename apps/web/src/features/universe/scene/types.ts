@@ -58,6 +58,8 @@ export interface SceneRenderer {
   focus(target: { cluster: string } | { star: string } | null): void;
   /** 이 별들만 또렷하게, 나머지는 흐리게 (null이면 모두) */
   highlight(ids: ReadonlySet<string> | null): void;
+  /** 타임라인: 데이터 순서(저장 순서)로 앞에서 n개만 보인다. null이면 모두 */
+  reveal(n: number | null): void;
   /** 별 둘레에 행성(조각)을 띄운다. null이면 거둔다 */
   showPlanets(starId: string | null, planets: ScenePlanet[] | null): void;
   resize(): void;

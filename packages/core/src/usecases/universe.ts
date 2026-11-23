@@ -63,6 +63,8 @@ export interface Star {
   brightness: number;
   /** 좌표가 아직 없어 임시 자리에 놓였는지 */
   provisional: boolean;
+  /** 저장한 때 (타임라인) */
+  createdAt: number;
 }
 export interface Link { a: ItemId; b: ItemId; score: number }
 
@@ -220,7 +222,7 @@ export async function getUniverse(d: UniverseDeps, user: User, q: { level: 'univ
     return {
       id: r.id, title: r.title, kind: r.kind, clusterId: r.cluster, color: c.color,
       pos: { x: l.x, y: l.y, z: l.z }, pos2: { x: l.x2, y: l.y2 },
-      size: starSize(r.textLength), brightness: starBrightness(r.createdAt, now), provisional: !r.layout,
+      size: starSize(r.textLength), brightness: starBrightness(r.createdAt, now), provisional: !r.layout, createdAt: r.createdAt,
     };
   });
   const links = pickLinks(await d.links.list(user.id), new Set(stars.map((s) => s.id as string)));

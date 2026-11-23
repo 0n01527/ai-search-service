@@ -7,7 +7,7 @@
 .u-tip{left:0;top:0;will-change:transform;z-index:3}
 .u-crumb{top:92px}
 .u-crumb b{color:#fff;font-weight:650}
-.u-help{left:24px;bottom:72px;translate:none;margin:0;max-width:min(520px,calc(100% - 340px))}
+.u-help{left:24px;bottom:76px;translate:none;margin:0;max-width:min(640px,calc(100% - 340px))}
 .u-crumb button{min-height:32px}
 .u-status,.u-note{position:absolute;left:50%;top:50%;translate:-50% -50%;color:#9FB0C2;margin:0}
 .u-note{top:124px;translate:-50% 0;font-size:12.5px;background:rgba(12,21,34,.72);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:6px 10px}
@@ -77,3 +77,19 @@
 .u-list a{color:#DCE6F2;text-decoration:none;display:block;padding:3px 0;font-size:13.5px}
 .u-list a:hover,.u-list a:focus-visible{color:#fff;text-decoration:underline}
 @media (max-width:639px){.u-list{inset:84px 12px 64px 12px;columns:auto}}
+
+/* 우주 검색·타임라인 (Day 43) */
+.u-top{display:flex;align-items:flex-start;gap:16px}
+.u-search input{min-height:40px}
+.u-search input:focus-visible{outline:2px solid #D9F45A;outline-offset:1px}
+.u-found{position:absolute;left:24px;top:124px;margin:0;color:#DCE6F2;font-size:13px;background:rgba(12,21,34,.85);border:1px solid rgba(217,244,90,.4);border-radius:8px;padding:6px 10px;z-index:2}
+.u-found button{background:none;border:0;color:#D9F45A;text-decoration:underline;cursor:pointer;font:inherit;padding:0 0 0 4px}
+.u-time{position:absolute;left:24px;bottom:120px;display:flex;align-items:center;gap:10px;background:rgba(12,21,34,.8);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px 10px;z-index:2}
+.u-time input[type=range]{width:min(320px,40vw);accent-color:#D9F45A}
+.u-time-date{color:#9FB0C2;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:9ch}
+@media (max-width:639px){
+  .u-search{display:none}
+  .u-found{left:12px;right:12px;top:auto;bottom:126px}
+  .u-time{left:12px;right:12px;bottom:68px}
+  .u-time input[type=range]{flex:1;width:auto}
+}

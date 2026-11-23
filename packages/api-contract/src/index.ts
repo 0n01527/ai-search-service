@@ -157,7 +157,7 @@ export const mergeCategoryBody = z.object({ into: z.string().min(1).max(64) });
 export const universeLevel = z.enum(['universe', 'cluster', 'stars']);
 export interface Vec3Dto { x: number; y: number; z: number }
 export interface ClusterDto { id: string; name: string | null; color: string; center: Vec3Dto; center2: { x: number; y: number }; radius: number; count: number }
-export interface StarDto { id: string; title: string; kind: string; clusterId: string; color: string; pos: Vec3Dto; pos2: { x: number; y: number }; size: number; brightness: number; provisional: boolean }
+export interface StarDto { id: string; title: string; kind: string; clusterId: string; color: string; pos: Vec3Dto; pos2: { x: number; y: number }; size: number; brightness: number; provisional: boolean; createdAt: number }
 export interface LinkDto { a: string; b: string; score: number }
 export interface RelayoutDto { basedOn: number | null; at: number | null; method: 'umap' | 'pca' | null; suggested: boolean }
 export type UniverseDto =

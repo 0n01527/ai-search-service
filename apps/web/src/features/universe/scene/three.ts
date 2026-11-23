@@ -327,7 +327,8 @@ export function threeSceneRenderer(): SceneRenderer {
     if (!host) return null;
     const w = host.clientWidth, h = host.clientHeight;
     let best = -1, bd = Infinity;
-    for (let i = 0; i < data.stars.length; i++) {
+    const visible = body?.count ?? data.stars.length;
+    for (let i = 0; i < visible; i++) {
       if (dim[i] && focusCluster) continue;
       const p = project(cur[i * 3]!, cur[i * 3 + 1]!, cur[i * 3 + 2]!, w, h);
       if (p.z > 1) continue;
@@ -512,6 +513,13 @@ export function threeSceneRenderer(): SceneRenderer {
         flyTo([cur[i * 3]!, cur[i * 3 + 1]!, cur[i * 3 + 2]!], planetStar >= 0 ? 22 : focusCluster ? 26 : 48);
       }
       if (controls) controls.autoRotateSpeed = focusCluster ? 0.25 : 0.45;
+    },
+    reveal(n) {
+      if (!body || !glow) return;
+      const k = n === null ? data.stars.length : Math.max(0, Math.min(data.stars.length, n));
+      body.count = k;
+      glow.geometry.setDrawRange(0, k);
+      if (lines) lines.visible = opts.links && n === null;
     },
     showPlanets(starId, list) {
       clearPlanets();

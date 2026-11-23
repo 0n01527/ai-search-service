@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link, useNavigate } from 'react-router';
 import type { ClusterDto, StarDto, UniverseDto } from '@dmi/api-contract';
@@ -81,6 +81,14 @@ export function UniversePage() {
   const [links, setLinks] = useState(true);
   const [hover, setHover] = useState<{ title: string; sub: string } | null>(null);
   const [relayout, setRelayout] = useState<number | null>(null);
+  // 3D ↔ 2D 지도 (FR-24)
+  const [flat, setFlat] = useState(false);
+  // 우주 검색: 맞는 별만 또렷하게, 1위로 카메라
+  const [uq, setUq] = useState('');
+  const [found, setFound] = useState<{ q: string; ids: string[] } | null>(null);
+  // 타임라인: 저장한 순서대로 별이 생긴다 (null이면 모두)
+  const [time, setTime] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
   const autoRelayoutTried = useRef(false);
 
   const byId = useMemo(() => new Map((view?.stars ?? []).map((s) => [s.id, s])), [view]);
@@ -139,6 +147,23 @@ export function UniversePage() {
 
   const highlightFor = (cid: string | null) => (cid && view ? new Set(view.stars.filter((x) => x.clusterId === cid).map((x) => x.id)) : null);
 
+  /** 우주 검색 (FR-23): 하이브리드 검색 결과 중 우주에 있는 별을 반짝이고 1위로 카메라를 옮긴다 */
+  const searchUniverse = useMutation({
+    mutationFn: (q: string) => api.search({ q }),
+    onSuccess: (r, q) => {
+      const ids = r.results.map((h) => h.item.id).filter((id) => byId.has(id));
+      setFound({ q, ids });
+      setStarLevel(null);
+      setTime(null);
+      if (!ids.length) { sceneRef.current?.highlight(highlightFor(focus)); return; }
+      setFocus(null);
+      sceneRef.current?.highlight(new Set(ids));
+      setSelected(ids[0]!);
+    },
+    onError: (e) => toast(errText(e)),
+  });
+  const clearSearch = () => { setFound(null); setUq(''); setSelected(null); sceneRef.current?.highlight(highlightFor(focus)); };
+
   // 데이터 → 장면
   useEffect(() => {
     const s = sceneRef.current;
@@ -150,10 +175,28 @@ export function UniversePage() {
 
   useEffect(() => { sceneRef.current?.setOptions({ autoRotate }); }, [autoRotate, sceneReady]);
   useEffect(() => { sceneRef.current?.setOptions({ links }); }, [links, sceneReady]);
+  useEffect(() => { sceneRef.current?.setOptions({ flat }); }, [flat, sceneReady]);
+  useEffect(() => { sceneRef.current?.reveal(time); }, [time, sceneReady, view]);
+  // 재생: 약 6초에 걸쳐 처음부터 끝까지 (움직임 줄이기면 바로 끝으로)
+  useEffect(() => {
+    if (!playing || !view) return;
+    const n = view.stars.length;
+    if (reducedMotion()) { setTime(null); setPlaying(false); return; }
+    const t0 = performance.now(), from = time !== null && time < n ? time : 0;
+    let raf = 0;
+    const step = () => {
+      const k = Math.min(n, Math.round(from + ((performance.now() - t0) / 6000) * n));
+      setTime(k);
+      if (k < n) raf = requestAnimationFrame(step); else { setPlaying(false); }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [playing]); // 재생을 누를 때만
   useEffect(() => {
     const s = sceneRef.current;
     if (!s || !view) return;
-    s.highlight(highlightFor(focus));
+    if (focus) setFound(null);
+    s.highlight(found && !focus ? new Set(found.ids) : highlightFor(focus));
     s.focus(focus ? { cluster: focus } : null);
     if (selected) s.focus({ star: selected });
   }, [focus]); // 성단이 바뀔 때만
@@ -170,8 +213,9 @@ export function UniversePage() {
   const up = useCallback(() => {
     if (starLevel) setStarLevel(null);
     else if (selected) setSelected(null);
+    else if (found) clearSearch();
     else if (focus) setFocus(null);
-  }, [starLevel, selected, focus]);
+  }, [starLevel, selected, focus, found]); // clearSearch는 매번 새로 만들어진다
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('.modal-bg.on, [role="dialog"][aria-modal="true"]')) return;
@@ -215,9 +259,22 @@ export function UniversePage() {
       <div className="u-top">
         <div className="u-title">
           <h1 id="u-title"><FormattedMessage id="universe.title" /></h1>
-          <p><FormattedMessage id={sceneKind === 'canvas2d' ? 'universe.sub2d' : 'universe.sub'} /></p>
+          <p><FormattedMessage id={sceneKind === 'canvas2d' || flat ? 'universe.sub2d' : 'universe.sub'} /></p>
         </div>
+        {total > 0 && !listView && (
+          <form className="u-search" role="search" onSubmit={(e) => { e.preventDefault(); const v = uq.trim(); if (v) searchUniverse.mutate(v); else clearSearch(); }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+            <label htmlFor="u-q" className="sr"><FormattedMessage id="universe.search" /></label>
+            <input id="u-q" type="search" value={uq} onChange={(e) => { setUq(e.target.value); if (!e.target.value) clearSearch(); }} placeholder={t('universe.searchPlaceholder')} enterKeyHint="search" />
+          </form>
+        )}
       </div>
+      {found && (
+        <p className="u-found" role="status">
+          {found.ids.length ? <FormattedMessage id="universe.found" values={{ n: found.ids.length, q: found.q }} /> : <FormattedMessage id="universe.notFound" values={{ q: found.q }} />}
+          {' '}<button type="button" onClick={clearSearch}><FormattedMessage id="universe.clearSearch" /></button>
+        </p>
+      )}
       <nav className="u-crumb" aria-label={t('universe.path')}>
         {focusCluster ? (
           <>
@@ -261,6 +318,7 @@ export function UniversePage() {
       {total > 0 && (
         <div className="u-controls" role="toolbar" aria-label={t('universe.controls')}>
           {sceneKind !== 'canvas2d' && !listView && <button className="u-btn" type="button" aria-pressed={autoRotate} onClick={() => setAutoRotate((v) => !v)}><FormattedMessage id="universe.rotate" /></button>}
+          {sceneKind !== 'canvas2d' && !listView && <button className="u-btn" type="button" aria-pressed={flat} onClick={() => setFlat((v) => !v)}><FormattedMessage id="universe.flat" /></button>}
           {!listView && <button className="u-btn" type="button" aria-pressed={links} onClick={() => setLinks((v) => !v)}><FormattedMessage id="universe.links" /></button>}
           {!listView && <button className="u-btn" type="button" onClick={() => { setStarLevel(null); setSelected(null); setFocus(null); sceneRef.current?.focus(null); }}><FormattedMessage id="universe.reset" /></button>}
           <button className="u-btn" type="button" aria-pressed={listView} onClick={() => setListView((v) => !v)}><FormattedMessage id="universe.listView" /></button>
@@ -269,6 +327,17 @@ export function UniversePage() {
               {relayout === null ? <FormattedMessage id="universe.relayout" /> : <FormattedMessage id="universe.relayouting" values={{ pct: relayout }} />}
             </button>
           )}
+        </div>
+      )}
+      {total > 1 && !listView && view && view.stars.length > 1 && (
+        <div className="u-time">
+          <button type="button" className="u-btn" onClick={() => { if (playing) setPlaying(false); else { if (time === null || time >= view.stars.length) setTime(0); setPlaying(true); } }} aria-pressed={playing}>
+            <FormattedMessage id={playing ? 'universe.time.pause' : 'universe.time.play'} />
+          </button>
+          <label htmlFor="u-time" className="sr"><FormattedMessage id="universe.time" /></label>
+          <input id="u-time" type="range" min={1} max={view.stars.length} value={time ?? view.stars.length} onChange={(e) => { setPlaying(false); const k = Number(e.target.value); setTime(k >= view.stars.length ? null : k); }}
+            aria-valuetext={t('universe.time.value', { n: time ?? view.stars.length, date: intl.formatDate(view.stars[Math.max(0, (time ?? view.stars.length) - 1)]!.createdAt, { year: 'numeric', month: 'short', day: 'numeric' }) })} />
+          <span className="u-time-date" aria-hidden="true">{intl.formatDate(view.stars[Math.max(0, (time ?? view.stars.length) - 1)]!.createdAt, { year: 'numeric', month: 'short', day: 'numeric' })}</span>
         </div>
       )}
       <p className="u-live sr" aria-live="polite">{relayout !== null ? t('universe.relayouting', { pct: relayout }) : ''}</p>

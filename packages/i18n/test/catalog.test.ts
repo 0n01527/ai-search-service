@@ -29,3 +29,13 @@ describe('언어 고르기', () => {
     expect(messagesFor('ko')['app.name']).toBe('DropMyInfo');
   });
 });
+
+describe('ICU 따옴표 함정', () => {
+  it("작은따옴표로 감싼 {자리}는 ICU에서 글자 그대로 나오므로 쓰지 않는다", async () => {
+    for (const loc of ['ko', 'en'] as const) {
+      const cat = (await import(`../locales/${loc}.json`)).default as Record<string, string>;
+      const bad = Object.entries(cat).filter(([, v]) => /'\{/u.test(v)).map(([k]) => `${loc}:${k}`);
+      expect(bad).toEqual([]);
+    }
+  });
+});
