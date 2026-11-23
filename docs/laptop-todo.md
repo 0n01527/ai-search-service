@@ -48,7 +48,7 @@
 - [ ] 휴대폰에서 한 손가락 회전·두 손가락 확대·별 탭 → 하단 시트
 
 ## Day 35 배포와 M2 시연 (노트북)
-- [ ] `npx wrangler login`(OAuth — 직접), `wrangler d1 migrations apply dropmyinfo --remote` (0001~0006)
+- [ ] `npx wrangler login`(OAuth — 직접), `wrangler d1 migrations apply dropmyinfo --remote` (0001~0010)
 - [ ] Vectorize 인덱스 `chunks-eg2-256`(cosine, 256) + 메타데이터 인덱스 `item_id`, `wrangler.jsonc`의 운영 env 값 확인
 - [ ] `wrangler secret put RUNNER_TOKEN`, `npm run deploy` → workers.dev 주소에서 `/api/health`
 - [ ] 배포 주소로 `python3 scripts/e2e/must.py https://<주소>` (가짜 API 대신 실제 서버이므로 가입은 실제 초대 코드로: 스크립트의 HOSEO-7K2F를 새 코드로 바꿔 실행)
@@ -58,3 +58,9 @@
 ## Day 40 요약 답변
 - [ ] 러너를 켠 채 소유자로 "소켓 경계 정리해줘" → 러너가 `sonnet`으로 답하는지(`CLAUDE_ANSWER_MODEL`), 같은 질문 두 번째는 캐시로
 - [ ] 러너를 끄고 같은 질문을 조금 바꿔 → Workers AI(qwen3)가 바로 답하는지, 뉴런이 `ai_usage`에 남는지
+
+## Day 49 백업
+- [ ] 배포 뒤 첫 백업: `node scripts/backup/d1-backup.mjs --remote` → `backups/d1-dropmyinfo-….sql`가 생기는지 (wrangler login 필요)
+- [ ] 주 1회 자동 실행 등록 (docs/backup.md의 crontab 또는 Windows 작업 스케줄러 줄을 그대로)
+- [ ] Time Travel 확인: `npx wrangler d1 time-travel info dropmyinfo` 가 bookmark를 보여 주는지 (복원은 연습하지 말 것: 덮어쓴다)
+- [ ] 소유자 계정으로 설정 → 내보내기 zip을 받아 두고, 다른 브라우저 프로필의 새 회원 계정에 복원해 보기

@@ -102,7 +102,13 @@ export interface ZipEntry {
 
 async function bytesOf(b: Blob): Promise<Uint8Array> {
   if (typeof b.arrayBuffer === 'function') return new Uint8Array(await b.arrayBuffer());
-  return new Uint8Array(await new Response(b).arrayBuffer());
+  // 오래된 브라우저·jsdom
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(new Uint8Array(r.result as ArrayBuffer));
+    r.onerror = () => rej(r.error);
+    r.readAsArrayBuffer(b);
+  });
 }
 
 async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {

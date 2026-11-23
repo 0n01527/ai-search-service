@@ -498,5 +498,16 @@
   "export.progress": "{done} of {total}",
   "export.done": "Saved {n} items to {name}.",
   "export.partial": "{n, plural, one {# item} other {# items}} couldn't be downloaded. Resume, or save what's done.",
-  "export.stopped": "Stopped. Files already downloaded are kept."
+  "export.stopped": "Stopped. Files already downloaded are kept.",
+  "restore.title": "Restore",
+  "restore.body": "Add an export zip to bring back anything that's missing. Files you already have are skipped, and summaries, tags and categories come from the zip, so AI isn't used again.",
+  "restore.pick": "Choose zip file",
+  "restore.file": "Zip file to restore",
+  "restore.done": "Restored {restored}. Skipped {skipped} already here.",
+  "restore.failed": "{n, plural, one {# item} other {# items}} couldn't be restored:",
+  "restore.stopped": "Stopped. Items restored so far are kept.",
+  "restore.reason.other": "original is damaged or missing from the zip",
+  "restore.err.RESTORE_NOT_ZIP": "This isn't a zip file, or it's damaged.",
+  "restore.err.RESTORE_NO_MANIFEST": "This isn't a DropMyInfo export (no manifest.json).",
+  "restore.err.RESTORE_BAD_MANIFEST": "Can't read manifest.json. Use the exported zip without changing it."
 }

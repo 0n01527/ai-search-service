@@ -18,3 +18,4 @@ export * from './comments';
 export * from './usage';
 export * from './account';
 export * from './export';
+export * from './restore';

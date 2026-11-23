@@ -55,7 +55,24 @@ export async function precheck(d: Pick<IngestDeps, 'items' | 'counters' | 'quota
  * 항목 만들기 (FR-05·06·13). 같은 sha256이면 기존 항목을 돌려주고 다시 처리하지 않는다.
  * 조각은 곧바로 키워드 색인에 들어가 AI 처리 전에도 검색된다. 임베딩·분류는 작업으로 따라온다.
  */
-export async function createItem(d: IngestDeps, user: User, a: { meta: ItemMeta; chunks: ChunkInput[]; storeOriginal: boolean }): Promise<Result<{ item: Item; duplicate: boolean; needsFile: boolean }>> {
+/** 복원(Day 49)할 때 내보낸 메타데이터. AI가 만든 것이 있으면 다시 분류하지 않는다 */
+export interface RestoredMeta {
+  title: string;
+  summaryShort: string;
+  summaryLong: string;
+  docType: string;
+  categoryId: Item['categoryId'];
+  tags: string[];
+  docDate: string | null;
+  entities: string[];
+  memo: string;
+  userEdited: Item['userEdited'];
+  aiProvider: Item['aiProvider'];
+  createdAt: number;
+}
+export const hasAiMeta = (r: Pick<RestoredMeta, 'summaryShort' | 'aiProvider'>) => r.aiProvider !== null || r.summaryShort.trim() !== '';
+
+export async function createItem(d: IngestDeps, user: User, a: { meta: ItemMeta; chunks: ChunkInput[]; storeOriginal: boolean; restored?: RestoredMeta }): Promise<Result<{ item: Item; duplicate: boolean; needsFile: boolean }>> {
   const pre = await precheck(d, user, { sha256: a.meta.sha256, size: a.meta.size, storeOriginal: a.storeOriginal });
   if (pre.duplicate) {
     // 휴지통에 있던 같은 파일이면 되살린다
@@ -77,6 +94,17 @@ export async function createItem(d: IngestDeps, user: User, a: { meta: ItemMeta;
     summaryShort: '', summaryLong: '', docType: '', categoryId: null, tags: [], docDate: a.meta.docDate ?? null, entities: [], memo: '', userEdited: {}, aiProvider: null,
     textLength: a.meta.textLength, layout: null, createdAt: now, updatedAt: now, trashedAt: null,
   };
+  const r = a.restored;
+  const skipAi = !!r && hasAiMeta(r) && !a.meta.needsExtraction;
+  if (r) {
+    Object.assign(item, {
+      title: r.title.trim().slice(0, 200) || item.title, summaryShort: r.summaryShort, summaryLong: r.summaryLong, docType: r.docType, categoryId: r.categoryId,
+      tags: r.tags.slice(0, 12), docDate: r.docDate, entities: r.entities.slice(0, 20), memo: r.memo.slice(0, 5000), userEdited: { ...r.userEdited }, aiProvider: r.aiProvider,
+      // 원래 순서를 지키되 미래 시각은 받지 않는다
+      createdAt: Math.min(Math.max(0, r.createdAt), now),
+    });
+    if (skipAi) item.status = 'ready';
+  }
   await d.items.create(item);
   await saveChunks(d, user, id, a.chunks, 0);
   const job = (kind: 'embed' | 'classify' | 'extract' | 'fetch', k: number) => d.jobs.enqueue({ id: asJobId(`${id}:${kind}:${k}`), userId: user.id, itemId: id, kind, status: 'queued', attempts: 0, runAfter: now, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: now });
@@ -84,7 +112,7 @@ export async function createItem(d: IngestDeps, user: User, a: { meta: ItemMeta;
   if (a.meta.needsExtraction) await job(a.meta.kind === 'url' ? 'fetch' : 'extract', 0);
   else if (!waitingForMore) {
     await job('embed', 0);
-    await job('classify', 0);
+    if (!skipAi) await job('classify', 0);
   }
   const day = utcDay(now);
   await d.counters.add(day, '*', { uploads: 1 });
@@ -111,7 +139,8 @@ export async function appendChunks(d: IngestDeps, user: User, itemId: ItemId, a:
   const complete = a.total !== undefined && a.start + a.chunks.length >= a.total && !item.status.startsWith('awaiting');
   if (complete) {
     const now = d.clock.now();
-    for (const kind of ['embed', 'classify'] as const) {
+    // 복원한 항목(이미 정리됨)은 임베딩만
+    for (const kind of item.status === 'ready' ? (['embed'] as const) : (['embed', 'classify'] as const)) {
       if (await d.jobs.get(asJobId(`${itemId}:${kind}:0`))) continue;
       await d.jobs.enqueue({ id: asJobId(`${itemId}:${kind}:0`), userId: user.id, itemId, kind, status: 'queued', attempts: 0, runAfter: now, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: now });
     }

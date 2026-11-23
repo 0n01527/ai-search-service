@@ -2,6 +2,7 @@ import type { CommentDto, AnswerDto, GuestItemDto, ShareDto, UniverseDto, Catego
 import { cosine, getUsage, utcDay, getUniverse, hashUnit, highlight, keywordScoreText, nearNeighbours, parseQuery, plainForSnippet, quantize, spherePoint, UNIVERSE } from '@dmi/core';
 import type { CategoryId, DailyField, ItemId, Layout, UniverseDeps, UsageDeps, UsageRow, UserId } from '@dmi/core';
 import type { ApiClient } from './client';
+import { readBytes } from '../features/ingest/extract';
 import { ApiError } from './client';
 
 /** 화면 테스트와 서버 없는 시연용 가짜 API. 실제 API와 같은 오류 코드를 낸다 */
@@ -201,7 +202,14 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
           status: (a.meta.needsExtraction ? 'awaiting_extract' : 'processing') as ItemDto['status'], summaryShort: '', summaryLong: '', docType: '', categoryId: null, tags: [], docDate: null, entities: [], memo: '',
           sourceUrl: a.meta.sourceUrl ?? null, hasFile: a.storeOriginal, aiProvider: null, createdAt: now, updatedAt: now, trashedAt: null, owner: u, sha256: a.meta.sha256, readyAt: now + (opts.processMs ?? 4000), chunks: a.chunks.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } })),
         };
+        if (a.restore) {
+          // 복원: 내보낸 메타데이터 그대로, AI 요약이 있으면 바로 정리 끝
+          const r = a.restore;
+          Object.assign(it, { title: r.title || it.title, summaryShort: r.summaryShort, summaryLong: r.summaryLong, docType: r.docType, tags: r.tags, docDate: r.docDate, entities: r.entities, memo: r.memo, aiProvider: r.aiProvider, createdAt: Math.min(r.createdAt, now) });
+          if (r.aiProvider || r.summaryShort) it.status = 'ready';
+        }
         items.push(it);
+        if (a.restore?.category.length) await api.items.update(it.id, { newCategory: a.restore.category.slice(0, 2).join('/') });
         bump(u, { uploads: 1 });
         const own = users.find((x) => x.id === u)?.role === 'owner' && aiMode !== 'workers-ai';
         if (aiMode !== 'off') logAi(u, own ? 'runner' : 'workers-ai', 'classify', 900, 120, own ? 0 : 33.4);
@@ -239,7 +247,16 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         if (p.tags !== undefined) i.tags = [...new Set(p.tags.map((t) => t.replace(/^#/u, '').trim()).filter(Boolean))];
         if (p.memo !== undefined) i.memo = p.memo;
         if (p.categoryId !== undefined) i.categoryId = p.categoryId;
-        if (p.newCategory) { const c = { id: `cat_${cats.length + 1}`, name: p.newCategory, parentId: null, color: '#3B5590' }; cats.push(c); i.categoryId = c.id; }
+        if (p.newCategory) {
+          // "부모/자식"은 두 단계로, 같은 이름이 있으면 그것을 쓴다
+          let parentId: string | null = null;
+          for (const name of p.newCategory.split('/').map((x) => x.trim()).filter(Boolean).slice(0, 2)) {
+            let c = cats.find((x) => x.name === name && x.parentId === parentId);
+            if (!c) { c = { id: `cat_${cats.length + 1}`, name, parentId, color: '#3B5590' }; cats.push(c); }
+            parentId = c.id;
+          }
+          i.categoryId = parentId;
+        }
         return view(i);
       },
       async trash(id) { await wait(); const i = items.find((x) => x.id === id && x.owner === me()); if (i) i.trashedAt = Date.now(); },
@@ -251,7 +268,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         await wait(); const u = me();
         const f = items.find((x) => x.id === id && x.owner === u)?.file;
         if (!f) throw new ApiError('not_found', {}, 404);
-        return new Uint8Array(await new Response(f).arrayBuffer());
+        return new Uint8Array(await readBytes(f));
       },
       async get(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return view(i); },
     },

@@ -23,6 +23,21 @@ export interface EditDeps {
   clock: Clock;
 }
 
+/** "부모/자식" 이름으로 카테고리를 찾고, 없으면 만든다 (최대 2단계, 비슷한 이름은 같은 것으로) */
+export async function ensureCategory(d: Pick<EditDeps, 'categories' | 'ids' | 'clock'>, user: User, path: string): Promise<CategoryId> {
+  const cats = await d.categories.list(user.id);
+  const dec = matchCategory(path, cats.map((c) => ({ id: c.id, name: c.name, parentId: c.parentId })));
+  if (dec.action === 'use') return dec.id;
+  let parentId: CategoryId | null = dec.parent?.action === 'use' ? dec.parent.id : null;
+  if (dec.parent?.action === 'create') {
+    parentId = asCategoryId(d.ids.next());
+    await d.categories.create({ id: parentId, userId: user.id, name: dec.parent.name, parentId: null, color: categoryColor(dec.parent.name), createdAt: d.clock.now() });
+  }
+  const cid = asCategoryId(d.ids.next());
+  await d.categories.create({ id: cid, userId: user.id, name: dec.name, parentId, color: categoryColor(dec.name), createdAt: d.clock.now() });
+  return cid;
+}
+
 export interface MetaPatch {
   title?: string;
   /** 기존 카테고리 ID, null = 미분류 */
@@ -48,20 +63,7 @@ export async function updateItemMeta(d: EditDeps, user: User, id: ItemId, p: Met
     edited.title = true;
   }
   if (p.newCategory !== undefined && p.newCategory.trim()) {
-    const cats = await d.categories.list(user.id);
-    const dec = matchCategory(p.newCategory, cats.map((c) => ({ id: c.id, name: c.name, parentId: c.parentId })));
-    let cid: CategoryId;
-    if (dec.action === 'use') cid = dec.id;
-    else {
-      let parentId: CategoryId | null = dec.parent?.action === 'use' ? dec.parent.id : null;
-      if (dec.parent?.action === 'create') {
-        parentId = asCategoryId(d.ids.next());
-        await d.categories.create({ id: parentId, userId: user.id, name: dec.parent.name, parentId: null, color: categoryColor(dec.parent.name), createdAt: d.clock.now() });
-      }
-      cid = asCategoryId(d.ids.next());
-      await d.categories.create({ id: cid, userId: user.id, name: dec.name, parentId, color: categoryColor(dec.name), createdAt: d.clock.now() });
-    }
-    patch.categoryId = cid;
+    patch.categoryId = await ensureCategory(d, user, p.newCategory);
     edited.category = true;
   } else if (p.categoryId !== undefined) {
     if (p.categoryId !== null && !(await d.categories.list(user.id)).some((c) => c.id === p.categoryId)) return err('VALIDATION', { field: 'categoryId' });

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { appendChunks, asItemId, attachFile, createItem, getItemChunks, getRelatedItems, LIMITS, precheck, purgeItem, reclassifyItems, addComment, deleteComment, listComments, restoreItem, trashItem, updateItemMeta } from '@dmi/core';
+import { appendChunks, asItemId, attachFile, createItem, restoreFromExport, getItemChunks, getRelatedItems, LIMITS, precheck, purgeItem, reclassifyItems, addComment, deleteComment, listComments, restoreItem, trashItem, updateItemMeta } from '@dmi/core';
 import { kickItemJobs } from '../jobs';
 import type { Comment, Item } from '@dmi/core';
 import { commentBody, reclassifyBody, appendChunksBody, createItemBody, itemKind, patchItemBody, precheckBody } from '@dmi/api-contract';
@@ -32,7 +32,8 @@ export const itemRoutes = new Hono<AppEnv>()
   .post('/items', async (c) => {
     const b = await body(c, createItemBody);
     if (!b.ok) return b.res;
-    const r = await createItem(c.get('deps'), c.get('user')!, b.data);
+    const { restore, ...rest } = b.data;
+    const r = restore ? await restoreFromExport(c.get('deps'), c.get('user')!, { ...rest, restore }) : await createItem(c.get('deps'), c.get('user')!, rest);
     if (!r.ok) return fail(c, r.error);
     const it = r.value.item;
     // 링크 받기·임베딩은 응답을 보낸 뒤 바로 (놓치면 Cron이 다시 잡는다)

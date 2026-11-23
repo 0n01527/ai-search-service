@@ -14,8 +14,14 @@ export function readBytes(b: Blob): Promise<ArrayBuffer> {
   });
 }
 
-export async function sha256Hex(data: Blob | string | ArrayBuffer): Promise<string> {
-  const buf = typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(await readBytes(data));
+const isBlob = (x: unknown): x is Blob => typeof x === 'object' && x !== null && typeof (x as Blob).slice === 'function' && typeof (x as Blob).size === 'number' && !ArrayBuffer.isView(x);
+
+/** 문자열·Blob·ArrayBuffer·Uint8Array 모두 받는다 (jsdom처럼 realm이 다른 ArrayBuffer도: instanceof를 쓰지 않는다) */
+export async function sha256Hex(data: Blob | string | ArrayBuffer | Uint8Array): Promise<string> {
+  const buf = typeof data === 'string' ? new TextEncoder().encode(data)
+    : isBlob(data) ? new Uint8Array(await readBytes(data))
+    : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice()
+    : new Uint8Array(data as ArrayBuffer).slice();
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
   return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
 }

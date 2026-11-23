@@ -8,3 +8,4 @@ coverage/
 eval/private/
 runner.env
 apps/runner/dist/
+backups/

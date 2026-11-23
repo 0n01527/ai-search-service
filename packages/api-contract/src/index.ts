@@ -80,7 +80,14 @@ export const itemMeta = z.object({
   chunkCount: z.number().int().min(0).max(100_000).optional(),
 });
 export const precheckBody = z.object({ sha256: itemMeta.shape.sha256, size: itemMeta.shape.size, storeOriginal: z.boolean().default(true) });
-export const createItemBody = z.object({ meta: itemMeta, chunks: z.array(chunkInput).max(200), storeOriginal: z.boolean().default(true) });
+/** 복원(Day 49): 내보낸 메타데이터를 그대로 */
+export const restoreMeta = z.object({
+  category: z.array(z.string().max(30)).max(5), title: z.string().max(200), summaryShort: z.string().max(500), summaryLong: z.string().max(4000), docType: z.string().max(40),
+  tags: z.array(z.string().max(30)).max(30), docDate: z.string().max(20).nullable(), entities: z.array(z.string().max(60)).max(40), memo: z.string().max(5000),
+  userEdited: z.record(z.string(), z.boolean()), aiProvider: z.string().max(20).nullable(), createdAt: z.number().int().min(0),
+});
+export type RestoreMetaDto = z.infer<typeof restoreMeta>;
+export const createItemBody = z.object({ meta: itemMeta, chunks: z.array(chunkInput).max(200), storeOriginal: z.boolean().default(true), restore: restoreMeta.optional() });
 export const appendChunksBody = z.object({ start: z.number().int().min(0), chunks: z.array(chunkInput).max(200), total: z.number().int().min(0).optional() });
 export const itemStatus = z.enum(['processing', 'awaiting_extract', 'awaiting_ai', 'ready', 'failed', 'inbox']);
 export const itemDto = z.object({
@@ -290,3 +297,8 @@ export const exportManifestDto = z.object({
 });
 export type ExportItemDto = z.infer<typeof exportItemDto>;
 export type ExportManifestDto = z.infer<typeof exportManifestDto>;
+/** zip 안의 manifest.json: 목록 + 항목별 zip 경로 */
+export const exportFileEntryDto = z.object({ path: z.string(), kind: z.enum(['original', 'text']), sha256: z.string(), size: z.number() });
+export const exportZipManifestDto = exportManifestDto.extend({ files: z.record(z.string(), exportFileEntryDto) });
+export type ExportFileEntryDto = z.infer<typeof exportFileEntryDto>;
+export type ExportZipManifestDto = z.infer<typeof exportZipManifestDto>;

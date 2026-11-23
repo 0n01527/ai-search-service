@@ -1,4 +1,4 @@
-import type { ExportItemDto, ExportManifestDto } from '@dmi/api-contract';
+import type { ExportFileEntryDto, ExportItemDto, ExportManifestDto, ExportZipManifestDto } from '@dmi/api-contract';
 import type { ApiClient } from '../../api/client';
 import { sha256Hex } from '../ingest/extract';
 import { safeName, uniquePath, writeZip } from './zip';
@@ -10,8 +10,8 @@ import type { ZipInput } from './zip';
  * - 원본을 남기지 않은 항목(링크·텍스트만 저장)은 추출한 본문을 text/…txt로 넣는다.
  * - 중간에 끊기면 받은 것은 그대로 두고 남은 것만 이어 받는다 (같은 화면 안에서).
  */
-export interface ExportFileEntry { path: string; kind: 'original' | 'text'; sha256: string; size: number }
-export interface ExportZipManifest extends ExportManifestDto { files: Record<string, ExportFileEntry> }
+export type ExportFileEntry = ExportFileEntryDto;
+export type ExportZipManifest = ExportZipManifestDto;
 export interface ExportProgress { done: number; total: number; bytes: number; current: string | null }
 export interface ExportResult { zip: Blob; fileName: string; manifest: ExportZipManifest; failed: { id: string; title: string; reason: string }[] }
 
@@ -61,7 +61,7 @@ export class ExportSession {
     const dir = it.category.map((c) => safeName(c)).join('/');
     if (it.hasFile) {
       const data = await this.api.items.fileBytes(it.id);
-      const sha = await sha256Hex(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer);
+      const sha = await sha256Hex(data);
       if (sha !== it.sha256) throw new Error('sha256_mismatch');
       const path = uniquePath(`files/${dir ? `${dir}/` : ''}${safeName(it.fileName)}`, this.taken);
       return { entry: { path, kind: 'original', sha256: sha, size: data.length }, data };
@@ -72,7 +72,7 @@ export class ExportSession {
     const data = new TextEncoder().encode(body);
     const base = safeName(it.title || it.fileName).replace(/\.txt$/iu, '');
     const path = uniquePath(`text/${dir ? `${dir}/` : ''}${base}.txt`, this.taken);
-    return { entry: { path, kind: 'text', sha256: await sha256Hex(data.buffer as ArrayBuffer), size: data.length }, data };
+    return { entry: { path, kind: 'text', sha256: await sha256Hex(data), size: data.length }, data };
   }
 
   private build(): ExportResult {

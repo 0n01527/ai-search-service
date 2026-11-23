@@ -1,4 +1,4 @@
-import type { CommentDto, InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
+import type { CommentDto, InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, RestoreMetaDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
 export interface ApiClient {
@@ -13,7 +13,7 @@ export interface ApiClient {
   deleteAccount(b: { password: string; email: string }): Promise<{ finished: boolean }>;
   items: {
     precheck(a: { sha256: string; size: number; storeOriginal: boolean }): Promise<{ duplicate: ItemDto | null; error: { code: string; params?: Record<string, string | number | boolean> } | null }>;
-    create(a: { meta: ItemMetaDto; chunks: ChunkInputDto[]; storeOriginal: boolean }): Promise<{ item: ItemDto; duplicate: boolean; needsFile: boolean }>;
+    create(a: { meta: ItemMetaDto; chunks: ChunkInputDto[]; storeOriginal: boolean; restore?: RestoreMetaDto }): Promise<{ item: ItemDto; duplicate: boolean; needsFile: boolean }>;
     appendChunks(id: string, start: number, chunks: ChunkInputDto[], total?: number): Promise<void>;
     uploadFile(id: string, file: Blob): Promise<void>;
     list(q?: { limit?: number; cursor?: string | null }): Promise<{ items: ItemDto[]; nextCursor: string | null }>;

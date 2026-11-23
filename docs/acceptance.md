@@ -26,7 +26,7 @@ Must 기능 요구사항마다 통과한 자동 테스트가 어디 있는지 �
 | FR-23 | 지식 우주 3D | `universe.test.ts`, `layout-math.test.ts`, `universe-layout.test.ts`, `universe-screen.test.tsx`, `apps/api/test/universe.worker.test.ts` | `universe.py`(3크기·패널·행성·WebGL 끔), `must.py` 6단계 |
 | FR-26 | 카테고리 단위 공유 링크 | `share.test.ts`, `apps/api/test/shares.worker.test.ts`, `share-screen.test.tsx` | `share.py`, `must.py` 7단계 |
 | FR-30 | AI 처리 방식 선택과 처리 큐 | `classify.test.ts`(getAiMode·라우팅), `queue.test.ts`, `settings-screen.test.tsx` | — |
-| FR-31 | 전체 내보내기 (복원은 Day 49) | `export.test.ts`(zip 파일 수·sha256 = 서버 목록, 이어 받기, 해시 다르면 실패, deflate zip 읽기), `export.worker.test.ts`(목록 형식·원본 해시·휴지통 제외) | — |
+| FR-31 | 전체 내보내기·복원 | `export.test.ts`(zip 파일 수·sha256 = 서버 목록, 이어 받기, 해시 다르면 실패, deflate zip 읽기), `export.worker.test.ts`, `restore.test.ts`(core: 메타데이터 그대로·분류 안 함·중복 건너뜀), `restore.test.tsx`(빈 계정에 복원하면 항목·카테고리·태그 그대로, 두 번째는 모두 건너뜀) | `scripts/backup/verify-local.sh`(D1 백업 → 빈 DB 복원이 같음) |
 | FR-32 | 초대 코드 가입, 로그인·로그아웃 | `auth.test.ts`, `apps/api/test/auth.worker.test.ts`, `auth-screen.test.tsx` | `must.py` 1단계 |
 | FR-33 | 내 것만 보기(사용자 격리) | 모든 계약 테스트의 "다른 사용자" 케이스(`packages/contracts`), `search-items.test.ts`, `shares.worker.test.ts`(범위 밖 404) | `share.py`(범위 밖 404) |
 | FR-28 | 댓글 (주인·회원·손님) | `comments.test.ts`, 댓글 계약(`packages/contracts`), `shares.worker.test.ts`(범위 밖 404·회원 이름), `comments-screen.test.tsx`(스크립트가 글자 그대로) | — |
