@@ -1,7 +1,7 @@
 /** 메모리 어댑터: 테스트·로컬 시연용. 모든 계약을 통과해야 한다 (P4) */
 import { classifyByRules, cosine, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
-  AnswerStore, StoredAnswer, BlobStorage, Share, ShareRepository, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
+  InboxEntry, InboxRepository, AnswerStore, StoredAnswer, BlobStorage, Share, ShareRepository, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
   ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
   UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, ItemLink, ItemLinks, RateLimiter, SettingsStore, DailyCounters, DailyField, LanguageModel, ItemKind,
 } from '@dmi/core';
@@ -69,7 +69,7 @@ export function memoryItems(): ItemRepository & { _all(): Item[] } {
     async list(u, q) {
       const limit = q.limit ?? 50;
       const cur = decodeCursor(q.cursor);
-      const all = [...m.values()].filter((i) => i.userId === u && matchesItemQuery(i, q))
+      const all = [...m.values()].filter((i) => i.userId === u && i.status !== 'inbox' && matchesItemQuery(i, q))
         .sort((a, b) => b.createdAt - a.createdAt || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0))
         .filter((i) => !cur || i.createdAt < cur.createdAt || (i.createdAt === cur.createdAt && i.id < cur.id));
       const items = all.slice(0, limit).map(clone);
@@ -81,12 +81,12 @@ export function memoryItems(): ItemRepository & { _all(): Item[] } {
     async matchMeta(u, words, limit) {
       const ws = words.map((w) => w.toLowerCase()).filter(Boolean);
       if (!ws.length) return [];
-      return [...m.values()].filter((i) => i.userId === u && i.trashedAt === null)
+      return [...m.values()].filter((i) => i.userId === u && i.trashedAt === null && i.status !== 'inbox')
         .map((i) => ({ id: i.id, at: i.createdAt, n: ws.filter((w) => `${i.title}\n${i.fileName}\n${i.tags.join(' ')}\n${i.summaryShort}`.toLowerCase().includes(w)).length }))
         .filter((x) => x.n > 0).sort((a, b) => b.n - a.n || b.at - a.at).slice(0, limit).map((x) => x.id);
     },
     async universeRows(u, cats) {
-      return [...m.values()].filter((i) => i.userId === u && i.trashedAt === null && (!cats || cats.includes(i.categoryId)))
+      return [...m.values()].filter((i) => i.userId === u && i.trashedAt === null && i.status !== 'inbox' && (!cats || cats.includes(i.categoryId)))
         .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
         .map((i) => ({ id: i.id, title: i.title, kind: i.kind, categoryId: i.categoryId, textLength: i.textLength, createdAt: i.createdAt, layout: i.layout ? { ...i.layout } : null }));
     },
@@ -122,7 +122,7 @@ export function memoryCategories(items: ReturnType<typeof memoryItems>): Categor
     },
     async counts(u) {
       const r = new Map<CategoryId, number>();
-      for (const i of items._all()) if (i.userId === u && i.categoryId && i.trashedAt === null) r.set(i.categoryId, (r.get(i.categoryId) ?? 0) + 1);
+      for (const i of items._all()) if (i.userId === u && i.categoryId && i.trashedAt === null && i.status !== 'inbox') r.set(i.categoryId, (r.get(i.categoryId) ?? 0) + 1);
       return r;
     },
     async moveItems(u, from, to) {
@@ -349,5 +349,16 @@ export function memoryAnswers(): AnswerStore {
     async get(u, k) { const a = m.get(k); return a && a.userId === u ? clone(a) : null; },
     async put(a) { m.set(a.key, clone(a)); },
     async deleteByUser(u) { for (const [k, a] of m) if (a.userId === u) m.delete(k); },
+  };
+}
+
+export function memoryInbox(): InboxRepository {
+  const m = new Map<string, InboxEntry>();
+  return {
+    async add(e) { m.set(e.itemId, { ...e }); },
+    async get(u, id) { const e = m.get(id); return e && e.userId === u ? { ...e } : null; },
+    async list(u) { return [...m.values()].filter((e) => e.userId === u).sort((a, b) => b.createdAt - a.createdAt || (a.itemId < b.itemId ? 1 : -1)).map((e) => ({ ...e })); },
+    async setFilePending(u, id, p) { const e = m.get(id); if (e && e.userId === u) e.filePending = p; },
+    async remove(u, id) { const e = m.get(id); if (e && e.userId === u) m.delete(id); },
   };
 }

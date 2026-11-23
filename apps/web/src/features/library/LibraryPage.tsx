@@ -1,5 +1,6 @@
 import type React from 'react';
 import { ShareButton } from '../share/ShareModal';
+import { InboxLink } from '../inbox/InboxPage';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
@@ -71,6 +72,7 @@ export function LibraryPage() {
           <button className="btn" aria-pressed={picking} onClick={() => (picking ? stopPicking() : setPicking(true))}><FormattedMessage id={picking ? 'lib.pick.stop' : 'lib.pick'} /></button>
           {selected && <ShareButton scope="category" targetId={selected.id} label={selected.name} />}
           {selected && <button className="btn" onClick={() => setManage(true)}><FormattedMessage id="lib.manage" /></button>}
+          <InboxLink />
           <Link className="btn ghost" to="/trash"><FormattedMessage id="trash.title" /></Link>
         </div>
       </div>

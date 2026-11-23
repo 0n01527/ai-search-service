@@ -1,5 +1,5 @@
 /** 조립 루트: 구체 어댑터를 아는 유일한 곳 (P3). 설정(env)으로 어댑터를 고른다 */
-import { d1Answers, d1Shares, d1ItemLinks, d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1RunnerPresence, workersAiModel, d1BruteForceIndex, htmlRewriterFetcher, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
+import { d1Inbox, d1Answers, d1Shares, d1ItemLinks, d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1RunnerPresence, workersAiModel, d1BruteForceIndex, htmlRewriterFetcher, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
 import { createQuotaPolicy } from '@dmi/core';
 import type { Embedder, LanguageModel, VectorIndex } from '@dmi/core';
 import { hashEmbedder, rulesModel } from '@dmi/adapters-local';
@@ -76,6 +76,7 @@ export function buildDeps(raw: Record<string, unknown>): Deps {
     links: d1ItemLinks(env.DB),
     shares: d1Shares(env.DB),
     answers: d1Answers(env.DB),
+    inbox: d1Inbox(env.DB),
     presence: d1RunnerPresence(env.DB),
     memberModel: pickMemberModel(env),
     // 로컬 해시 임베딩은 유사도 분포가 낮아 하한을 낮춘다

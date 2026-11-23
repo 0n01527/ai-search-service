@@ -1,5 +1,5 @@
 import { asCategoryId, asChunkId, asItemId, asShareId, asUserId } from '@dmi/core';
-import type { AnswerStore, StoredAnswer, CategoryRepository, ChunkRepository, InviteRepository, ItemRepository, SessionRepository, Share, ShareRepository, UserRepository } from '@dmi/core';
+import type { InboxEntry, InboxRepository, AnswerStore, StoredAnswer, CategoryRepository, ChunkRepository, InviteRepository, ItemRepository, SessionRepository, Share, ShareRepository, UserRepository } from '@dmi/core';
 import { aCategory, aChunk, anItem, aUser } from '@dmi/core/testing';
 
 const A = asUserId('u_a');
@@ -126,6 +126,14 @@ export function itemRepositoryContract(name: string, make: () => Promise<ItemRep
       expect(await r.matchMeta(A, ['%'], 10)).toEqual(['i4']);
       expect(await r.matchMeta(A, [], 10)).toEqual([]);
     });
+    it('받은 자료함(승인 전)은 목록·메타 검색·우주에 안 나온다', async () => {
+      await r.create(anItem({ id: asItemId('ok'), userId: A, title: '소켓 정리' }));
+      await r.create(anItem({ id: asItemId('in'), userId: A, title: '소켓 받은 것', status: 'inbox' }));
+      expect((await r.list(A, {})).items.map((i) => i.id)).toEqual(['ok']);
+      expect(await r.matchMeta(A, ['소켓'], 10)).toEqual(['ok']);
+      expect((await r.universeRows(A)).map((x) => x.id)).toEqual(['ok']);
+      expect((await r.get(A, asItemId('in')))?.status).toBe('inbox');
+    });
     it('우주용 행: 휴지통 제외, 카테고리로 거르고, 좌표만 바꾼다', async () => {
       const c1 = asCategoryId('c1');
       await r.create(anItem({ id: asItemId('i1'), userId: A, title: '가', categoryId: c1, textLength: 900, createdAt: 2 }));
@@ -241,6 +249,24 @@ export function answerStoreContract(name: string, make: () => Promise<AnswerStor
       expect((await s.get(A, 'ans:1'))?.answer).toBe('바뀐 답');
       await s.deleteByUser(A);
       expect(await s.get(A, 'ans:1')).toBeNull();
+    });
+  });
+}
+
+export function inboxRepositoryContract(name: string, make: () => Promise<InboxRepository>) {
+  describe(`InboxRepository 계약: ${name}`, () => {
+    it('추가·조회·목록(최근 것부터)·원본 대기 표시·지우기, 다른 사용자는 못 본다', async () => {
+      const r = await make();
+      const e = (id: string, at: number, u = A): InboxEntry => ({ itemId: asItemId(id), userId: u, shareId: asShareId('s1'), guestName: '민아', note: '과제 자료', needsExtraction: false, filePending: true, createdAt: at });
+      await r.add(e('i1', 1)); await r.add(e('i2', 2)); await r.add(e('b1', 3, B));
+      expect((await r.list(A)).map((x) => x.itemId)).toEqual(['i2', 'i1']);
+      expect(await r.get(B, asItemId('i1'))).toBeNull();
+      await r.setFilePending(A, asItemId('i1'), false);
+      expect(await r.get(A, asItemId('i1'))).toEqual({ ...e('i1', 1), filePending: false });
+      await r.remove(B, asItemId('i1'));
+      expect(await r.get(A, asItemId('i1'))).not.toBeNull();
+      await r.remove(A, asItemId('i1'));
+      expect((await r.list(A)).map((x) => x.itemId)).toEqual(['i2']);
     });
   });
 }

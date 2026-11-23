@@ -34,7 +34,8 @@ export interface User {
 }
 
 export type ItemKind = 'pdf' | 'doc' | 'hwp' | 'ppt' | 'xls' | 'text' | 'img' | 'url' | 'chat' | 'mail' | 'video';
-export type ItemStatus = 'processing' | 'awaiting_extract' | 'awaiting_ai' | 'ready' | 'failed';
+/** inbox: 공유 링크로 받은 자료, 소유자가 승인하기 전 (검색·우주·라이브러리에 안 보임) */
+export type ItemStatus = 'processing' | 'awaiting_extract' | 'awaiting_ai' | 'ready' | 'failed' | 'inbox';
 export type AiProvider = 'runner' | 'workers-ai' | 'rules' | 'fake';
 
 /** 원문 안의 위치: 근거를 보여줄 때 쓴다 */

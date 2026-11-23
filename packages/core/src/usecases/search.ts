@@ -106,7 +106,7 @@ export async function searchItems(d: SearchDeps, user: User, q: string, filters:
   const hint = parsed.categoryHint;
   const kept = fused
     .map((f) => ({ f, item: items.get(f.itemId) }))
-    .filter((x): x is { f: typeof x.f; item: Item } => !!x.item && x.item.trashedAt === null && inScope(x.item))
+    .filter((x): x is { f: typeof x.f; item: Item } => !!x.item && x.item.trashedAt === null && x.item.status !== 'inbox' && inScope(x.item))
     .filter(({ item }) => (!kinds?.length || kinds.includes(item.kind)) && inRange(item, from, to)
       && (!filters.categoryId || item.categoryId === filters.categoryId) && (!filters.tag || item.tags.includes(filters.tag)))
     .map(({ f, item }) => ({ f, item, score: f.score * (hint && item.categoryId === hint ? 1.2 : 1) }))

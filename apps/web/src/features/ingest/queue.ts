@@ -125,42 +125,46 @@ export class IngestQueue {
       const title = src.title ?? text.split('\n')[0]!.slice(0, 60);
       return { meta: { fileName: `${title || 'memo'}.txt`.slice(0, 255), mime: 'text/plain', size: new Blob([text]).size, sha256: await sha256Hex(text), kind, title, textLength: text.length }, chunks, storeOriginal: false };
     }
-    const f = src.file;
-    const bytes = await readBytes(f);
-    const [sha, ex] = await Promise.all([sha256Hex(bytes), this.extractors.extract(bytes, f.name, f.type)]);
-    let kind = kindOf(f.name, f.type);
-    let blocks = ex.blocks;
-    let needsExtraction = ex.needsExtraction;
-    // 이미지와 스캔본 PDF 쪽은 브라우저에서 OCR (P12)
-    if (this.ocr && (kind === 'img' || ex.pageImages?.length)) {
-      onStage('ocr');
-      try {
-        if (kind === 'img') {
-          const r = await this.ocr.recognize(f);
-          blocks = r.text.length >= 2 ? r.text.split(/\n\s*\n/u).map((t) => ({ text: t.trim(), locator: {} })).filter((b) => b.text) : [];
-          needsExtraction = false;
-        } else {
-          const ocred = [];
-          for (const pi of ex.pageImages ?? []) {
-            const r = await this.ocr.recognize(pi.image);
-            if (r.text.trim()) ocred.push({ text: r.text, locator: { page: pi.page } });
-          }
-          blocks = [...blocks, ...ocred].sort((a, b) => (a.locator.page ?? 0) - (b.locator.page ?? 0));
-          needsExtraction = blocks.length === 0;
-        }
-      } catch {
-        needsExtraction = kind !== 'img';
-      }
-    }
-    const chunks = chunkBlocks(blocks).map((c) => ({ text: c.text, locator: c.locator }));
-    if (kind === 'text' && looksLikeKakao(blocks[0]?.text ?? '')) kind = 'chat';
-    const textLength = blocks.reduce((s, b) => s + b.text.length, 0);
-    return {
-      meta: { fileName: f.name.slice(0, 255) || 'file', mime: f.type || 'application/octet-stream', size: f.size, sha256: sha, kind, title: ex.title, textLength, docDate: ex.docDate ?? null, needsExtraction: needsExtraction || (chunks.length === 0 && kind !== 'img') || undefined },
-      chunks,
-      storeOriginal: true,
-    };
+    return prepareFile(this.extractors, this.ocr, src.file, onStage);
   }
+}
+
+/** 파일 하나를 브라우저에서 읽고(추출·OCR) 조각으로 (드롭과 공유 받은 자료함이 같이 쓴다) */
+export async function prepareFile(extractors: Extractors, ocr: Ocr | null, f: File, onStage: (s: Stage) => void = () => {}) {
+  const bytes = await readBytes(f);
+  const [sha, ex] = await Promise.all([sha256Hex(bytes), extractors.extract(bytes, f.name, f.type)]);
+  let kind = kindOf(f.name, f.type);
+  let blocks = ex.blocks;
+  let needsExtraction = ex.needsExtraction;
+  // 이미지와 스캔본 PDF 쪽은 브라우저에서 OCR (P12)
+  if (ocr && (kind === 'img' || ex.pageImages?.length)) {
+    onStage('ocr');
+    try {
+      if (kind === 'img') {
+        const r = await ocr.recognize(f);
+        blocks = r.text.length >= 2 ? r.text.split(/\n\s*\n/u).map((t) => ({ text: t.trim(), locator: {} })).filter((b) => b.text) : [];
+        needsExtraction = false;
+      } else {
+        const ocred = [];
+        for (const pi of ex.pageImages ?? []) {
+          const r = await ocr.recognize(pi.image);
+          if (r.text.trim()) ocred.push({ text: r.text, locator: { page: pi.page } });
+        }
+        blocks = [...blocks, ...ocred].sort((a, b) => (a.locator.page ?? 0) - (b.locator.page ?? 0));
+        needsExtraction = blocks.length === 0;
+      }
+    } catch {
+      needsExtraction = kind !== 'img';
+    }
+  }
+  const chunks = chunkBlocks(blocks).map((c) => ({ text: c.text, locator: c.locator }));
+  if (kind === 'text' && looksLikeKakao(blocks[0]?.text ?? '')) kind = 'chat';
+  const textLength = blocks.reduce((s, b) => s + b.text.length, 0);
+  return {
+    meta: { fileName: f.name.slice(0, 255) || 'file', mime: f.type || 'application/octet-stream', size: f.size, sha256: sha, kind, title: ex.title, textLength, docDate: ex.docDate ?? null, needsExtraction: needsExtraction || (chunks.length === 0 && kind !== 'img') || undefined },
+    chunks,
+    storeOriginal: true,
+  };
 }
 
 export function stageOf(status: string): Stage {

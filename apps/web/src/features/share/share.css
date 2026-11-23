@@ -13,3 +13,8 @@
 .guest-card h3 a::after{content:"";position:absolute;inset:0}
 .guest-card{position:relative}
 .guest-main .detail{margin-top:8px}
+.guest-send{margin:24px 0 0;max-width:640px}
+.guest-send h2{font-size:18px;margin:0 0 6px}
+.gs-rows{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px}
+.gs-rows li{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.gs-rows .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -174,3 +174,23 @@ export interface AnswerStore {
   put(a: StoredAnswer): Promise<void>;
   deleteByUser(userId: UserId): Promise<void>;
 }
+
+/** 받은 자료함 (FR-27) */
+export interface InboxEntry {
+  itemId: ItemId;
+  userId: UserId;
+  shareId: ShareId;
+  guestName: string;
+  note: string;
+  needsExtraction: boolean;
+  /** 원본이 아직 안 올라왔는지 */
+  filePending: boolean;
+  createdAt: number;
+}
+export interface InboxRepository {
+  add(e: InboxEntry): Promise<void>;
+  get(userId: UserId, itemId: ItemId): Promise<InboxEntry | null>;
+  list(userId: UserId): Promise<InboxEntry[]>;
+  setFilePending(userId: UserId, itemId: ItemId, pending: boolean): Promise<void>;
+  remove(userId: UserId, itemId: ItemId): Promise<void>;
+}

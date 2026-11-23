@@ -38,6 +38,7 @@ export const ERROR_CODES = [
   'JOB_CONFLICT', 'CATEGORY_EXISTS', 'FILE_TOO_LARGE', 'STORAGE_QUOTA_EXCEEDED', 'DAILY_UPLOAD_LIMIT', 'TOO_MANY_CHUNKS', 'VECTOR_QUOTA_EXCEEDED',
   'SHARE_MEMBER_NOT_FOUND', 'SHARE_LIMIT', 'SHARE_EXPIRED', 'SHARE_REVOKED', 'SHARE_LOGIN_REQUIRED',
   'AI_DISABLED', 'SERVICE_BUDGET', 'MEMBER_DAILY_LIMIT', 'AI_FAILED',
+  'INBOX_CLOSED', 'INBOX_DAILY_LIMIT', 'INBOX_FULL', 'INBOX_FILE_MISSING',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export interface ApiError { error: { code: string; params?: Record<string, string | number | boolean> } }
@@ -76,7 +77,7 @@ export const itemMeta = z.object({
 export const precheckBody = z.object({ sha256: itemMeta.shape.sha256, size: itemMeta.shape.size, storeOriginal: z.boolean().default(true) });
 export const createItemBody = z.object({ meta: itemMeta, chunks: z.array(chunkInput).max(200), storeOriginal: z.boolean().default(true) });
 export const appendChunksBody = z.object({ start: z.number().int().min(0), chunks: z.array(chunkInput).max(200), total: z.number().int().min(0).optional() });
-export const itemStatus = z.enum(['processing', 'awaiting_extract', 'awaiting_ai', 'ready', 'failed']);
+export const itemStatus = z.enum(['processing', 'awaiting_extract', 'awaiting_ai', 'ready', 'failed', 'inbox']);
 export const itemDto = z.object({
   id: z.string(), kind: itemKind, title: z.string(), fileName: z.string(), mime: z.string(), size: z.number(), status: itemStatus,
   summaryShort: z.string(), summaryLong: z.string(), docType: z.string(), categoryId: z.string().nullable(), tags: z.array(z.string()), docDate: z.string().nullable(),
@@ -186,6 +187,8 @@ export const createShareBody = z.object({
   access: shareAccess,
   emails: z.array(z.string().trim().max(254)).max(20).optional(),
   expires: shareExpiry,
+  /** 받은 사람이 자료를 보낼 수 있게 (카테고리 공유만, FR-27) */
+  canUpload: z.boolean().optional(),
 }).strict();
 export type CreateShareBody = z.infer<typeof createShareBody>;
 export interface ShareDto {
@@ -201,6 +204,7 @@ export interface ShareDto {
   createdAt: number;
   revokedAt: number | null;
   state: 'active' | 'expired' | 'revoked';
+  canUpload: boolean;
 }
 /** 공유로 연 화면의 머리 정보 (Day 34에서 항목 목록·검색이 붙는다) */
 export interface OpenShareDto { scope: 'category' | 'item'; title: string; ownerName: string; access: 'members' | 'link'; expiresAt: number | null; canUpload: boolean; isOwner: boolean }
@@ -235,3 +239,14 @@ export type AnswerJobDto = { status: 'pending' | 'failed' } | Omit<Extract<Answe
 
 /** 고른 항목 다시 분류 (FR-22) */
 export const reclassifyBody = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(100) }).strict();
+
+// ── 받은 자료함 (FR-27) ──
+export const inboxSendBody = z.object({
+  meta: itemMeta,
+  chunks: z.array(chunkInput).max(200),
+  storeOriginal: z.boolean().default(true),
+  guestName: z.string().trim().min(1).max(40),
+  note: z.string().max(200).optional(),
+}).strict();
+export type InboxSendBody = z.infer<typeof inboxSendBody>;
+export interface InboxItemDto { item: ItemDto; guestName: string; note: string; shareTitle: string | null; filePending: boolean; createdAt: number }

@@ -36,15 +36,16 @@ export function ShareModal({ open, onClose, scope, targetId, label }: { open: bo
   const [access, setAccess] = useState<CreateShareBody['access']>('link');
   const [emails, setEmails] = useState('');
   const [expires, setExpires] = useState<CreateShareBody['expires']>('7d');
+  const [canUpload, setCanUpload] = useState(false);
   const [made, setMade] = useState<ShareDto | null>(null);
   const linkRef = useRef<HTMLInputElement>(null);
   const t = (id: string, v?: Record<string, string | number>) => intl.formatMessage({ id }, v);
 
   // 다시 열면 새로 시작
-  useEffect(() => { if (open) { setMade(null); setAccess('link'); setEmails(''); setExpires('7d'); create.reset(); } }, [open]); // 열릴 때만
+  useEffect(() => { if (open) { setMade(null); setAccess('link'); setEmails(''); setExpires('7d'); setCanUpload(false); create.reset(); } }, [open]); // 열릴 때만
 
   const create = useMutation({
-    mutationFn: () => api.shares.create({ scope, targetId, access, expires, ...(access === 'members' ? { emails: emails.split(/[\s,;]+/u).filter(Boolean) } : {}) }),
+    mutationFn: () => api.shares.create({ scope, targetId, access, expires, ...(scope === 'category' && canUpload ? { canUpload: true } : {}), ...(access === 'members' ? { emails: emails.split(/[\s,;]+/u).filter(Boolean) } : {}) }),
     onSuccess: (s) => { setMade(s); void qc.invalidateQueries({ queryKey: ['shares'] }); },
   });
   useEffect(() => { if (made) linkRef.current?.select(); }, [made]);
@@ -79,6 +80,12 @@ export function ShareModal({ open, onClose, scope, targetId, label }: { open: bo
               <option value="never">{t('share.expires.never')}</option>
             </select>
           </div>
+          {scope === 'category' && (
+            <label className="check-row">
+              <input type="checkbox" checked={canUpload} onChange={(e) => setCanUpload(e.target.checked)} />
+              <span><FormattedMessage id="share.canUpload" /><small className="muted"><FormattedMessage id="share.canUpload.hint" /></small></span>
+            </label>
+          )}
           <p className="err" role="alert">{create.isError ? errText(create.error) : ''}</p>
           <p className="ai-note"><FormattedMessage id={access === 'link' ? 'share.note.link' : 'share.note.members'} /></p>
           <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>

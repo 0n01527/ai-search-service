@@ -1,4 +1,4 @@
-import type { AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
+import type { InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
 export interface ApiClient {
@@ -25,6 +25,11 @@ export interface ApiClient {
     listTrash(): Promise<ItemDto[]>;
   };
   /** 요약 답변 (FR-20): 러너에 맡겨졌으면 pending + jobId */
+  inbox: {
+    list(): Promise<InboxItemDto[]>;
+    approve(id: string): Promise<void>;
+    reject(id: string): Promise<void>;
+  };
   reclassify(ids: string[]): Promise<{ queued: number; skipped: number }>;
   answer(b: AnswerBody): Promise<AnswerDto>;
   answerJob(id: string): Promise<AnswerJobDto>;
@@ -48,6 +53,9 @@ export interface ApiClient {
     item(token: string, id: string): Promise<{ item: GuestItemDto; chunks: { id: string; ord: number; text: string; locator: Record<string, string | number> }[] }>;
     search(token: string, q: string): Promise<{ words: string[]; results: GuestSearchHitDto[] }>;
     fileUrl(token: string, id: string, download?: boolean): string;
+    /** 받은 자료함으로 보내기 (게스트, FR-27) */
+    inbox(token: string, b: InboxSendBody): Promise<{ itemId: string | null; needsFile: boolean }>;
+    inboxFile(token: string, itemId: string, file: File): Promise<void>;
   };
   usage(): Promise<UsageSummaryDto>;
   setAiMode(mode: AiModeDto): Promise<AiModeDto>;

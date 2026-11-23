@@ -12,6 +12,7 @@ import { Highlight, HighlightWords } from '../../ui/Highlight';
 import { Thumb } from '../ingest/ItemRow';
 import { formatLocator } from '../search/locator';
 import { Body, Original, PREVIEWABLE } from '../item/ItemPage';
+import { GuestSend } from './GuestSend';
 import './share.css';
 
 /** 공유 화면 공통 틀: 로그인 없이, 읽기 전용 표시, 거절 사유 */
@@ -68,6 +69,7 @@ export function SharePage() {
           <ShareHead title={share.title} owner={share.ownerName} expiresAt={share.expiresAt} isOwner={share.isOwner} />
           <p className="muted" style={{ margin: '0 0 16px' }}><FormattedMessage id="share.guest.categoryLead" /></p>
           <GuestBrowse token={token} />
+          {share.canUpload && <GuestSend token={token} ownerName={share.ownerName} />}
         </section>
       ))}
     </GuestFrame>
@@ -78,7 +80,7 @@ function Kicker({ owner, expiresAt, isOwner }: { owner: string; expiresAt: numbe
   return (
     <>
       {isOwner ? <FormattedMessage id="share.guest.mine" /> : <FormattedMessage id="share.guest.from" values={{ name: owner }} />}
-      {expiresAt && <> · <FormattedMessage id="share.until" values={{ date: <FormattedDate value={expiresAt} month="short" day="numeric" /> }} /></>}
+      {expiresAt && <> · <FormattedMessage id="share.until" values={{ date: <FormattedDate key="d" value={expiresAt} month="short" day="numeric" /> }} /></>}
     </>
   );
 }

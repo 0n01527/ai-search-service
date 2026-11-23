@@ -30,6 +30,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   let current: string | null = opts.signedIn ? 'u_owner' : null;
   const wait = () => new Promise((r) => setTimeout(r, opts.delayMs ?? 0));
   // ── 지식 우주 가짜 데이터: 글자 3개 해시 벡터로 실제와 같은 core 배치 규칙을 돌린다 ──
+  const inboxEntries: { itemId: string; shareId: string; guestName: string; note: string; filePending: boolean; createdAt: number }[] = [];
   const answers = new Map<string, Extract<AnswerDto, { status: 'done' }>>();
   const answerJobs = new Map<string, { at: number; result: Extract<AnswerDto, { status: 'done' }> }>();
   const shares: (ShareDto & { owner: string; token: string; members: string[] })[] = [];
@@ -40,7 +41,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
     void head;
     const s = shares.find((x) => x.token === token)!;
     const ids = s.scope === 'category' ? [s.targetId, ...cats.filter((c) => c.parentId === s.targetId).map((c) => c.id)] : [];
-    return items.filter((i) => i.owner === s.owner && !i.trashedAt && (s.scope === 'item' ? i.id === s.targetId : !!i.categoryId && ids.includes(i.categoryId))).sort((a, b) => b.createdAt - a.createdAt);
+    return items.filter((i) => i.owner === s.owner && !i.trashedAt && i.status !== 'inbox' && (s.scope === 'item' ? i.id === s.targetId : !!i.categoryId && ids.includes(i.categoryId))).sort((a, b) => b.createdAt - a.createdAt);
   };
   const guest = (i: (typeof items)[number]): GuestItemDto => {
     const c = cats.find((x) => x.id === i.categoryId);
@@ -57,7 +58,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   };
   /** 아직 자리가 없는 항목을 실제 서버처럼 비슷한 5개 평균 근처에 놓는다 (같은 카테고리 우선) */
   const layOut = (u: string) => {
-    const live = items.filter((i) => i.owner === u && !i.trashedAt && view(i).status !== 'failed').sort((a, b) => a.createdAt - b.createdAt);
+    const live = items.filter((i) => i.owner === u && !i.trashedAt && i.status !== 'inbox' && view(i).status !== 'failed').sort((a, b) => a.createdAt - b.createdAt);
     const catIndex = new Map(cats.filter((c) => !c.parentId).map((c, k) => [c.id, k]));
     const root = (id: string | null) => { const c = cats.find((x) => x.id === id); return c?.parentId ?? c?.id ?? null; };
     for (const i of live) {
@@ -168,7 +169,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       },
       async appendChunks(id, _start, cs) { await wait(); me(); items.find((i) => i.id === id)?.chunks.push(...cs.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } }))); },
       async uploadFile(id, file) { await wait(); me(); const it = items.find((i) => i.id === id); if (it) it.file = file; },
-      async list(q = {}) { await wait(); const u = me(); return { items: items.filter((i) => i.owner === u && !i.trashedAt).sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit ?? 30).map(view), nextCursor: null }; },
+      async list(q = {}) { await wait(); const u = me(); return { items: items.filter((i) => i.owner === u && !i.trashedAt && i.status !== 'inbox').sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit ?? 30).map(view), nextCursor: null }; },
       async chunks(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return i.chunks.map((c, k) => ({ id: `${id}:${k}`, ord: k, text: c.text, locator: c.locator as Record<string, string | number> })); },
       async related(id) {
         await wait(); const u = me();
@@ -196,6 +197,30 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       async get(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return view(i); },
     },
     /** 가짜 검색: core의 검색어 해석·형광펜을 그대로 쓰고 점수는 낱말 일치로 */
+    inbox: {
+      async list() {
+        await wait(); const u = me();
+        return inboxEntries.flatMap((e) => {
+          const it = items.find((i) => i.id === e.itemId && i.owner === u && i.status === 'inbox');
+          const s = shares.find((x) => x.id === e.shareId);
+          return it ? [{ item: view(it), guestName: e.guestName, note: e.note, shareTitle: s?.targetName ?? null, filePending: e.filePending, createdAt: e.createdAt }] : [];
+        });
+      },
+      async approve(id) {
+        await wait(); const u = me();
+        const it = items.find((i) => i.id === id && i.owner === u && i.status === 'inbox');
+        if (!it) throw new ApiError('not_found', {}, 404);
+        Object.assign(it, { status: 'processing', readyAt: Date.now() + (opts.processMs ?? 4000) });
+        inboxEntries.splice(inboxEntries.findIndex((e) => e.itemId === id), 1);
+      },
+      async reject(id) {
+        await wait(); const u = me();
+        const k = items.findIndex((i) => i.id === id && i.owner === u && i.status === 'inbox');
+        if (k < 0) throw new ApiError('not_found', {}, 404);
+        items.splice(k, 1);
+        inboxEntries.splice(inboxEntries.findIndex((e) => e.itemId === id), 1);
+      },
+    },
     async reclassify(ids) {
       await wait(); const u = me();
       if (!ids.length || ids.length > 100) throw new ApiError('VALIDATION', { field: 'ids' }, 400);
@@ -241,7 +266,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       const p = parseQuery(q.q, { locale: users.find((x) => x.id === u)?.locale ?? 'ko', now: Date.now() });
       const kinds = q.kind ? q.kind.split(',') : p.kinds;
       const from = q.from ?? p.from, to = q.to ?? p.to;
-      const results = items.filter((i) => i.owner === u && !i.trashedAt && (!kinds?.length || kinds.includes(i.kind)) && (from === undefined || i.createdAt >= from) && (to === undefined || i.createdAt <= to))
+      const results = items.filter((i) => i.owner === u && !i.trashedAt && i.status !== 'inbox' && (!kinds?.length || kinds.includes(i.kind)) && (from === undefined || i.createdAt >= from) && (to === undefined || i.createdAt <= to))
         .map((i) => {
           const best = i.chunks.map((c, k) => ({ c, k, s: keywordScoreText(c.text, p.words) })).sort((a, b) => b.s - a.s)[0];
           const title = keywordScoreText(`${i.title} ${i.tags.join(' ')}`, p.words);
@@ -254,10 +279,10 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         }));
       return { parsed: { words: p.words, semantic: p.semantic, from: p.from, to: p.to, kinds: p.kinds }, results, semantic: 'used', tookMs: Date.now() - t0 };
     },
-    async categories() { await wait(); const u = me(); return cats.map((c) => ({ ...c, count: items.filter((i) => i.owner === u && !i.trashedAt && i.categoryId === c.id).length })); },
+    async categories() { await wait(); const u = me(); return cats.map((c) => ({ ...c, count: items.filter((i) => i.owner === u && !i.trashedAt && i.status !== 'inbox' && i.categoryId === c.id).length })); },
     async categoryTree() {
       await wait(); const u = me();
-      const live = items.filter((i) => i.owner === u && !i.trashedAt);
+      const live = items.filter((i) => i.owner === u && !i.trashedAt && i.status !== 'inbox');
       const node = (c: (typeof cats)[number]): CategoryNodeDto => {
         const children = cats.filter((x) => x.parentId === c.id).map(node);
         const count = live.filter((i) => i.categoryId === c.id).length;
@@ -270,7 +295,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
     async library(q) {
       await wait(); const u = me();
       const ids = q.category && q.category !== 'none' ? cats.filter((c) => c.id === q.category || c.parentId === q.category).map((c) => c.id) : null;
-      const all = items.filter((i) => i.owner === u && !i.trashedAt && (q.category === 'none' ? !i.categoryId : !ids || (i.categoryId && ids.includes(i.categoryId)))).sort((a, b) => b.createdAt - a.createdAt);
+      const all = items.filter((i) => i.owner === u && !i.trashedAt && i.status !== 'inbox' && (q.category === 'none' ? !i.categoryId : !ids || (i.categoryId && ids.includes(i.categoryId)))).sort((a, b) => b.createdAt - a.createdAt);
       const start = Number(q.cursor ?? 0);
       const limit = q.limit ?? 40;
       return { items: all.slice(start, start + limit).map(view), nextCursor: start + limit < all.length ? String(start + limit) : null };
@@ -307,7 +332,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
     shares: {
       async create(b) {
         await wait(); const u = me();
-        const target = b.scope === 'item' ? items.find((i) => i.id === b.targetId && i.owner === u && !i.trashedAt) : cats.find((c) => c.id === b.targetId);
+        const target = b.scope === 'item' ? items.find((i) => i.id === b.targetId && i.owner === u && !i.trashedAt && i.status !== 'inbox') : cats.find((c) => c.id === b.targetId);
         if (!target) throw new ApiError('not_found', {}, 404);
         if (shares.filter((s) => s.owner === u && s.state === 'active').length >= 50) throw new ApiError('SHARE_LIMIT', { limit: 50 }, 429);
         const recipients: ShareDto['recipients'] = [];
@@ -323,7 +348,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
         const token = Array.from(crypto.getRandomValues(new Uint8Array(22)), (x) => A[x % 64]).join('');
         const now = Date.now();
-        const s = { owner: u, token, members: recipients.map((r) => r.email), id: `sh_${shares.length + 1}`, path: `/s/${token}`, scope: b.scope, targetId: b.targetId, targetName: 'title' in target ? target.title : target.name, access: b.access, recipients, expiresAt: b.expires === 'never' ? null : now + (b.expires === '7d' ? 7 : 30) * 86_400_000, createdAt: now, revokedAt: null, state: 'active' as const };
+        const s = { owner: u, token, members: recipients.map((r) => r.email), id: `sh_${shares.length + 1}`, path: `/s/${token}`, scope: b.scope, targetId: b.targetId, targetName: 'title' in target ? target.title : target.name, access: b.access, recipients, canUpload: !!b.canUpload && b.scope === 'category', expiresAt: b.expires === 'never' ? null : now + (b.expires === '7d' ? 7 : 30) * 86_400_000, createdAt: now, revokedAt: null, state: 'active' as const };
         shares.unshift(s);
         return shareDto(s);
       },
@@ -342,7 +367,33 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
           if (!s.members.includes(viewer.email)) throw new ApiError('not_found', {}, 404);
         }
         const o = users.find((x) => x.id === s.owner)!;
-        return { scope: s.scope, title: s.targetName ?? '', ownerName: o.displayName, access: s.access, expiresAt: s.expiresAt, canUpload: false, isOwner: viewer?.id === s.owner };
+        return { scope: s.scope, title: s.targetName ?? '', ownerName: o.displayName, access: s.access, expiresAt: s.expiresAt, canUpload: s.canUpload, isOwner: viewer?.id === s.owner };
+      },
+      async inbox(token, b) {
+        await wait();
+        const head = await api.shares.open(token);
+        const s = shares.find((x) => x.token === token)!;
+        if (!head.canUpload) throw new ApiError('INBOX_CLOSED', {}, 403);
+        const n = inboxEntries.filter((e) => e.shareId === s.id && e.createdAt > Date.now() - 86_400_000).length;
+        if (n >= 20) throw new ApiError('INBOX_DAILY_LIMIT', { limit: 20 }, 429);
+        if (b.meta.size > 10 * 1024 * 1024) throw new ApiError('FILE_TOO_LARGE', { maxMB: 10 }, 413);
+        if (items.some((i) => i.owner === s.owner && i.sha256 === b.meta.sha256)) return { itemId: null, needsFile: false };
+        const now = Date.now();
+        const id = `it_${items.length + 1}`;
+        items.push({
+          id, kind: b.meta.kind, title: b.meta.title?.trim() || b.meta.fileName, fileName: b.meta.fileName, mime: b.meta.mime, size: b.meta.size, status: 'inbox', summaryShort: '', summaryLong: '', docType: '',
+          categoryId: s.targetId, tags: [], docDate: b.meta.docDate ?? null, entities: [], memo: '', sourceUrl: null, hasFile: b.storeOriginal, aiProvider: null, createdAt: now, updatedAt: now, trashedAt: null,
+          owner: s.owner, sha256: b.meta.sha256, readyAt: Infinity, chunks: b.chunks.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } })),
+        } as (typeof items)[number]);
+        inboxEntries.unshift({ itemId: id, shareId: s.id, guestName: b.guestName, note: b.note ?? '', filePending: b.storeOriginal, createdAt: now });
+        return { itemId: id, needsFile: b.storeOriginal };
+      },
+      async inboxFile(token, id, file) {
+        await wait();
+        const e = inboxEntries.find((x) => x.itemId === id && shares.find((s) => s.id === x.shareId)?.token === token);
+        const it = items.find((i) => i.id === id);
+        if (!e || !it || !e.filePending) throw new ApiError('not_found', {}, 404);
+        it.file = file; e.filePending = false;
       },
       async items(token, cursor) {
         const live = await sharedItems(token);

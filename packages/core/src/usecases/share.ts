@@ -58,6 +58,7 @@ async function targetOf(d: Pick<ShareDeps, 'items' | 'categories'>, ownerId: Use
  */
 export async function createShare(d: ShareDeps, user: User, input: { scope: ShareScope; targetId: string; access: ShareAccess; emails?: string[]; expires: ShareExpiry; canUpload?: boolean }): Promise<Result<ShareView>> {
   const now = d.clock.now();
+  if (input.canUpload && input.scope !== 'category') return err('VALIDATION', { field: 'canUpload' });
   const target = await targetOf(d, user.id, input.scope, input.targetId);
   if (!target) return err('not_found');
   const mine = await d.shares.listByOwner(user.id);

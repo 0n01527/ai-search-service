@@ -1,6 +1,6 @@
 import { asCategoryId, asChunkId, asItemId, asJobId, asShareId, asUserId, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
 import type {
-  AnswerStore, StoredAnswer, BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, CategoryId, DailyCounters, DailyField, Item, ItemKind, ItemLinks, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Share, ShareRepository, UsageLedger,
+  InboxEntry, InboxRepository, AnswerStore, StoredAnswer, BlobStorage, Category, CategoryRepository, Chunk, ChunkRepository, CategoryId, DailyCounters, DailyField, Item, ItemKind, ItemLinks, ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Share, ShareRepository, UsageLedger,
 } from '@dmi/core';
 
 type Row = Record<string, unknown>;
@@ -70,6 +70,8 @@ export function d1Items(db: D1Database): ItemRepository {
       const where = ['user_id = ?'];
       const args: unknown[] = [u];
       where.push(q.trashed ? 'trashed_at IS NOT NULL' : 'trashed_at IS NULL');
+      // 받은 자료함은 승인 전까지 목록에 안 나온다 (FR-27)
+      where.push("status != 'inbox'");
       if (q.categoryId === null) where.push('category_id IS NULL');
       else if (q.categoryId !== undefined) { where.push('category_id = ?'); args.push(q.categoryId); }
       if (q.categoryIds) { if (!q.categoryIds.length) return { items: [], nextCursor: null }; where.push(`category_id IN (${marks(q.categoryIds.length)})`); args.push(...q.categoryIds); }
@@ -95,14 +97,14 @@ export function d1Items(db: D1Database): ItemRepository {
       const esc = (w: string) => `%${w.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
       const hay = "LOWER(title || ' ' || file_name || ' ' || tags || ' ' || summary_short)";
       const score = ws.map(() => `(CASE WHEN ${hay} LIKE ? ESCAPE '\\' THEN 1 ELSE 0 END)`).join(' + ');
-      const { results } = await db.prepare(`SELECT id, (${score}) AS n FROM items WHERE user_id = ? AND trashed_at IS NULL AND (${score}) > 0 ORDER BY n DESC, created_at DESC LIMIT ?`)
+      const { results } = await db.prepare(`SELECT id, (${score}) AS n FROM items WHERE user_id = ? AND trashed_at IS NULL AND status != 'inbox' AND (${score}) > 0 ORDER BY n DESC, created_at DESC LIMIT ?`)
         .bind(...ws.map(esc), u, ...ws.map(esc), limit).all<{ id: string }>();
       return results.map((r) => asItemId(r.id));
     },
     async universeRows(u, cats) {
       const named = cats?.filter((c): c is CategoryId => c !== null) ?? [];
       const filter = !cats ? '' : `AND (${[named.length ? `category_id IN (${named.map(() => '?').join(',')})` : '', cats.includes(null) ? 'category_id IS NULL' : ''].filter(Boolean).join(' OR ') || '0'})`;
-      const { results } = await db.prepare(`SELECT id, title, kind, category_id, text_length, created_at, x, y, z, x2, y2 FROM items WHERE user_id = ? AND trashed_at IS NULL ${filter} ORDER BY created_at, id`)
+      const { results } = await db.prepare(`SELECT id, title, kind, category_id, text_length, created_at, x, y, z, x2, y2 FROM items WHERE user_id = ? AND trashed_at IS NULL AND status != 'inbox' ${filter} ORDER BY created_at, id`)
         .bind(u, ...named).all<Row>();
       return results.map((r) => ({ id: asItemId(String(r.id)), title: String(r.title), kind: r.kind as ItemKind, categoryId: r.category_id ? asCategoryId(String(r.category_id)) : null, textLength: Number(r.text_length), createdAt: Number(r.created_at), layout: r.x === null || r.x === undefined ? null : { x: Number(r.x), y: Number(r.y), z: Number(r.z), x2: Number(r.x2), y2: Number(r.y2) } }));
     },
@@ -206,7 +208,7 @@ export function d1Categories(db: D1Database): CategoryRepository {
       ]);
     },
     async counts(u) {
-      const { results } = await db.prepare('SELECT category_id AS id, COUNT(*) AS c FROM items WHERE user_id = ? AND category_id IS NOT NULL AND trashed_at IS NULL GROUP BY category_id').bind(u).all<Row>();
+      const { results } = await db.prepare('SELECT category_id AS id, COUNT(*) AS c FROM items WHERE user_id = ? AND category_id IS NOT NULL AND trashed_at IS NULL AND status != \'inbox\' GROUP BY category_id').bind(u).all<Row>();
       return new Map(results.map((r) => [asCategoryId(String(r.id)), Number(r.c)]));
     },
     async moveItems(u, from, to) {
@@ -363,5 +365,19 @@ export function d1Answers(db: D1Database): AnswerStore {
         .bind(a.key, a.userId, a.answer, JSON.stringify(a.citations), JSON.stringify(a.chunkIds), a.locale, a.provider, a.model, a.inputTokens, a.outputTokens, a.createdAt).run();
     },
     async deleteByUser(u) { await db.prepare('DELETE FROM answers WHERE user_id = ?').bind(u).run(); },
+  };
+}
+
+export function d1Inbox(db: D1Database): InboxRepository {
+  const from = (r: Row): InboxEntry => ({ itemId: asItemId(String(r.item_id)), userId: asUserId(String(r.user_id)), shareId: asShareId(String(r.share_id)), guestName: String(r.guest_name), note: String(r.note), needsExtraction: Number(r.needs_extraction) === 1, filePending: Number(r.file_pending) === 1, createdAt: Number(r.created_at) });
+  return {
+    async add(e) {
+      await db.prepare('INSERT INTO inbox (item_id, user_id, share_id, guest_name, note, needs_extraction, file_pending, created_at) VALUES (?,?,?,?,?,?,?,?)')
+        .bind(e.itemId, e.userId, e.shareId, e.guestName, e.note, e.needsExtraction ? 1 : 0, e.filePending ? 1 : 0, e.createdAt).run();
+    },
+    async get(u, id) { const r = await db.prepare('SELECT * FROM inbox WHERE user_id = ? AND item_id = ?').bind(u, id).first<Row>(); return r ? from(r) : null; },
+    async list(u) { const { results } = await db.prepare('SELECT * FROM inbox WHERE user_id = ? ORDER BY created_at DESC, item_id DESC LIMIT 200').bind(u).all<Row>(); return results.map(from); },
+    async setFilePending(u, id, p) { await db.prepare('UPDATE inbox SET file_pending = ? WHERE user_id = ? AND item_id = ?').bind(p ? 1 : 0, u, id).run(); },
+    async remove(u, id) { await db.prepare('DELETE FROM inbox WHERE user_id = ? AND item_id = ?').bind(u, id).run(); },
   };
 }

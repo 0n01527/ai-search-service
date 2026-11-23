@@ -1,4 +1,4 @@
-import type { AnswerDto, AnswerJobDto, OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
+import type { InboxItemDto, AnswerDto, AnswerJobDto, OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -44,6 +44,11 @@ export function httpApiClient(base = ''): ApiClient {
       listTrash: async () => (await call<{ items: ItemDto[] }>('/api/items?trashed=1&limit=100')).items,
       fileUrl: (id, download) => `${base}/api/items/${encodeURIComponent(id)}/file${download ? '?download=1' : ''}`,
     },
+    inbox: {
+      list: async () => (await call<{ items: InboxItemDto[] }>('/api/inbox')).items,
+      approve: async (id) => { await call<void>(`/api/inbox/${encodeURIComponent(id)}/approve`, { method: 'POST' }); },
+      reject: async (id) => { await call<void>(`/api/inbox/${encodeURIComponent(id)}/reject`, { method: 'POST' }); },
+    },
     reclassify: (ids) => call('/api/items/reclassify', { method: 'POST', body: JSON.stringify({ ids }) }),
     answer: (b) => call<AnswerDto>('/api/answer', { method: 'POST', body: JSON.stringify(b) }),
     answerJob: (id) => call<AnswerJobDto>(`/api/jobs/${encodeURIComponent(id)}`),
@@ -67,6 +72,8 @@ export function httpApiClient(base = ''): ApiClient {
       items: (token, cursor) => call(`/api/s/${encodeURIComponent(token)}/items${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
       item: (token, id) => call(`/api/s/${encodeURIComponent(token)}/items/${encodeURIComponent(id)}`),
       search: (token, q) => call(`/api/s/${encodeURIComponent(token)}/search?q=${encodeURIComponent(q)}`),
+      inbox: (token, b) => call(`/api/s/${encodeURIComponent(token)}/inbox`, { method: 'POST', body: JSON.stringify(b) }),
+      inboxFile: async (token, id, file) => { await call<void>(`/api/s/${encodeURIComponent(token)}/inbox/${encodeURIComponent(id)}/file`, { method: 'PUT', body: file, headers: { 'content-type': file.type || 'application/octet-stream' } }); },
       fileUrl: (token, id, download) => `${base}/api/s/${encodeURIComponent(token)}/items/${encodeURIComponent(id)}/file${download ? '?download=1' : ''}`,
     },
     library: (q) => {

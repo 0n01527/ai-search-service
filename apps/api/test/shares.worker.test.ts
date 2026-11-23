@@ -112,3 +112,37 @@ describe('공유로 열기: 범위 밖 항목은 어디서도 안 보인다 (FR-
     expect((await call(`/api/s/${token}/search?q=x`)).status).toBe(410);
   });
 });
+
+describe('받은 자료함 API (FR-27)', () => {
+  let token = '';
+  beforeAll(async () => {
+    const it = (await call('/api/items', { cookie: owner, body: { meta: { fileName: 'net.txt', mime: 'text/plain', size: 3, sha256: '9'.repeat(64), kind: 'text', textLength: 3 }, chunks: [{ text: '네트워크' }], storeOriginal: false } })).json.item.id;
+    const cat = (await call(`/api/items/${it}`, { method: 'PATCH', cookie: owner, body: { newCategory: '받는곳' } })).json.item.categoryId;
+    const s = await call('/api/shares', { cookie: owner, body: { scope: 'category', targetId: cat, access: 'link', expires: '7d', canUpload: true } });
+    expect(s.json.share.canUpload).toBe(true);
+    token = s.json.share.path.slice(3);
+  });
+  it('게스트가 보내면 승인 전엔 검색에 없고, 원본도 받고, 승인하면 처리 작업이 생긴다', async () => {
+    const body = { meta: { fileName: 'hw.txt', mime: 'text/plain', size: 5, sha256: '8'.repeat(64), kind: 'text', textLength: 12 }, chunks: [{ text: '게스트가 보낸 멀티캐스트 과제' }], storeOriginal: true, guestName: '민아', note: '과제' };
+    const r = await call(`/api/s/${token}/inbox`, { body });
+    expect(r.status).toBe(201);
+    const id = r.json.itemId;
+    const put = await SELF.fetch(`${BASE}/api/s/${token}/inbox/${id}/file`, { method: 'PUT', headers: { 'content-type': 'text/plain', 'content-length': '5', 'x-dmi-csrf': '1' }, body: 'hello' });
+    expect(put.status).toBe(204);
+    expect((await call(`/api/search?q=${encodeURIComponent('멀티캐스트')}`, { cookie: owner })).json.results).toEqual([]);
+    const box = await call('/api/inbox', { cookie: owner });
+    expect(box.json.items.map((x: { item: { id: string }; guestName: string; filePending: boolean }) => [x.item.id, x.guestName, x.filePending])).toEqual([[id, '민아', false]]);
+    expect((await call('/api/inbox', { cookie: mina })).json.items).toEqual([]);
+    expect((await call(`/api/inbox/${id}/approve`, { method: 'POST', cookie: mina })).status).toBe(404);
+    expect((await call(`/api/inbox/${id}/approve`, { method: 'POST', cookie: owner })).status).toBe(204);
+    expect((await call(`/api/items/${id}`, { cookie: owner })).json.item.status).not.toBe('inbox');
+    expect((await call('/api/inbox', { cookie: owner })).json.items).toEqual([]);
+  });
+  it('보내기를 켜지 않은 링크·이름 없는 본문은 거절', async () => {
+    const plain = await call('/api/shares', { cookie: owner, body: { scope: 'item', targetId: itemId, access: 'link', expires: '7d' } });
+    const t2 = plain.json.share.path.slice(3);
+    const body = { meta: { fileName: 'x.txt', mime: 'text/plain', size: 1, sha256: '7'.repeat(64), kind: 'text', textLength: 1 }, chunks: [], storeOriginal: false, guestName: '민아' };
+    expect((await call(`/api/s/${t2}/inbox`, { body })).json.error.code).toBe('INBOX_CLOSED');
+    expect((await call(`/api/s/${token}/inbox`, { body: { ...body, guestName: '' } })).status).toBe(400);
+  });
+});

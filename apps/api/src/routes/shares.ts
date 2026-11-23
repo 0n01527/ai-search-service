@@ -1,18 +1,18 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { asItemId, createShare, getShareItem, listShareItems, resolveShare, revokeShare, searchItems, asShareId, listShares } from '@dmi/core';
+import { approveInbox, attachInboxFile, listInbox, rejectInbox, sendToInbox, asItemId, createShare, getShareItem, listShareItems, resolveShare, revokeShare, searchItems, asShareId, listShares } from '@dmi/core';
 import type { Category, Item, OpenedShare, ShareView } from '@dmi/core';
-import { createShareBody } from '@dmi/api-contract';
-import type { GuestItemDto, GuestSearchHitDto, OpenShareDto, ShareDto } from '@dmi/api-contract';
+import { createShareBody, inboxSendBody } from '@dmi/api-contract';
+import type { InboxItemDto, GuestItemDto, GuestSearchHitDto, OpenShareDto, ShareDto } from '@dmi/api-contract';
 import type { AppEnv } from '../env';
 import { body, fail } from '../http';
 import { requireUser } from '../session';
-import { fileResponse } from './items';
+import { fileResponse, toItemDto } from './items';
 
 export const toShareDto = (v: ShareView): ShareDto => ({
   id: v.share.id, path: `/s/${v.share.token}`, scope: v.share.scope, targetId: v.share.targetId, targetName: v.targetName, access: v.share.access,
   recipients: v.recipients.map((r) => ({ email: r.email, displayName: r.displayName })),
-  expiresAt: v.share.expiresAt, createdAt: v.share.createdAt, revokedAt: v.share.revokedAt, state: v.state,
+  expiresAt: v.share.expiresAt, createdAt: v.share.createdAt, revokedAt: v.share.revokedAt, state: v.state, canUpload: v.share.canUpload,
 });
 
 /** 공유 링크 만들기·목록·회수 (FR-26) */
@@ -86,6 +86,19 @@ export const openShareRoutes = new Hono<AppEnv>()
     // 회수하면 바로 못 받게 캐시하지 않는다
     return fileResponse(it, blob, { download: c.req.query('download') === '1', cache: 'no-store' });
   })
+  .post('/s/:token/inbox', async (c) => {
+    const b = await body(c, inboxSendBody);
+    if (!b.ok) return b.res;
+    const r = await sendToInbox(c.get('deps'), c.req.param('token'), c.get('user') ?? null, b.data);
+    return r.ok ? c.json(r.value, 201) : fail(c, r.error);
+  })
+  .put('/s/:token/inbox/:id/file', async (c) => {
+    const size = Number(c.req.header('content-length') ?? NaN);
+    const stream = c.req.raw.body;
+    if (!Number.isFinite(size) || !stream) return fail(c, { code: 'VALIDATION', params: { field: 'body' } });
+    const r = await attachInboxFile(c.get('deps'), c.req.param('token'), c.get('user') ?? null, asItemId(c.req.param('id')), { body: stream, size });
+    return r.ok ? c.body(null, 204) : fail(c, r.error);
+  })
   .get('/s/:token/search', async (c) => {
     const r = await opened(c);
     if (!r.ok) return r.res;
@@ -101,4 +114,22 @@ export const openShareRoutes = new Hono<AppEnv>()
     const [res, cats] = await Promise.all([searchItems(d, r.o.owner, q, { scope }, locale), d.categories.list(r.o.owner.id)]);
     const results: GuestSearchHitDto[] = res.hits.map((h) => ({ item: guestItem(h.item, cats), evidence: h.evidence }));
     return c.json({ words: res.parsed.words, results });
+  });
+
+/** 소유자의 받은 자료함 (FR-27) */
+export const inboxRoutes = new Hono<AppEnv>()
+  .use('/inbox', requireUser).use('/inbox/*', requireUser)
+  .get('/inbox', async (c) => {
+    const list = await listInbox(c.get('deps'), c.get('user')!);
+    const items: InboxItemDto[] = list.map((v) => ({ item: toItemDto(v.item), guestName: v.entry.guestName, note: v.entry.note, shareTitle: v.shareTitle, filePending: v.entry.filePending, createdAt: v.entry.createdAt }));
+    return c.json({ items });
+  })
+  .post('/inbox/:id/approve', async (c) => {
+    const r = await approveInbox(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')));
+    if (!r.ok) return fail(c, r.error);
+    return c.body(null, 204);
+  })
+  .post('/inbox/:id/reject', async (c) => {
+    const r = await rejectInbox(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')));
+    return r.ok ? c.body(null, 204) : fail(c, r.error);
   });
