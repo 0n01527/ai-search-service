@@ -42,6 +42,11 @@ function itemCols(p: Partial<Item>): [string, unknown][] {
 
 export function d1Items(db: D1Database): ItemRepository {
   return {
+    async removeUser(u) { await db.prepare('DELETE FROM items WHERE user_id = ?').bind(u).run(); },
+    async blobKeys(u, after, limit) {
+      const { results } = await db.prepare('SELECT blob_key FROM items WHERE user_id = ? AND blob_key IS NOT NULL AND blob_key > ? ORDER BY blob_key LIMIT ?').bind(u, after, limit).all<{ blob_key: string }>();
+      return results.map((r) => r.blob_key);
+    },
     async create(i) {
       const cols = [['id', i.id], ['user_id', i.userId], ...itemCols(i)];
       await db.prepare(`INSERT INTO items (${cols.map((c) => c[0]).join(',')}) VALUES (${marks(cols.length)})`).bind(...cols.map((c) => c[1])).run();
@@ -134,6 +139,7 @@ const chunkFrom = (r: Row): Chunk => ({ id: asChunkId(String(r.id)), itemId: asI
 
 export function d1Chunks(db: D1Database): ChunkRepository {
   return {
+    async removeUser(u) { await db.prepare('DELETE FROM chunks WHERE user_id = ?').bind(u).run(); },  // chunks_fts는 트리거가 함께 지운다
     async insertMany(cs) {
       // 조각마다 6개 바인딩: 한 문장에 15개씩, 한 번의 batch로
       const stmts = chunked(cs, 15).map((part) =>
@@ -162,6 +168,8 @@ export function d1Chunks(db: D1Database): ChunkRepository {
 export function d1KeywordIndex(db: D1Database, opts: { candidates?: number } = {}): KeywordIndex {
   const cap = opts.candidates ?? 300;
   return {
+    // 키워드 색인은 chunks의 FTS 트리거라 조각을 지우면 같이 지워진다
+    async removeUser(u) { await db.prepare('DELETE FROM chunks WHERE user_id = ?').bind(u).run(); },
     async index(u, cs) {
       const stmts = chunked(cs, 15).map((part) =>
         db.prepare(`INSERT OR IGNORE INTO chunks (id, item_id, user_id, ord, text, locator) VALUES ${part.map(() => '(?,?,?,0,?,\'{}\')').join(',')}`)
@@ -202,6 +210,7 @@ const catFrom = (r: Row): Category => ({ id: asCategoryId(String(r.id)), userId:
 
 export function d1Categories(db: D1Database): CategoryRepository {
   return {
+    async removeUser(u) { await db.prepare('DELETE FROM categories WHERE user_id = ?').bind(u).run(); },
     async list(u) { const { results } = await db.prepare('SELECT * FROM categories WHERE user_id = ? ORDER BY created_at, name').bind(u).all<Row>(); return results.map(catFrom); },
     async create(c) { await db.prepare('INSERT INTO categories (id, user_id, name, parent_id, color, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(c.id, c.userId, c.name, c.parentId, c.color, c.createdAt).run(); },
     async rename(u, id, name) { await db.prepare('UPDATE categories SET name = ? WHERE user_id = ? AND id = ?').bind(name, u, id).run(); },
@@ -235,6 +244,10 @@ export function d1Jobs(db: D1Database): JobQueue {
     return (r.meta.changes ?? 0) > 0;
   };
   return {
+    async removeUser(u, except) {
+      if (except) await db.prepare('DELETE FROM jobs WHERE user_id = ? AND id <> ?').bind(u, except).run();
+      else await db.prepare('DELETE FROM jobs WHERE user_id = ?').bind(u).run();
+    },
     async enqueue(x) {
       await db.prepare('INSERT INTO jobs (id, user_id, item_id, kind, status, attempts, run_after, lease_until, leased_by, payload, error, version, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
         .bind(x.id, x.userId, x.itemId, x.kind, x.status, x.attempts, x.runAfter, x.leaseUntil, x.leasedBy, JSON.stringify(x.payload), x.error, x.version, x.createdAt).run();
@@ -275,6 +288,7 @@ export function d1Jobs(db: D1Database): JobQueue {
 
 export function d1Usage(db: D1Database): UsageLedger {
   return {
+    async removeUser(u) { await db.prepare('DELETE FROM ai_usage WHERE user_id = ?').bind(u).run(); },
     async record(r) {
       await db.prepare('INSERT INTO ai_usage (user_id, provider, model, purpose, input_tokens, output_tokens, neurons, ms, day, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
         .bind(r.userId, r.provider, r.model, r.purpose, r.inputTokens, r.outputTokens, r.neurons, r.ms, utcDay(r.at), r.at).run();
@@ -297,6 +311,7 @@ const FIELD_COL: Record<DailyField, string> = { neurons: 'neurons', aiCalls: 'ai
 const dailyFrom = (r: Row | null | undefined) => Object.fromEntries((Object.entries(FIELD_COL) as [DailyField, string][]).map(([f, c]) => [f, Number(r?.[c] ?? 0)])) as Record<DailyField, number>;
 export function d1DailyCounters(db: D1Database): DailyCounters {
   return {
+    async removeUser(u) { await db.prepare('DELETE FROM usage_daily WHERE user_id = ?').bind(u).run(); },
     async add(day, u, inc) {
       const fs = (Object.entries(inc) as [DailyField, number][]).filter(([, v]) => v);
       if (!fs.length) return;
@@ -330,6 +345,7 @@ export function kvBlobs(kv: KVNamespace): BlobStorage {
 
 export function d1ItemLinks(db: D1Database): ItemLinks {
   return {
+    async removeUser(u) { await db.prepare('DELETE FROM item_links WHERE user_id = ?').bind(u).run(); },
     async set(u, it, links) {
       await db.batch([
         db.prepare('DELETE FROM item_links WHERE user_id = ? AND item_id = ?').bind(u, it),
@@ -351,6 +367,10 @@ const shareFrom = (r: Row): Share => ({
 });
 export function d1Shares(db: D1Database): ShareRepository {
   return {
+    async removeMember(u) {
+      await db.prepare(`UPDATE shares SET member_ids = (SELECT COALESCE(json_group_array(value), '[]') FROM json_each(shares.member_ids) WHERE value <> ?1)
+        WHERE EXISTS (SELECT 1 FROM json_each(shares.member_ids) WHERE value = ?1)`).bind(u).run();
+    },
     async create(s) {
       await db.prepare('INSERT INTO shares (id, token, owner_id, scope, target_id, access, member_ids, can_upload, expires_at, created_at, revoked_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
         .bind(s.id, s.token, s.ownerId, s.scope, s.targetId, s.access, JSON.stringify(s.memberIds), s.canUpload ? 1 : 0, s.expiresAt, s.createdAt, s.revokedAt).run();
@@ -381,6 +401,7 @@ export function d1Answers(db: D1Database): AnswerStore {
 export function d1Inbox(db: D1Database): InboxRepository {
   const from = (r: Row): InboxEntry => ({ itemId: asItemId(String(r.item_id)), userId: asUserId(String(r.user_id)), shareId: asShareId(String(r.share_id)), guestName: String(r.guest_name), note: String(r.note), needsExtraction: Number(r.needs_extraction) === 1, filePending: Number(r.file_pending) === 1, createdAt: Number(r.created_at) });
   return {
+    async removeUser(u) { await db.prepare('DELETE FROM inbox WHERE user_id = ?').bind(u).run(); },
     async add(e) {
       await db.prepare('INSERT INTO inbox (item_id, user_id, share_id, guest_name, note, needs_extraction, file_pending, created_at) VALUES (?,?,?,?,?,?,?,?)')
         .bind(e.itemId, e.userId, e.shareId, e.guestName, e.note, e.needsExtraction ? 1 : 0, e.filePending ? 1 : 0, e.createdAt).run();
@@ -395,6 +416,7 @@ export function d1Inbox(db: D1Database): InboxRepository {
 export function d1Comments(db: D1Database): CommentRepository {
   const from = (r: Row): Comment => ({ id: String(r.id), userId: asUserId(String(r.user_id)), itemId: asItemId(String(r.item_id)), authorKind: r.author_kind as Comment['authorKind'], authorName: String(r.author_name), authorUserId: r.author_user_id ? asUserId(String(r.author_user_id)) : null, shareId: r.share_id ? asShareId(String(r.share_id)) : null, body: String(r.body), createdAt: Number(r.created_at) });
   return {
+    async removeUser(u) { await db.prepare('DELETE FROM comments WHERE user_id = ?1 OR author_user_id = ?1').bind(u).run(); },
     async add(c) {
       await db.prepare('INSERT INTO comments (id, user_id, item_id, author_kind, author_name, author_user_id, share_id, body, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
         .bind(c.id, c.userId, c.itemId, c.authorKind, c.authorName, c.authorUserId, c.shareId, c.body, c.createdAt).run();

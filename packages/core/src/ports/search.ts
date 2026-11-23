@@ -10,6 +10,8 @@ export interface KeywordIndex {
   index(userId: UserId, chunks: { id: ChunkId; itemId: ItemId; text: string }[]): Promise<void>;
   remove(userId: UserId, itemId: ItemId): Promise<void>;
   search(userId: UserId, words: string[], limit: number): Promise<KeywordHit[]>;
+  /** 탈퇴 (Day 47): 그 사용자의 것을 모두 지운다 */
+  removeUser(userId: UserId): Promise<void>;
 }
 
 /** 벡터 색인 포트. 사용자별 namespace로 나뉜다 (P9) */
@@ -47,4 +49,6 @@ export interface ItemLinks {
   set(userId: UserId, itemId: ItemId, links: { otherId: ItemId; score: number }[]): Promise<void>;
   list(userId: UserId): Promise<ItemLink[]>;
   removeItem(userId: UserId, itemId: ItemId): Promise<void>;
+  /** 탈퇴 (Day 47): 그 사용자의 것을 모두 지운다 */
+  removeUser(userId: UserId): Promise<void>;
 }

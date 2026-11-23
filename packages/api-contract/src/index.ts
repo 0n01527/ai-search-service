@@ -14,6 +14,8 @@ export const signupBody = z.object({
 export const loginBody = z.object({ email: z.string().trim().max(254), password: z.string().max(200) });
 export const patchMeBody = z.object({ displayName: z.string().max(40).optional(), locale: locale.optional() }).strict();
 export const changePasswordBody = z.object({ current: z.string().max(200), next: z.string().max(200) });
+/** 탈퇴: 되돌릴 수 없어서 비밀번호와 이메일을 다시 받는다 */
+export const deleteAccountBody = z.object({ password: z.string().max(200), email: z.string().max(320) }).strict();
 
 export const publicUser = z.object({
   id: z.string(),
@@ -39,6 +41,7 @@ export const ERROR_CODES = [
   'SHARE_MEMBER_NOT_FOUND', 'SHARE_LIMIT', 'SHARE_EXPIRED', 'SHARE_REVOKED', 'SHARE_LOGIN_REQUIRED',
   'AI_DISABLED', 'SERVICE_BUDGET', 'MEMBER_DAILY_LIMIT', 'AI_FAILED',
   'INBOX_CLOSED', 'INBOX_DAILY_LIMIT', 'INBOX_FULL', 'INBOX_FILE_MISSING',
+  'WRONG_PASSWORD', 'OWNER_CANNOT_LEAVE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export interface ApiError { error: { code: string; params?: Record<string, string | number | boolean> } }

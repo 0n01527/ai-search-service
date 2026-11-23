@@ -27,6 +27,8 @@ export function httpApiClient(base = ''): ApiClient {
     async login(email, password) { return (await call<{ user: Awaited<ReturnType<ApiClient['login']>> }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })).user; },
     async signup(b) { return (await call<{ user: Awaited<ReturnType<ApiClient['login']>> }>('/api/auth/signup', { method: 'POST', body: JSON.stringify(b) })).user; },
     async logout() { await call<void>('/api/auth/logout', { method: 'POST' }); },
+    async changePassword(current, next) { await call<void>('/api/me/password', { method: 'POST', body: JSON.stringify({ current, next }) }); },
+    deleteAccount: (b) => call<{ finished: boolean }>('/api/me/delete', { method: 'POST', body: JSON.stringify(b) }),
     async patchMe(b) { return (await call<{ user: Awaited<ReturnType<ApiClient['login']>> }>('/api/me', { method: 'PATCH', body: JSON.stringify(b) })).user; },
     items: {
       precheck: (a) => call('/api/items/precheck', { method: 'POST', body: JSON.stringify(a) }),

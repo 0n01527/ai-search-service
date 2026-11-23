@@ -7,6 +7,10 @@ export interface ApiClient {
   signup(b: SignupBody): Promise<PublicUserDto>;
   logout(): Promise<void>;
   patchMe(b: PatchMeBody): Promise<PublicUserDto>;
+  /** 다른 기기의 로그인은 끊기고 이 기기는 그대로 */
+  changePassword(current: string, next: string): Promise<void>;
+  /** 탈퇴 (FR-37). 되돌릴 수 없다 */
+  deleteAccount(b: { password: string; email: string }): Promise<{ finished: boolean }>;
   items: {
     precheck(a: { sha256: string; size: number; storeOriginal: boolean }): Promise<{ duplicate: ItemDto | null; error: { code: string; params?: Record<string, string | number | boolean> } | null }>;
     create(a: { meta: ItemMetaDto; chunks: ChunkInputDto[]; storeOriginal: boolean }): Promise<{ item: ItemDto; duplicate: boolean; needsFile: boolean }>;

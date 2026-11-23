@@ -142,8 +142,9 @@ export async function updateMe(d: Pick<AuthDeps, 'users'>, user: User, patch: { 
 }
 
 export async function changePassword(d: Pick<AuthDeps, 'users' | 'passwords' | 'sessions' | 'hasher'>, user: User, a: { current: string; next: string; token: string }): Promise<Result<true>> {
+  // 로그인 실패(401)와 달리 세션은 그대로라 403: 화면이 로그아웃으로 오해하지 않게
   const v = await d.passwords.verify(a.current, user.passwordHash);
-  if (!v.ok) return err('INVALID_CREDENTIALS');
+  if (!v.ok) return err('WRONG_PASSWORD');
   const pw = checkPassword(a.next);
   if (!pw.ok) return pw;
   await d.users.update(user.id, { passwordHash: await d.passwords.hash(a.next) });

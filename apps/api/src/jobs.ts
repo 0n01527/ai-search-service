@@ -1,4 +1,4 @@
-import { asJobId, getAiMode, LIMITS, processUrlJob, purgeOldTrash, runClassifyJob, runEmbedJob } from '@dmi/core';
+import { asJobId, getAiMode, LIMITS, processUrlJob, purgeOldTrash, runClassifyJob, runEmbedJob, runPurgeJob } from '@dmi/core';
 import type { ItemId, Job, JobKind, UserId } from '@dmi/core';
 import type { Deps } from './deps';
 
@@ -8,6 +8,7 @@ async function dispatch(d: Deps, job: Job): Promise<string> {
     case 'embed': return runEmbedJob(d, job);
     case 'classify':
     case 'reclassify': return runClassifyJob(d, job);
+    case 'purge': return runPurgeJob(d, job);
     default:
       // extract(HWP 등)·answer는 러너·다른 경로 몫: 되돌려 둔다
       await d.jobs.defer(job.id, job.version, d.clock.now());
@@ -39,7 +40,7 @@ export async function runCloudJobs(d: Deps, opts: { max?: number } = {}): Promis
     if (u.status !== 'active') continue;
     if (u.role === 'member' || (await getAiMode(d, u.id)) !== 'auto') members.push(u.id);
   }
-  const batches: { kinds: JobKind[]; userIds?: UserId[] }[] = [{ kinds: ['fetch', 'embed'] }, { kinds: ['classify', 'reclassify'], userIds: members }];
+  const batches: { kinds: JobKind[]; userIds?: UserId[] }[] = [{ kinds: ['purge'] }, { kinds: ['fetch', 'embed'] }, { kinds: ['classify', 'reclassify'], userIds: members }];
   let left = opts.max ?? 8;
   for (const b of batches) {
     if (left <= 0) break;

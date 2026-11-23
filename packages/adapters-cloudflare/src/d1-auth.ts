@@ -1,4 +1,4 @@
-import { asUserId } from '@dmi/core';
+import { asUserId, DELETED_USER } from '@dmi/core';
 import type { Invite, InviteRepository, RateLimiter, Session, SessionRepository, SettingsStore, User, UserRepository } from '@dmi/core';
 
 type Row = Record<string, unknown>;
@@ -50,6 +50,7 @@ export function d1Invites(db: D1Database): InviteRepository {
       return (r.meta.changes ?? 0) > 0;
     },
     async list() { const { results } = await db.prepare('SELECT * FROM invites ORDER BY created_at DESC').all<Row>(); return results.map(from); },
+    async forgetUser(u) { await db.prepare('UPDATE invites SET used_by = ? WHERE used_by = ?').bind(DELETED_USER, u).run(); },
   };
 }
 
@@ -75,5 +76,6 @@ export function d1Settings(db: D1Database): SettingsStore {
   return {
     async get(k) { return (await db.prepare('SELECT value FROM settings WHERE key = ?').bind(k).first<{ value: string }>())?.value ?? null; },
     async set(k, v) { await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, v).run(); },
+    async delete(k) { await db.prepare('DELETE FROM settings WHERE key = ?').bind(k).run(); },
   };
 }

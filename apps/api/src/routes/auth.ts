@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
-import { changePassword, login, logout, registerWithInvite, toPublicUser, updateMe } from '@dmi/core';
-import { changePasswordBody, loginBody, patchMeBody, signupBody } from '@dmi/api-contract';
+import { changePassword, deleteAccount, login, logout, registerWithInvite, toPublicUser, updateMe } from '@dmi/core';
+import { changePasswordBody, deleteAccountBody, loginBody, patchMeBody, signupBody } from '@dmi/api-contract';
 import type { AppEnv } from '../env';
 import { body, fail } from '../http';
 import { clearSessionCookie, requireUser, setSessionCookie } from '../session';
@@ -40,4 +40,13 @@ export const authRoutes = new Hono<AppEnv>()
     if (!b.ok) return b.res;
     const r = await changePassword(c.get('deps'), c.get('user')!, { ...b.data, token: c.get('token')! });
     return r.ok ? c.body(null, 204) : fail(c, r.error);
+  })
+  // 탈퇴 (FR-37): 바로 로그아웃되고, 남은 원본은 Cron이 이어서 지운다
+  .post('/me/delete', requireUser, async (c) => {
+    const b = await body(c, deleteAccountBody);
+    if (!b.ok) return b.res;
+    const r = await deleteAccount(c.get('deps'), c.get('user')!, b.data);
+    if (!r.ok) return fail(c, r.error);
+    clearSessionCookie(c);
+    return c.json(r.value);
   });

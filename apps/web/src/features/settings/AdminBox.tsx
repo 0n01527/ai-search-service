@@ -85,7 +85,7 @@ export function AdminBox() {
               <tr key={i.code}>
                 <td><span className="code">{i.code}</span></td>
                 <td><FormattedDate value={i.expiresAt} month="short" day="numeric" hour="numeric" minute="2-digit" /></td>
-                <td>{i.state === 'used' ? t('admin.invite.usedBy', { email: i.usedByEmail ?? '' }) : t(`admin.invite.${i.state}`)}</td>
+                <td>{i.state === 'used' ? (i.usedByEmail ? t('admin.invite.usedBy', { email: i.usedByEmail }) : t('admin.invite.usedByGone')) : t(`admin.invite.${i.state}`)}</td>
               </tr>
             ))}
           </tbody>

@@ -45,7 +45,10 @@ export interface InviteRepository {
   find(code: string): Promise<Invite | null>;
   markUsed(code: string, userId: UserId, at: number): Promise<boolean>;
   list(): Promise<Invite[]>;
+  /** 탈퇴: 쓴 사람 자리를 DELETED_USER로 바꾼다 (코드는 계속 '사용됨'이라 다시 쓸 수 없다) */
+  forgetUser(userId: UserId): Promise<void>;
 }
+export const DELETED_USER = 'deleted' as UserId;
 
 export interface ItemQuery {
   categoryId?: CategoryId | null;
@@ -78,6 +81,10 @@ export interface ItemRepository {
   universeRows(userId: UserId, categoryIds?: (CategoryId | null)[]): Promise<UniverseRow[]>;
   /** 좌표만 바꾼다 (updatedAt은 그대로: 우주 재배치는 사용자 편집이 아니다) */
   setLayouts(userId: UserId, layouts: { id: ItemId; layout: Layout }[]): Promise<number>;
+  /** 탈퇴 (Day 47): 그 사용자의 것을 모두 지운다 */
+  removeUser(userId: UserId): Promise<void>;
+  /** 탈퇴: 원본이 있는 항목의 blob 키를 키 순서로 조금씩 (after 다음부터) */
+  blobKeys(userId: UserId, after: string, limit: number): Promise<string[]>;
 }
 
 export interface UniverseRow {
@@ -95,6 +102,8 @@ export interface ChunkRepository {
   listByItem(userId: UserId, itemId: ItemId): Promise<Chunk[]>;
   getMany(userId: UserId, ids: ChunkId[]): Promise<Chunk[]>;
   deleteByItem(userId: UserId, itemId: ItemId): Promise<void>;
+  /** 탈퇴 (Day 47): 그 사용자의 것을 모두 지운다 */
+  removeUser(userId: UserId): Promise<void>;
 }
 
 export interface CategoryRepository {
@@ -104,6 +113,8 @@ export interface CategoryRepository {
   delete(userId: UserId, id: CategoryId): Promise<void>;
   counts(userId: UserId): Promise<Map<CategoryId, number>>;
   moveItems(userId: UserId, from: CategoryId, to: CategoryId): Promise<number>;
+  /** 탈퇴 (Day 47): 그 사용자의 것을 모두 지운다 */
+  removeUser(userId: UserId): Promise<void>;
 }
 
 /** 작업 큐 포트: 임대(lease) 방식, 버전으로 동시 갱신을 막는다 */
@@ -118,6 +129,8 @@ export interface JobQueue {
   releaseExpired(now: number): Promise<number>;
   get(id: JobId): Promise<Job | null>;
   list(userId: UserId, limit: number): Promise<Job[]>;
+  /** 탈퇴: 그 사용자의 작업을 지운다 (지우는 작업 자신은 빼고) */
+  removeUser(userId: UserId, except?: JobId): Promise<void>;
 }
 
 export interface UsageLedger {
@@ -126,6 +139,8 @@ export interface UsageLedger {
   daily(day: string, userId?: UserId): Promise<{ calls: number; neurons: number; inputTokens: number; outputTokens: number }>;
   /** 날짜·공급자·용도별 합계 (날짜, 공급자, 용도 순) */
   range(userId: UserId | null, fromDay: string, toDay: string): Promise<UsageRow[]>;
+  /** 탈퇴 (Day 47): 그 사용자의 것을 모두 지운다 */
+  removeUser(userId: UserId): Promise<void>;
 }
 
 export interface UsageRow { day: string; provider: string; purpose: string; calls: number; inputTokens: number; outputTokens: number; neurons: number }
@@ -140,6 +155,7 @@ export interface RateLimiter {
 export interface SettingsStore {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
+  delete(key: string): Promise<void>;
 }
 
 /** 하루 합계 (usage_daily). userId '*'는 서비스 전체 */
@@ -150,6 +166,8 @@ export interface DailyCounters {
   get(day: string, userId: UserId | '*'): Promise<Record<DailyField, number>>;
   /** 기간 안의 있는 날만 (날짜순). userId null이면 모든 사용자('*' 제외) */
   range(userId: UserId | '*' | null, fromDay: string, toDay: string): Promise<({ day: string; userId: string } & Record<DailyField, number>)[]>;
+  /** 탈퇴 (Day 47): 그 사용자의 것을 모두 지운다 */
+  removeUser(userId: UserId): Promise<void>;
 }
 
 /** 공유 링크 저장소. 주인은 자기 것만, 여는 쪽은 토큰으로만 찾는다 */
@@ -161,6 +179,8 @@ export interface ShareRepository {
   revoke(ownerId: UserId, id: ShareId, at: number): Promise<boolean>;
   /** 탈퇴 (Day 47) */
   deleteByOwner(ownerId: UserId): Promise<void>;
+  /** 탈퇴: 남의 공유 받는 사람 목록에서 뺀다 */
+  removeMember(userId: UserId): Promise<void>;
 }
 
 /** 요약 답변 캐시 (FR-20): 같은 질문·근거·언어·모델이면 AI를 다시 부르지 않는다 */
@@ -201,6 +221,8 @@ export interface InboxRepository {
   list(userId: UserId): Promise<InboxEntry[]>;
   setFilePending(userId: UserId, itemId: ItemId, pending: boolean): Promise<void>;
   remove(userId: UserId, itemId: ItemId): Promise<void>;
+  /** 탈퇴 (Day 47): 그 사용자의 것을 모두 지운다 */
+  removeUser(userId: UserId): Promise<void>;
 }
 
 /** 댓글 (FR-28) */
@@ -221,4 +243,6 @@ export interface CommentRepository {
   list(userId: UserId, itemId: ItemId): Promise<Comment[]>;
   remove(userId: UserId, id: string): Promise<boolean>;
   removeByItem(userId: UserId, itemId: ItemId): Promise<void>;
+  /** 탈퇴: 그 사람 항목의 댓글과, 그 사람이 남의 항목에 쓴 댓글 */
+  removeUser(userId: UserId): Promise<void>;
 }

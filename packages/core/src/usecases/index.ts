@@ -16,3 +16,4 @@ export * from './answer';
 export * from './inbox';
 export * from './comments';
 export * from './usage';
+export * from './account';

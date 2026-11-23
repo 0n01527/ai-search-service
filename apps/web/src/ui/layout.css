@@ -145,3 +145,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .comment .body{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.6}
 .comment-form textarea{width:100%;resize:vertical;font:inherit}
 table th.num,table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* 계정 관리 (FR-37) */
+.account-form{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.account-form h4{font-size:13.5px;margin:0 0 8px}
+.account .small{font-size:12.5px;margin:12px 0 0}
+.leave-list{margin:0 0 10px;padding-left:18px;font-size:13.5px;line-height:1.6}
+.btn.danger-fill{background:var(--warn);border-color:var(--warn);color:#fff}
+.btn.danger-fill:disabled{opacity:.45}
+.modal .account-form{border-top:0;padding-top:0;margin-top:0}

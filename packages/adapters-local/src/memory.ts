@@ -1,6 +1,6 @@
 /** 메모리 어댑터: 테스트·로컬 시연용. 모든 계약을 통과해야 한다 (P4) */
 import { classifyByRules, cosine, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
-import { DAILY_FIELDS } from '@dmi/core';
+import { DAILY_FIELDS, DELETED_USER } from '@dmi/core';
 import type {
   Comment, CommentRepository, InboxEntry, InboxRepository, AnswerStore, StoredAnswer, BlobStorage, Share, ShareRepository, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
   ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
@@ -42,6 +42,7 @@ export function memoryInvites(): InviteRepository {
     async find(c) { const i = m.get(c); return i ? clone(i) : null; },
     async markUsed(c, u, at) { const i = m.get(c); if (!i || i.usedBy) return false; m.set(c, { ...i, usedBy: u, usedAt: at }); return true; },
     async list() { return [...m.values()].map(clone).sort((a, b) => b.createdAt - a.createdAt); },
+    async forgetUser(u) { for (const i of m.values()) if (i.usedBy === u) i.usedBy = DELETED_USER; },
   };
 }
 
@@ -60,6 +61,8 @@ export function memoryItems(): ItemRepository & { _all(): Item[] } {
   const m = new Map<string, Item>();
   const mine = (u: UserId, id: ItemId) => { const i = m.get(id); return i && i.userId === u ? i : null; };
   return {
+    async removeUser(u) { for (const [k, i] of m) if (i.userId === u) m.delete(k); },
+    async blobKeys(u, after, limit) { return [...m.values()].filter((i) => i.userId === u && i.blobKey && i.blobKey > after).map((i) => i.blobKey!).sort().slice(0, limit); },
     _all: () => [...m.values()],
     async create(i) { m.set(i.id, clone(i)); },
     async get(u, id) { const i = mine(u, id); return i ? clone(i) : null; },
@@ -107,6 +110,7 @@ export function memoryItems(): ItemRepository & { _all(): Item[] } {
 export function memoryChunks(): ChunkRepository {
   const m = new Map<string, Chunk>();
   return {
+    async removeUser(u) { for (const [k, c] of m) if (c.userId === u) m.delete(k); },
     async insertMany(cs) { for (const c of cs) m.set(c.id, clone(c)); },
     async listByItem(u, it) { return [...m.values()].filter((c) => c.userId === u && c.itemId === it).sort((a, b) => a.ord - b.ord).map(clone); },
     async getMany(u, ids) { return ids.map((id) => m.get(id)).filter((c): c is Chunk => !!c && c.userId === u).map(clone); },
@@ -117,6 +121,7 @@ export function memoryChunks(): ChunkRepository {
 export function memoryCategories(items: ReturnType<typeof memoryItems>): CategoryRepository {
   const m = new Map<string, Category>();
   return {
+    async removeUser(u) { for (const [k, c] of m) if (c.userId === u) m.delete(k); },
     async list(u) { return [...m.values()].filter((c) => c.userId === u).map(clone).sort((a, b) => a.createdAt - b.createdAt || a.name.localeCompare(b.name)); },
     async create(c) { m.set(c.id, clone(c)); },
     async rename(u, id, name) { const c = m.get(id); if (c && c.userId === u) m.set(id, { ...c, name }); },
@@ -166,6 +171,7 @@ export function memoryJobs(): JobQueue {
     return true;
   };
   return {
+    async removeUser(u, except) { for (const [k, j] of m) if (j.userId === u && j.id !== except) m.delete(k); },
     async enqueue(j) { m.set(j.id, clone(j)); },
     async lease({ kinds, userIds, now, leaseMs, by, limit }) {
       const ready = [...m.values()]
@@ -201,6 +207,7 @@ export function memoryJobs(): JobQueue {
 export function memoryUsage(): UsageLedger {
   const rows: UsageRecord[] = [];
   return {
+    async removeUser(u) { for (let i = rows.length - 1; i >= 0; i--) if (rows[i]!.userId === u) rows.splice(i, 1); },
     async record(r) { rows.push(clone(r)); },
     async daily(day, u) {
       const xs = rows.filter((r) => utcDay(r.at) === day && (!u || r.userId === u));
@@ -224,6 +231,7 @@ export function memoryUsage(): UsageLedger {
 export function memoryKeywordIndex(): KeywordIndex {
   const m = new Map<string, { userId: UserId; itemId: ItemId; text: string }>();
   return {
+    async removeUser(u) { for (const [k, c] of m) if (c.userId === u) m.delete(k); },
     async index(u, cs) { for (const c of cs) m.set(c.id, { userId: u, itemId: c.itemId, text: c.text }); },
     async remove(u, it) { for (const [k, c] of m) if (c.userId === u && c.itemId === it) m.delete(k); },
     async search(u, words, limit) {
@@ -284,13 +292,14 @@ export function memoryRateLimiter(): RateLimiter {
 
 export function memorySettings(initial: Record<string, string> = {}): SettingsStore {
   const m = new Map(Object.entries(initial));
-  return { async get(k) { return m.get(k) ?? null; }, async set(k, v) { m.set(k, v); } };
+  return { async get(k) { return m.get(k) ?? null; }, async set(k, v) { m.set(k, v); }, async delete(k) { m.delete(k); } };
 }
 
 export function memoryDailyCounters(): DailyCounters {
   const m = new Map<string, Record<DailyField, number>>();
   const zero = (): Record<DailyField, number> => Object.fromEntries(DAILY_FIELDS.map((f) => [f, 0])) as Record<DailyField, number>;
   return {
+    async removeUser(u) { for (const k of [...m.keys()]) if (k.endsWith(`|${u}`)) m.delete(k); },
     async add(day, u, inc) {
       const k = `${day}|${u}`;
       const r = m.get(k) ?? zero();
@@ -332,6 +341,7 @@ export function rulesModel(): LanguageModel {
 export function memoryItemLinks(): ItemLinks {
   const m = new Map<string, ItemLink & { userId: UserId }>();
   return {
+    async removeUser(u) { for (const [k, v] of m) if (v.userId === u) m.delete(k); },
     async set(u, it, links) {
       for (const [k, v] of m) if (v.userId === u && v.itemId === it) m.delete(k);
       for (const l of links) m.set(`${u}|${it}|${l.otherId}`, { userId: u, itemId: it, otherId: l.otherId, score: l.score });
@@ -345,6 +355,7 @@ export function memoryShares(): ShareRepository {
   const m = new Map<string, Share>();
   const copy = (s: Share): Share => ({ ...s, memberIds: [...s.memberIds] });
   return {
+    async removeMember(u) { for (const s of m.values()) s.memberIds = s.memberIds.filter((x) => x !== u); },
     async create(s) { if ([...m.values()].some((x) => x.token === s.token)) throw new Error('token 중복'); m.set(s.id, copy(s)); },
     async byToken(t) { const s = [...m.values()].find((x) => x.token === t); return s ? copy(s) : null; },
     async get(o, id) { const s = m.get(id); return s && s.ownerId === o ? copy(s) : null; },
@@ -366,6 +377,7 @@ export function memoryAnswers(): AnswerStore {
 export function memoryInbox(): InboxRepository {
   const m = new Map<string, InboxEntry>();
   return {
+    async removeUser(u) { for (const [k, e] of m) if (e.userId === u) m.delete(k); },
     async add(e) { m.set(e.itemId, { ...e }); },
     async get(u, id) { const e = m.get(id); return e && e.userId === u ? { ...e } : null; },
     async list(u) { return [...m.values()].filter((e) => e.userId === u).sort((a, b) => b.createdAt - a.createdAt || (a.itemId < b.itemId ? 1 : -1)).map((e) => ({ ...e })); },
@@ -377,6 +389,7 @@ export function memoryInbox(): InboxRepository {
 export function memoryComments(): CommentRepository {
   const m = new Map<string, Comment>();
   return {
+    async removeUser(u) { for (const [k, c] of m) if (c.userId === u || c.authorUserId === u) m.delete(k); },
     async add(c) { m.set(c.id, { ...c }); },
     async list(u, it) { return [...m.values()].filter((c) => c.userId === u && c.itemId === it).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)).map((c) => ({ ...c })); },
     async remove(u, id) { const c = m.get(id); if (!c || c.userId !== u) return false; m.delete(id); return true; },

@@ -158,6 +158,28 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       return pub(u);
     },
     async logout() { await wait(); current = null; },
+    async changePassword(cur, next) {
+      await wait();
+      const u = users.find((x) => x.id === me())!;
+      if (u.password !== cur) throw new ApiError('WRONG_PASSWORD', {}, 403);
+      if (next.length < 8) throw new ApiError('WEAK_PASSWORD', { min: 8 }, 400);
+      u.password = next;
+    },
+    async deleteAccount(b) {
+      await wait();
+      const id = me();
+      const u = users.find((x) => x.id === id)!;
+      if (u.role === 'owner') throw new ApiError('OWNER_CANNOT_LEAVE', {}, 403);
+      if (b.email.trim().toLowerCase() !== u.email.toLowerCase()) throw new ApiError('VALIDATION', { field: 'email' }, 400);
+      if (b.password !== u.password) throw new ApiError('WRONG_PASSWORD', {}, 403);
+      users.splice(users.indexOf(u), 1);
+      for (let i = items.length - 1; i >= 0; i--) if (items[i]!.owner === id) items.splice(i, 1);
+      for (let i = shares.length - 1; i >= 0; i--) if (shares[i]!.owner === id) shares.splice(i, 1);
+      for (const s of shares) s.members = s.members.filter((m) => m !== id);
+      for (let i = comments.length - 1; i >= 0; i--) if (comments[i]!.authorId === id) comments.splice(i, 1);
+      current = null;
+      return { finished: true };
+    },
     async patchMe(b) {
       await wait();
       const u = users.find((x) => x.id === current);

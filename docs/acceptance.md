@@ -33,6 +33,7 @@ Must 기능 요구사항마다 통과한 자동 테스트가 어디 있는지 �
 | FR-34 | 초대 코드·회원 목록·사용량·정지 | `admin.test.ts`, `usage.test.ts`(회원 표 숫자), `apps/api/test/admin.worker.test.ts`, `admin-screen.test.tsx`, `usage-screen.test.tsx` | — |
 | FR-35 | 회원별 AI 한도와 저하 | `policy.test.ts`, `classify.test.ts`(30건·뉴런 예산) | — |
 | FR-36 | 배포 주소 접속, 새 가입 막기 | `admin.worker.test.ts`(가입 막기), `health.test.ts` | 배포는 노트북에서 (`laptop-todo.md`) |
+| FR-37 | 비밀번호 바꾸기·회원 탈퇴 | `account.test.ts`(모든 저장소 0건·Cron 이어 지우기·다른 사람 것 그대로), `account.worker.test.ts`(D1 모든 표를 훑어 0건, KV 원본 0개, 공유 링크 404), `account-screen.test.tsx` | — |
 
 ## 비기능 1차 측정
 
