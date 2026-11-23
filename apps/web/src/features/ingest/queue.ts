@@ -1,4 +1,4 @@
-import { chunkBlocks, LIMITS } from '@dmi/core';
+import { chunkBlocks, LIMITS, youtubeId } from '@dmi/core';
 import type { ApiClient } from '../../api/client';
 import { ApiError } from '../../api/client';
 import type { Extractors } from './extract';
@@ -117,7 +117,7 @@ export class IngestQueue {
   private async prepare(src: Source, onStage: (s: Stage) => void = () => {}) {
     if (src.type === 'url') {
       const url = src.url.trim();
-      return { meta: { fileName: url.slice(0, 255), mime: 'text/uri-list', size: url.length, sha256: await sha256Hex(url), kind: 'url' as const, title: url.slice(0, 200), sourceUrl: url, textLength: 0, needsExtraction: true }, chunks: [], storeOriginal: false };
+      return { meta: { fileName: url.slice(0, 255), mime: 'text/uri-list', size: url.length, sha256: await sha256Hex(url), kind: youtubeId(url) ? ('video' as const) : ('url' as const), title: url.slice(0, 200), sourceUrl: url, textLength: 0, needsExtraction: true }, chunks: [], storeOriginal: false };
     }
     if (src.type === 'text') {
       const text = src.text.trim();

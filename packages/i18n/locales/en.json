@@ -517,5 +517,7 @@
   "shared.nosw": "The app wasn't ready the first time you shared. Open DropMyInfo once, then share again.",
   "shared.error": "Couldn't receive what you shared. Share again or add it yourself.",
   "shared.addInstead": "Add it myself",
-  "search.showResults": "Show {n, plural, one {# result} other {# results}}"
+  "search.showResults": "Show {n, plural, one {# result} other {# results}}",
+  "loc.caption": "Caption {time}",
+  "item.openScene": "Open at {time}"
 }

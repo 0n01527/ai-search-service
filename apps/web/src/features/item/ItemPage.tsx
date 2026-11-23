@@ -16,6 +16,13 @@ type Tab = 'orig' | 'text';
 /** 원본을 화면에 그릴 수 있는 종류 (공유 화면도 같이 쓴다) */
 export const PREVIEWABLE: string[] = ['pdf', 'img', 'url'];
 
+/** 영상 근거로 들어왔으면 그 장면부터 (유튜브 t=초) */
+function sceneUrl(url: string, kind: string, time?: string | number): string {
+  if (kind !== 'video' || typeof time !== 'string' || !/^\d{1,2}:\d{2}(:\d{2})?$/u.test(time)) return url;
+  const sec = time.split(':').map(Number).reduce((s, n) => s * 60 + n, 0);
+  try { const u = new URL(url); u.searchParams.set('t', `${sec}s`); return u.toString(); } catch { return url; }
+}
+
 /** 항목 상세 (FR-18·19): 원본 미리보기·본문(검색용 변환)·근거 위치 강조·AI 정보·비슷한 자료 */
 export function ItemPage() {
   const { id = '' } = useParams();
@@ -82,7 +89,7 @@ export function ItemPage() {
             </dl>
             <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
               {it.hasFile && <a className="btn" href={api.items.fileUrl(it.id, true)} download={it.fileName}><FormattedMessage id="item.download" /></a>}
-              {it.sourceUrl && <a className="btn ghost" href={it.sourceUrl} target="_blank" rel="noopener noreferrer"><FormattedMessage id="item.openSource" /></a>}
+              {it.sourceUrl && <a className="btn ghost" href={sceneUrl(it.sourceUrl, it.kind, focusLocator?.time)} target="_blank" rel="noopener noreferrer"><FormattedMessage id={it.kind === 'video' && focusLocator?.time ? 'item.openScene' : 'item.openSource'} values={{ time: focusLocator?.time }} /></a>}
               <ShareButton scope="item" targetId={it.id} label={it.title} />
             </div>
           </div>

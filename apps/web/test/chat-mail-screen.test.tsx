@@ -34,3 +34,16 @@ describe('카톡·이메일 수집 (FR-04)', () => {
     expect((await api.search({ q: '에코 서버' })).results).toHaveLength(1);
   });
 });
+
+describe('유튜브 자막 위치 (FR-04, Day 55)', () => {
+  it('자막 조각은 "자막 03:12"로 보이고, 상세에서 그 장면부터 연다', async () => {
+    const api = mockApiClient({ signedIn: true, processMs: 0 });
+    const r = await api.items.create({ meta: { fileName: 'https://youtu.be/dQw4w9WgXcQ', mime: 'video/youtube', size: 1, sha256: 'e'.repeat(64), kind: 'video', title: 'UDP 소켓 강의', sourceUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', textLength: 20 }, chunks: [{ text: '데이터그램은 경계가 있습니다', locator: { time: '03:12' } }], storeOriginal: false });
+    render(<App container={tc(api)} memory={['/search?q=데이터그램']} locale="ko" />);
+    expect(await screen.findByText(/자막 03:12/u)).toBeInTheDocument();
+    cleanup();
+    render(<App container={tc(api)} memory={[`/items/${r.item.id}?chunk=${encodeURIComponent(`${r.item.id}:0`)}`]} locale="ko" />);
+    const link = await screen.findByRole('link', { name: '03:12 장면 열기' });
+    expect(link).toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=192s');
+  });
+});

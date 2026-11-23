@@ -17,6 +17,19 @@ export interface OcrEngine {
 export interface PageFetcher {
   fetchPage(url: string): Promise<{ finalUrl: string; title: string; text: string; html: string; mime: string }>;
 }
+/** 유튜브 (Day 55). 제목은 oEmbed(공식)로, 설명·자막은 비공식 경로라 없을 수 있다 */
+export interface VideoInfo {
+  title: string;
+  author: string;
+  description: string;
+  lengthSec: number | null;
+  /** 받은 자막 (없으면 null): 시작 시각(ms)과 글 */
+  captions: { startMs: number; text: string }[] | null;
+  captionLang: string | null;
+}
+export interface VideoFetcher {
+  youtube(id: string, langs: string[]): Promise<VideoInfo>;
+}
 export interface LayoutEngine {
   layout(vectors: Float32Array[], previous: (Layout | null)[]): Promise<Layout[]>;
 }

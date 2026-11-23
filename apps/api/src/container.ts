@@ -1,5 +1,5 @@
 /** 조립 루트: 구체 어댑터를 아는 유일한 곳 (P3). 설정(env)으로 어댑터를 고른다 */
-import { d1Comments, d1Inbox, d1Answers, d1Shares, d1ItemLinks, d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1RunnerPresence, workersAiModel, d1BruteForceIndex, htmlRewriterFetcher, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
+import { d1Comments, d1Inbox, d1Answers, d1Shares, d1ItemLinks, d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1RunnerPresence, workersAiModel, d1BruteForceIndex, htmlRewriterFetcher, youtubeFetcher, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
 import { createQuotaPolicy } from '@dmi/core';
 import type { Embedder, LanguageModel, VectorIndex } from '@dmi/core';
 import { hashEmbedder, rulesModel } from '@dmi/adapters-local';
@@ -69,6 +69,8 @@ export function buildDeps(raw: Record<string, unknown>): Deps {
     counters: d1DailyCounters(env.DB),
     quota: createQuotaPolicy(),
     pages: htmlRewriterFetcher(),
+    // 유튜브 제목·설명·자막 (VIDEO_FETCH=off면 보통 페이지처럼)
+    videos: env.VIDEO_FETCH === 'off' ? undefined : youtubeFetcher(),
     vectors: pickVectorIndex(env),
     embedder: pickEmbedder(env),
     usage: d1Usage(env.DB),

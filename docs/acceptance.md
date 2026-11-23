@@ -7,7 +7,7 @@ Must 기능 요구사항마다 통과한 자동 테스트가 어디 있는지 �
 | --- | --- | --- | --- |
 | FR-01 | 드래그 앤 드롭·파일 선택·붙여넣기·안드로이드 공유 | `apps/web/test/ingest-screen.test.tsx`, `pwa.test.tsx`(공유 → 저장, 매니페스트) | `must.py` 2단계(파일 선택), Day 13 드롭 측정, `pwa.py`(서비스 워커·공유 POST·오프라인 껍데기) |
 | FR-02 | PDF·DOCX·HWP·HWPX·TXT·MD·이미지·URL | `packages/extractors/test/extractors.test.ts`, `ocr.test.ts`, `packages/core/test/url.test.ts`, `packages/adapters-cloudflare/test/page-fetcher.worker.test.ts` | `must.py`(PDF·DOCX) |
-| FR-04 | 카톡 대화·이메일 수집 (유튜브는 Day 55) | `packages/extractors/test/chat.test.ts`(안드로이드·아이폰·PC·영어 내보내기, 시스템 줄 제외, 30분 대화 묶음), `mail.test.ts`(쪼개진 인코딩 제목, EUC-KR, QP·HTML만, RFC 2231 첨부 이름), `chat-mail-screen.test.tsx`(찾으면 "2026-11-20 15:05 · 민아, 도윤") | — |
+| FR-04 | 카톡 대화·이메일·유튜브 수집 | `packages/extractors/test/chat.test.ts`(안드로이드·아이폰·PC·영어 내보내기, 시스템 줄 제외, 30분 대화 묶음), `mail.test.ts`(쪼개진 인코딩 제목, EUC-KR, QP·HTML만, RFC 2231 첨부 이름), `chat-mail-screen.test.tsx`(찾으면 "2026-11-20 15:05 · 민아, 도윤", "자막 03:12"·그 장면 열기), `url.test.ts`(유튜브 주소 모양·자막 조각·자막 없어도 저장 성공), `video.worker.test.ts`(oEmbed·플레이어·자막, 막혀도 제목, 유튜브 밖 자막 주소 거절) | 실제 유튜브 자막 받기는 노트북·배포에서 (`laptop-todo.md`) |
 | FR-05 | 드롭 즉시 처리 중 카드, 백그라운드 처리 | `ingest-screen.test.tsx`, `apps/api/test/cron.worker.test.ts` | `must.py` NFR-01 (0.03~0.08초) |
 | FR-06 | 같은 파일은 다시 처리하지 않음 | `packages/core/test/ingest.test.ts`, `apps/api/test/items.worker.test.ts` | — |
 | FR-07 | 본문·구조·표·쪽 번호 → Markdown | `extractors.test.ts`(PDF 표·쪽, DOCX 목록·표, HWPX 문단·표) | `must.py` 20쪽 PDF(쪽 20개 모두 위치 보존) |

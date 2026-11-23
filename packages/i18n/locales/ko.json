@@ -517,5 +517,7 @@
   "shared.nosw": "처음 공유할 때는 앱이 아직 준비되지 않았어요. DropMyInfo를 한 번 연 뒤 다시 공유해 주세요.",
   "shared.error": "공유한 것을 받지 못했어요. 다시 공유하거나 직접 추가해 주세요.",
   "shared.addInstead": "직접 추가하기",
-  "search.showResults": "결과 {n}개 보기"
+  "search.showResults": "결과 {n}개 보기",
+  "loc.caption": "자막 {time}",
+  "item.openScene": "{time} 장면 열기"
 }

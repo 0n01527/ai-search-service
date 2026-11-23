@@ -109,7 +109,8 @@ export async function createItem(d: IngestDeps, user: User, a: { meta: ItemMeta;
   await saveChunks(d, user, id, a.chunks, 0);
   const job = (kind: 'embed' | 'classify' | 'extract' | 'fetch', k: number) => d.jobs.enqueue({ id: asJobId(`${id}:${kind}:${k}`), userId: user.id, itemId: id, kind, status: 'queued', attempts: 0, runAfter: now, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: now });
   const waitingForMore = (a.meta.chunkCount ?? 0) > a.chunks.length;
-  if (a.meta.needsExtraction) await job(a.meta.kind === 'url' ? 'fetch' : 'extract', 0);
+  // 링크(유튜브는 처음부터 video로 올 수 있다)는 서버가 받고, 나머지는 러너가 읽는다
+  if (a.meta.needsExtraction) await job(a.meta.kind === 'url' || (a.meta.kind === 'video' && a.meta.sourceUrl) ? 'fetch' : 'extract', 0);
   else if (!waitingForMore) {
     await job('embed', 0);
     if (!skipAi) await job('classify', 0);
