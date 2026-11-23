@@ -54,3 +54,10 @@ python3 scripts/e2e/must.py                     # Must 시나리오 3크기 × 2
 python3 scripts/e2e/universe.py                 # 지식 우주 (3크기·패널·행성·WebGL 끔·5,000개)
 python3 scripts/e2e/share.py                    # 게스트 화면 (범위 밖 404)
 ```
+
+## 다국어·접근성 점검 (Day 51, M3)
+
+`python3 scripts/e2e/audit.py http://127.0.0.1:4173` — 3크기(360·768·1440) × ko·en·가짜 언어 × 라이트·다크, 9개 화면(로그인·홈·찾기·라이브러리·상세·설정·받은 자료함·휴지통·손님 공유).
+검사: 가로 넘침, 잘린 글, 화면 밖 요소, 대비(4.5:1·큰 글 3:1), 이름 없는 버튼·링크·입력, alt 없는 이미지, 중복 id, 양수 tabindex, 키보드 포커스 표시, `<html lang>`, `<main>`.
+결과: **문제 있는 화면 0** (처음 135 → 대비 토큰·어두운 화면의 고정 색·설정 격자·하단 탭 줄바꿈을 고침). 가짜 언어 카탈로그는 `packages/i18n/test/pseudo.test.ts`가 ICU 문법을 지키는지 확인.
+

@@ -4,7 +4,7 @@
   --sheet:#FFFFFF;
   --ink:#18212C;        /* 남색 먹 */
   --ink-2:#4A5562;
-  --ink-3:#7C8692;
+  --ink-3:#5F6975;      /* 흐린 글도 흰 바탕·종이색에서 4.5:1 이상 (Day 51 점검) */
   --line:#D9DED8;
   --teal:#0E5C57;       /* 실행 버튼 */
   --teal-soft:#E1EEEC;
@@ -214,6 +214,7 @@ h3{font-size:15px;font-weight:680}
 .tree button[aria-pressed="true"]{background:var(--sheet);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .tree .sub{padding-left:18px}
 .tree span.n{margin-left:auto;font-size:12px;color:var(--ink-3)}
+.tree [aria-pressed="true"] span.n,.tree [aria-current] span.n{color:inherit}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
 .card{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
 .card:hover{border-color:var(--line-strong)}
@@ -346,7 +347,7 @@ tr:last-child td{border-bottom:0}
 
 /* ---------- 다크 테마: 같은 이름의 변수만 바꾼다 ---------- */
 :root[data-theme="dark"]{
-  --paper:#0F1620; --sheet:#16202C; --ink:#E7ECF1; --ink-2:#B3BEC9; --ink-3:#8492A1; --line:#273444;
+  --paper:#0F1620; --sheet:#16202C; --ink:#E7ECF1; --ink-2:#B3BEC9; --ink-3:#94A1AF; --line:#273444;
   --teal:#3FA79E; --teal-soft:#16302F; --mark:#C9E64A; --warn:#E08A52;
   --wash:#1F2B39; --wash-2:#1A2533; --wash-3:#2A3848; --line-strong:#3A4A5D;
   --shadow:0 1px 0 rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
@@ -354,7 +355,7 @@ tr:last-child td{border-bottom:0}
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --paper:#0F1620; --sheet:#16202C; --ink:#E7ECF1; --ink-2:#B3BEC9; --ink-3:#8492A1; --line:#273444;
+    --paper:#0F1620; --sheet:#16202C; --ink:#E7ECF1; --ink-2:#B3BEC9; --ink-3:#94A1AF; --line:#273444;
     --teal:#3FA79E; --teal-soft:#16302F; --mark:#C9E64A; --warn:#E08A52;
     --wash:#1F2B39; --wash-2:#1A2533; --wash-3:#2A3848; --line-strong:#3A4A5D;
     --shadow:0 1px 0 rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
@@ -363,3 +364,11 @@ tr:last-child td{border-bottom:0}
 }
 :root[data-theme="dark"] .nav a[aria-current="page"]{color:var(--paper)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nav a[aria-current="page"]{color:var(--paper)}}
+
+/* 어두운 화면의 청록 버튼: 흰 글은 2.9:1이라 어두운 글로 (6.3:1) */
+:root[data-theme="dark"] .btn.primary{color:var(--paper)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.primary{color:var(--paper)}}
+
+/* Day 51: 어두운 화면에서 밝은 바탕이 그대로 남던 곳 (근거 상자, 초대 코드, 0원 상자, 형광펜 글) */
+:root[data-theme="dark"] .evidence{background:#1C2A22}:root[data-theme="dark"] .code{background:var(--wash)}:root[data-theme="dark"] .zero{background:var(--wash);color:var(--ink)}:root[data-theme="dark"] .zero span{color:var(--ink-2)}:root[data-theme="dark"] mark{color:#0F1620}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .evidence{background:#1C2A22}:root:not([data-theme="light"]) .code{background:var(--wash)}:root:not([data-theme="light"]) .zero{background:var(--wash);color:var(--ink)}:root:not([data-theme="light"]) .zero span{color:var(--ink-2)}:root:not([data-theme="light"]) mark{color:#0F1620}}

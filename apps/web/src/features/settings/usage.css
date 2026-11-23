@@ -17,11 +17,14 @@
 .usage-chart .uc-bar:focus-visible { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--teal); }
 .usage-chart .uc-tip {
   position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 2; width: max-content; max-width: 220px;
-  background: var(--ink); color: var(--sheet); font-size: 12px; line-height: 1.45; padding: 6px 9px; border-radius: var(--r-s); pointer-events: none; opacity: 0; visibility: hidden;
+  background: var(--ink); color: var(--sheet); font-size: 12px; line-height: 1.45; padding: 6px 9px; border-radius: var(--r-s); pointer-events: none; display: none;
 }
+/* 가운데 막대는 왼쪽·오른쪽 끝에 맞춰 화면 밖으로 나가지 않게 */
+.usage-chart .uc-bar:nth-child(-n+3) .uc-tip { left: 0; transform: none; }
+.usage-chart .uc-bar:nth-child(n+4) .uc-tip { left: auto; right: 0; transform: none; }
 .usage-chart .uc-bar:first-child .uc-tip { left: 0; transform: none; }
 .usage-chart .uc-bar:last-child .uc-tip { left: auto; right: 0; transform: none; }
-.usage-chart .uc-bar:hover .uc-tip, .usage-chart .uc-bar:focus-visible .uc-tip { opacity: 1; visibility: visible; }
+.usage-chart .uc-bar:hover .uc-tip, .usage-chart .uc-bar:focus-visible .uc-tip { display: block; }
 .usage-chart .uc-axis { font-size: 11.5px; margin: 6px 0 0; }
 
 .usage table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
@@ -33,5 +36,4 @@
 .usage-stats th { color: var(--ink-2); padding-right: 12px; }
 
 @media (max-width: 720px) { .usage-grid { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: no-preference) { .usage-chart .uc-tip { transition: opacity .12s; } }
 .usage tbody tr:last-child > * { border-bottom: 0; }

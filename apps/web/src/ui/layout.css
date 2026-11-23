@@ -22,7 +22,7 @@
 @media (max-width:639px){
   .app{grid-template-columns:1fr;padding-bottom:72px}
   .rail{display:none}
-  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--sheet);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--sheet);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
   .tabbar a,.tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:var(--ink-3);text-decoration:none;border:0;background:none}
   .tabbar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7}
   .tabbar a[aria-current="page"]{color:var(--ink)}
@@ -178,3 +178,10 @@ table th.num,table td.num{text-align:right;font-variant-numeric:tabular-nums;whi
   .filters.open,.modal{animation:sheet-up .22s cubic-bezier(.2,.8,.2,1)}
   @keyframes sheet-up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
 }
+
+/* Day 51 넘침 점검: 긴 번역에서도 가로로 밀리지 않게 */
+.settings{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.settings>*{min-width:0}
+@media (max-width:899px){.settings{grid-template-columns:minmax(0,1fr)}}
+.tabbar .tl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;text-align:center;line-height:1.15;overflow-wrap:anywhere}
+.lib-head,.lib-head .row{flex-wrap:wrap}

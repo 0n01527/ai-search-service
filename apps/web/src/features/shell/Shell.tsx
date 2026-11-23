@@ -62,11 +62,11 @@ export function Shell() {
       </main>
       <nav className="tabbar" aria-label={label('nav.main')}>
         {NAV.slice(0, 2).map(({ to, id, Icon, ...rest }) => (
-          <NavLink key={to} to={to} end={'end' in rest}><Icon />{label(id)}</NavLink>
+          <NavLink key={to} to={to} end={'end' in rest}><Icon /><span className="tl">{label(id)}</span></NavLink>
         ))}
-        <button className="add" type="button" onClick={() => nav('/?add=1')}><i><IconPlus /></i><span style={{ color: 'var(--ink-3)' }}>{label('nav.add')}</span></button>
+        <button className="add" type="button" onClick={() => nav('/?add=1')}><i><IconPlus /></i><span className="tl" style={{ color: 'var(--ink-3)' }}>{label('nav.add')}</span></button>
         {NAV.slice(2).map(({ to, id, Icon }) => (
-          <NavLink key={to} to={to}><Icon />{label(id)}</NavLink>
+          <NavLink key={to} to={to}><Icon /><span className="tl">{label(id)}</span></NavLink>
         ))}
       </nav>
     </div>
