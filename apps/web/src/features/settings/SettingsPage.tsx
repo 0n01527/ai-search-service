@@ -6,6 +6,7 @@ import { AiBox } from './AiBox';
 import { QueueBox } from './QueueBox';
 import { ShareBox } from './ShareBox';
 import { UsageBox } from './UsageBox';
+import { ExportBox } from '../export/ExportBox';
 
 /** 설정 · 사용량: 계정, AI 처리 방식, 사용량, 대기열, 공유 링크, (소유자) 관리 */
 export function SettingsPage() {
@@ -21,6 +22,7 @@ export function SettingsPage() {
         <UsageBox />
         <QueueBox />
         <ShareBox />
+        <ExportBox />
         {u.role === 'owner' && <AdminBox />}
       </div>
     </div>

@@ -9,6 +9,7 @@ import { searchRoutes } from './routes/search';
 import { categoryRoutes } from './routes/categories';
 import { runnerRoutes } from './routes/runner';
 import { usageRoutes } from './routes/usage';
+import { exportRoutes } from './routes/export';
 import { universeRoutes } from './routes/universe';
 import { inboxRoutes, openShareRoutes, shareRoutes } from './routes/shares';
 import { answerRoutes } from './routes/answer';
@@ -34,6 +35,7 @@ export function createApp(makeDeps: (env: Record<string, unknown>) => Deps) {
   app.route('/', categoryRoutes);
   app.route('/', runnerRoutes);
   app.route('/', usageRoutes);
+  app.route('/', exportRoutes);
   app.route('/', universeRoutes);
   app.route('/', shareRoutes);
   app.route('/', inboxRoutes);

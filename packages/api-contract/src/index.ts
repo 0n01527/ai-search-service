@@ -273,3 +273,20 @@ export interface InboxItemDto { item: ItemDto; guestName: string; note: string; 
 // ── 댓글 (FR-28) ──
 export const commentBody = z.object({ body: z.string().min(1).max(1000), name: z.string().max(40).optional() }).strict();
 export interface CommentDto { id: string; authorKind: 'owner' | 'member' | 'guest'; authorName: string; body: string; createdAt: number; mine: boolean }
+
+/** 전체 내보내기 (FR-31). 복원(Day 49)도 이 형식을 검사해서 읽는다 */
+export const exportItemDto = z.object({
+  id: z.string(), title: z.string(), fileName: z.string(), mime: z.string(), size: z.number().int().min(0), sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+  kind: itemKind, hasFile: z.boolean(), sourceUrl: z.string().nullable(),
+  summaryShort: z.string(), summaryLong: z.string(), docType: z.string(), category: z.array(z.string()).max(5),
+  tags: z.array(z.string()), docDate: z.string().nullable(), entities: z.array(z.string()), memo: z.string(),
+  userEdited: z.record(z.string(), z.boolean()), aiProvider: z.string().nullable(), createdAt: z.number(), updatedAt: z.number(),
+});
+export const exportManifestDto = z.object({
+  format: z.literal('dropmyinfo-export'), version: z.literal(1), exportedAt: z.number(),
+  owner: z.object({ displayName: z.string(), locale: z.string() }),
+  categories: z.array(z.object({ path: z.array(z.string()).min(1), color: z.string() })),
+  items: z.array(exportItemDto),
+});
+export type ExportItemDto = z.infer<typeof exportItemDto>;
+export type ExportManifestDto = z.infer<typeof exportManifestDto>;

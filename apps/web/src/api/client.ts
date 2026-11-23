@@ -1,4 +1,4 @@
-import type { CommentDto, InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
+import type { CommentDto, InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
 export interface ApiClient {
@@ -25,6 +25,8 @@ export interface ApiClient {
     related(id: string): Promise<{ item: ItemDto; score: number | null }[]>;
     /** 원본 주소 (미리보기·내려받기) */
     fileUrl(id: string, download?: boolean): string;
+    /** 원본 바이트 (내보내기용). 없으면 not_found */
+    fileBytes(id: string): Promise<Uint8Array>;
     update(id: string, p: { title?: string; categoryId?: string | null; newCategory?: string; tags?: string[]; memo?: string }): Promise<ItemDto>;
     trash(id: string): Promise<void>;
     restore(id: string): Promise<void>;
@@ -69,6 +71,8 @@ export interface ApiClient {
   usage(): Promise<UsageSummaryDto>;
   /** 사용량 대시보드 (FR-29): 최근 며칠의 호출·토큰·뉴런 */
   usageReport(days?: number): Promise<UsageReportDto>;
+  /** 전체 내보내기 목록 (FR-31) */
+  exportManifest(): Promise<ExportManifestDto>;
   setAiMode(mode: AiModeDto): Promise<AiModeDto>;
   jobs(): Promise<JobDto[]>;
   retryJob(id: string): Promise<void>;

@@ -488,5 +488,15 @@
   "account.leave.done": "탈퇴했어요. 모든 자료를 지웠어요.",
   "admin.invite.usedByGone": "탈퇴한 회원이 사용",
   "errors.WRONG_PASSWORD": "지금 비밀번호가 맞지 않아요.",
-  "errors.OWNER_CANNOT_LEAVE": "소유자 계정은 탈퇴할 수 없어요."
+  "errors.OWNER_CANNOT_LEAVE": "소유자 계정은 탈퇴할 수 없어요.",
+  "export.title": "내보내기",
+  "export.body": "모든 원본과 제목·요약·태그·카테고리·메모를 zip 하나로 받아요. 브라우저가 하나씩 받아 묶어서 서버 한도를 쓰지 않아요.",
+  "export.start": "모두 zip으로 받기",
+  "export.stop": "멈추기",
+  "export.resume": "남은 것 이어 받기",
+  "export.saveAnyway": "받은 것만 저장",
+  "export.progress": "{total}개 중 {done}개",
+  "export.done": "{n}개를 {name}에 담았어요.",
+  "export.partial": "{n}개를 받지 못했어요. 이어 받거나, 받은 것만 저장할 수 있어요.",
+  "export.stopped": "멈췄어요. 받은 것은 그대로 두었어요."
 }

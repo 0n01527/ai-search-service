@@ -1,4 +1,4 @@
-import type { CommentDto, AnswerDto, GuestItemDto, ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
+import type { CommentDto, AnswerDto, GuestItemDto, ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
 import { cosine, getUsage, utcDay, getUniverse, hashUnit, highlight, keywordScoreText, nearNeighbours, parseQuery, plainForSnippet, quantize, spherePoint, UNIVERSE } from '@dmi/core';
 import type { CategoryId, DailyField, ItemId, Layout, UniverseDeps, UsageDeps, UsageRow, UserId } from '@dmi/core';
 import type { ApiClient } from './client';
@@ -247,6 +247,12 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       async purge(id) { await wait(); const k = items.findIndex((x) => x.id === id && x.owner === me()); if (k >= 0) items.splice(k, 1); },
       async listTrash() { await wait(); const u = me(); return items.filter((i) => i.owner === u && i.trashedAt).map(view); },
       fileUrl(id) { const f = items.find((x) => x.id === id)?.file; return f ? URL.createObjectURL(f) : ''; },
+      async fileBytes(id) {
+        await wait(); const u = me();
+        const f = items.find((x) => x.id === id && x.owner === u)?.file;
+        if (!f) throw new ApiError('not_found', {}, 404);
+        return new Uint8Array(await new Response(f).arrayBuffer());
+      },
       async get(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return view(i); },
     },
     /** 가짜 검색: core의 검색어 해석·형광펜을 그대로 쓰고 점수는 낱말 일치로 */
@@ -495,6 +501,25 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       const mine = items.filter((i) => i.owner === u);
       const owner = users.find((x) => x.id === u)?.role === 'owner';
       return { items: mine.length, bytes: mine.reduce((s, i) => s + i.size, 0), storageCap: (owner ? 600 : 20) * 1024 * 1024, vectors: mine.length * 3, vectorCap: owner ? 12000 : 300, aiCallsToday: 0, aiCallsCap: owner ? null : 30, serviceNeuronsToday: 0, neuronBudget: 9000, extraCostKrw: 0, aiMode, runnerOnline: false };
+    },
+    async exportManifest(): Promise<ExportManifestDto> {
+      await wait(); const u = me();
+      const who = users.find((x) => x.id === u)!;
+      const list = await api.categories();
+      const byId = new Map(list.map((c) => [c.id, c]));
+      const pathTo = (id: string): string[] => { const c = byId.get(id); return c ? [...(c.parentId ? pathTo(c.parentId) : []), c.name] : []; };
+      const flat = list.map((c) => ({ id: c.id, path: pathTo(c.id), color: c.color }));
+      const pathOf = new Map(flat.map((c) => [c.id, c.path]));
+      return {
+        format: 'dropmyinfo-export', version: 1, exportedAt: Date.now(), owner: { displayName: who.displayName, locale: who.locale },
+        categories: flat.map(({ path, color }) => ({ path, color })),
+        items: items.filter((i) => i.owner === u && !i.trashedAt && i.status !== 'inbox').sort((a, b) => b.createdAt - a.createdAt).map((i) => {
+          const v = view(i);
+          return { id: i.id, title: v.title, fileName: i.fileName, mime: i.mime, size: i.size, sha256: i.sha256, kind: i.kind, hasFile: !!i.file, sourceUrl: i.sourceUrl,
+            summaryShort: v.summaryShort, summaryLong: v.summaryLong, docType: v.docType, category: v.categoryId ? pathOf.get(v.categoryId) ?? [] : [], tags: v.tags, docDate: v.docDate,
+            entities: v.entities, memo: v.memo, userEdited: {}, aiProvider: v.aiProvider, createdAt: i.createdAt, updatedAt: v.updatedAt };
+        }),
+      };
     },
     async usageReport(days = 7): Promise<UsageReportDto> {
       await wait();

@@ -488,5 +488,15 @@
   "account.leave.done": "Your account and all files were deleted.",
   "admin.invite.usedByGone": "Used by a deleted member",
   "errors.WRONG_PASSWORD": "Your current password is incorrect.",
-  "errors.OWNER_CANNOT_LEAVE": "The owner account can't be deleted."
+  "errors.OWNER_CANNOT_LEAVE": "The owner account can't be deleted.",
+  "export.title": "Export",
+  "export.body": "Download every original plus titles, summaries, tags, categories and memos as one zip. Your browser fetches and packs the files, so no server limits are used.",
+  "export.start": "Download all as zip",
+  "export.stop": "Stop",
+  "export.resume": "Resume the rest",
+  "export.saveAnyway": "Save what's done",
+  "export.progress": "{done} of {total}",
+  "export.done": "Saved {n} items to {name}.",
+  "export.partial": "{n, plural, one {# item} other {# items}} couldn't be downloaded. Resume, or save what's done.",
+  "export.stopped": "Stopped. Files already downloaded are kept."
 }

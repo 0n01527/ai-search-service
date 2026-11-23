@@ -1,4 +1,4 @@
-import type { CommentDto, InboxItemDto, AnswerDto, AnswerJobDto, OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
+import type { CommentDto, InboxItemDto, AnswerDto, AnswerJobDto, OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -48,6 +48,12 @@ export function httpApiClient(base = ''): ApiClient {
       purge: async (id) => { await call<void>(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
       listTrash: async () => (await call<{ items: ItemDto[] }>('/api/items?trashed=1&limit=100')).items,
       fileUrl: (id, download) => `${base}/api/items/${encodeURIComponent(id)}/file${download ? '?download=1' : ''}`,
+      async fileBytes(id) {
+        let res: Response;
+        try { res = await fetch(`${base}/api/items/${encodeURIComponent(id)}/file`, { credentials: 'same-origin' }); } catch { throw new ApiError('NETWORK'); }
+        if (!res.ok) throw new ApiError(res.status === 404 ? 'not_found' : res.status === 401 ? 'UNAUTHENTICATED' : 'INTERNAL', {}, res.status);
+        return new Uint8Array(await res.arrayBuffer());
+      },
     },
     inbox: {
       list: async () => (await call<{ items: InboxItemDto[] }>('/api/inbox')).items,
@@ -89,6 +95,7 @@ export function httpApiClient(base = ''): ApiClient {
       return call<{ items: ItemDto[]; nextCursor: string | null }>(`/api/library?${p}`);
     },
     usage: () => call<UsageSummaryDto>('/api/usage/summary'),
+    exportManifest: () => call<ExportManifestDto>('/api/export'),
     usageReport: (days = 7) => call<UsageReportDto>(`/api/usage?days=${days}`),
     setAiMode: async (mode) => (await call<{ mode: AiModeDto }>('/api/me/ai-mode', { method: 'PUT', body: JSON.stringify({ mode }) })).mode,
     jobs: async () => (await call<{ jobs: JobDto[] }>('/api/jobs')).jobs,
