@@ -99,7 +99,17 @@ export function SearchPage() {
           <button className="btn filter-toggle" aria-expanded={filtersOpen} aria-controls="filters" onClick={() => setFiltersOpen((o) => !o)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg><FormattedMessage id="search.filters" />
           </button>
-          <aside className={`filters${filtersOpen ? ' open' : ''}`} id="filters">
+          {filtersOpen && <div className="filters-bg" aria-hidden="true" onClick={() => setFiltersOpen(false)} />}
+          <aside className={`filters${filtersOpen ? ' open' : ''}`} id="filters" aria-label={intl.formatMessage({ id: 'search.filters' })}
+            onKeyDown={(e) => { if (e.key === 'Escape' && filtersOpen) { setFiltersOpen(false); (document.querySelector('.filter-toggle') as HTMLElement | null)?.focus(); } }}>
+            {/* 휴대폰에서는 아래에서 올라오는 시트: 손잡이와 "결과 보기" */}
+            <div className="sheet-head">
+              <span className="grip" aria-hidden="true" />
+              <b><FormattedMessage id="search.filters" /></b>
+              <button type="button" className="btn primary sm" onClick={() => setFiltersOpen(false)}>
+                {res.data ? <FormattedMessage id="search.showResults" values={{ n: res.data.results.length }} /> : <FormattedMessage id="common.close" />}
+              </button>
+            </div>
             <h3><FormattedMessage id="search.f.kind" /></h3>
             {KIND_GROUPS.map((g) => (
               <label key={g.id}><input type="checkbox" checked={!!kinds && g.kinds.split(',').every((k) => kinds.split(',').includes(k))} onChange={() => toggleKind(g.kinds)} /> <FormattedMessage id={`search.f.kind.${g.id}`} /></label>

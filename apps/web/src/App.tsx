@@ -18,6 +18,7 @@ import { LibraryPage } from './features/library/LibraryPage';
 import { UniversePage } from './features/universe/UniversePage';
 import { ShareItemPage, SharePage } from './features/share/SharePage';
 import { InboxPage } from './features/inbox/InboxPage';
+import { SharedPage } from './features/pwa/SharedPage';
 import { useMe } from './features/auth/session';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -46,6 +47,7 @@ export const routes: RouteObject[] = [
       { path: 'library', element: <LibraryPage /> },
       { path: 'universe', element: <UniversePage /> },
       { path: 'settings', element: <SettingsPage /> },
+      { path: 'share', element: <SharedPage /> },
       { path: '*', element: <Soon titleId="errors.not_found" /> },
     ],
   },

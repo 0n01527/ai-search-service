@@ -50,3 +50,13 @@ describe('내보내기 목록 API (FR-31)', () => {
     expect((await call('/api/export')).res.status).toBe(401);
   });
 });
+
+describe('공유 대상 대체 경로 (Web Share Target)', () => {
+  it('서비스 워커가 없을 때 온 공유는 본문을 받지 않고 /share로 돌려보낸다', async () => {
+    const form = new FormData();
+    form.append('files', new Blob(['비밀 메모']), 'memo.txt');
+    const res = await SELF.fetch(`${BASE}/share-target`, { method: 'POST', body: form, redirect: 'manual' });
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/share?error=nosw');
+  });
+});

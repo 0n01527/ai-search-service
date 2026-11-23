@@ -9,6 +9,7 @@ import { browserOcr } from './features/ingest/ocr';
 import { inlineLayoutRunner, workerLayoutRunner } from './features/universe/relayout';
 import type { LayoutRunner } from './features/universe/relayout';
 import type { SceneRenderer } from './features/universe/scene/types';
+import type { SharedInbox } from './features/pwa/shared';
 
 export interface Container {
   api: ApiClient;
@@ -18,6 +19,8 @@ export interface Container {
   layout?: LayoutRunner;
   /** 지식 우주 그리기 (없으면 WebGL → Three.js, 테스트는 가짜) */
   scene?: () => SceneRenderer;
+  /** 안드로이드 공유로 받은 것 (없으면 서비스 워커 캐시, 테스트는 가짜) */
+  sharedInbox?: SharedInbox;
 }
 
 export const defaultLayoutRunner = (): LayoutRunner =>

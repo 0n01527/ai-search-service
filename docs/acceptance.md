@@ -5,7 +5,7 @@ Must 기능 요구사항마다 통과한 자동 테스트가 어디 있는지 �
 
 | FR | 요구사항 | 자동 테스트 | E2E (가짜 API 빌드) |
 | --- | --- | --- | --- |
-| FR-01 | 드래그 앤 드롭·파일 선택·붙여넣기 | `apps/web/test/ingest-screen.test.tsx` | `must.py` 2단계(파일 선택), Day 13 드롭 측정 |
+| FR-01 | 드래그 앤 드롭·파일 선택·붙여넣기·안드로이드 공유 | `apps/web/test/ingest-screen.test.tsx`, `pwa.test.tsx`(공유 → 저장, 매니페스트) | `must.py` 2단계(파일 선택), Day 13 드롭 측정, `pwa.py`(서비스 워커·공유 POST·오프라인 껍데기) |
 | FR-02 | PDF·DOCX·HWP·HWPX·TXT·MD·이미지·URL | `packages/extractors/test/extractors.test.ts`, `ocr.test.ts`, `packages/core/test/url.test.ts`, `packages/adapters-cloudflare/test/page-fetcher.worker.test.ts` | `must.py`(PDF·DOCX) |
 | FR-05 | 드롭 즉시 처리 중 카드, 백그라운드 처리 | `ingest-screen.test.tsx`, `apps/api/test/cron.worker.test.ts` | `must.py` NFR-01 (0.03~0.08초) |
 | FR-06 | 같은 파일은 다시 처리하지 않음 | `packages/core/test/ingest.test.ts`, `apps/api/test/items.worker.test.ts` | — |
