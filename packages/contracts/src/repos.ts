@@ -114,6 +114,7 @@ export function itemRepositoryContract(name: string, make: () => Promise<ItemRep
       expect((await r.list(A, { from: 20, to: 30 })).items.map((i) => i.id)).toEqual(['i3', 'i2']);
       expect((await r.list(A, { tag: '중요' })).items.map((i) => i.id)).toEqual(['i3']);
       expect(await r.stats(A)).toEqual({ count: 5, bytes: 500 });
+      expect((await r.statsAll()).get(A)).toEqual({ count: 5, bytes: 500 });
     });
     it('제목·태그·요약의 낱말로 찾는다 (휴지통·남의 것 제외, 많이 맞은 순)', async () => {
       await r.create(anItem({ id: asItemId('i1'), userId: A, title: 'UDP 소켓 정리', createdAt: 1 }));

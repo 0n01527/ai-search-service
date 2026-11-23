@@ -47,7 +47,9 @@ export const inviteDto = z.object({
   code: z.string(), createdAt: z.number(), expiresAt: z.number(), usedAt: z.number().nullable(),
   state: z.enum(['open', 'used', 'expired']), usedByEmail: z.string().nullable(),
 });
-export const memberDto = publicUser.extend({ status: z.enum(['active', 'suspended']) });
+export const memberUsageDto = z.object({ items: z.number(), bytes: z.number(), storageCap: z.number(), aiCallsToday: z.number(), aiCallsCap: z.number().nullable() });
+/** 목록에는 usage가 있고, 정지·해제 응답에는 없다 */
+export const memberDto = publicUser.extend({ status: z.enum(['active', 'suspended']), usage: memberUsageDto.optional() });
 export const patchMemberBody = z.object({ status: z.enum(['active', 'suspended']) });
 export const adminSettings = z.object({ signupOpen: z.boolean(), aiEnabled: z.boolean() });
 export const patchAdminSettingsBody = adminSettings.partial().strict();
@@ -141,6 +143,20 @@ export const usageSummaryDto = z.object({
 export type AiModeDto = z.infer<typeof aiMode>;
 export type JobDto = z.infer<typeof jobDto>;
 export type UsageSummaryDto = z.infer<typeof usageSummaryDto>;
+
+/** 사용량 대시보드 (FR-29) */
+const usageNums = { calls: z.number(), inputTokens: z.number(), outputTokens: z.number() };
+export const usageReportDto = z.object({
+  from: z.string(), to: z.string(),
+  days: z.array(z.object({ day: z.string(), ...usageNums, neurons: z.number(), saves: z.number(), searches: z.number() })),
+  providers: z.array(z.object({ provider: z.string(), ...usageNums, neurons: z.number() })),
+  purposes: z.array(z.object({ purpose: z.string(), ...usageNums })),
+  totals: z.object({ ...usageNums, neurons: z.number(), saves: z.number(), searches: z.number(), dupSaves: z.number(), cacheHits: z.number() }),
+  perSave: z.object({ calls: z.number(), tokens: z.number() }).nullable(),
+  perSearchLlmCalls: z.number().nullable(),
+  items: z.number(), bytes: z.number(),
+});
+export type UsageReportDto = z.infer<typeof usageReportDto>;
 
 export const patchItemBody = z.object({
   title: z.string().max(200).optional(),

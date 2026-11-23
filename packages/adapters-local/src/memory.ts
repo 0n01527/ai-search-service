@@ -1,9 +1,10 @@
 /** 메모리 어댑터: 테스트·로컬 시연용. 모든 계약을 통과해야 한다 (P4) */
 import { classifyByRules, cosine, decodeCursor, encodeCursor, keywordScoreText, utcDay } from '@dmi/core';
+import { DAILY_FIELDS } from '@dmi/core';
 import type {
   Comment, CommentRepository, InboxEntry, InboxRepository, AnswerStore, StoredAnswer, BlobStorage, Share, ShareRepository, Category, CategoryId, CategoryRepository, Chunk, ChunkRepository, Invite, InviteRepository, Item, ItemId, ItemQuery,
   ItemRepository, Job, JobQueue, KeywordHit, KeywordIndex, Session, SessionRepository, UsageLedger, UsageRecord, User, UserId,
-  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, ItemLink, ItemLinks, RateLimiter, SettingsStore, DailyCounters, DailyField, LanguageModel, ItemKind,
+  UserRepository, VectorHit, VectorIndex, VectorRecord, RunnerPresence, ItemLink, ItemLinks, RateLimiter, SettingsStore, DailyCounters, DailyField, LanguageModel, UsageRow, ItemKind,
 } from '@dmi/core';
 
 const clone = <T>(v: T): T => structuredClone(v);
@@ -77,6 +78,11 @@ export function memoryItems(): ItemRepository & { _all(): Item[] } {
       return { items, nextCursor: all.length > limit && last ? encodeCursor(last.createdAt, last.id) : null };
     },
     async stats(u) { const xs = [...m.values()].filter((i) => i.userId === u); return { count: xs.length, bytes: xs.reduce((s, i) => s + i.size, 0) }; },
+    async statsAll() {
+      const out = new Map<string, { count: number; bytes: number }>();
+      for (const i of m.values()) { const a = out.get(i.userId) ?? { count: 0, bytes: 0 }; a.count++; a.bytes += i.size; out.set(i.userId, a); }
+      return out;
+    },
     async trashedBefore(at, limit) { return [...m.values()].filter((i) => i.trashedAt !== null && i.trashedAt < at).slice(0, limit).map(clone); },
     async matchMeta(u, words, limit) {
       const ws = words.map((w) => w.toLowerCase()).filter(Boolean);
@@ -201,16 +207,16 @@ export function memoryUsage(): UsageLedger {
       return { calls: xs.length, neurons: xs.reduce((s, r) => s + r.neurons, 0), inputTokens: xs.reduce((s, r) => s + r.inputTokens, 0), outputTokens: xs.reduce((s, r) => s + r.outputTokens, 0) };
     },
     async range(u, from, to) {
-      const g = new Map<string, { day: string; provider: string; calls: number; inputTokens: number; outputTokens: number; neurons: number }>();
+      const g = new Map<string, UsageRow>();
       for (const r of rows) {
         const day = utcDay(r.at);
         if (day < from || day > to || (u && r.userId !== u)) continue;
-        const k = `${day}|${r.provider}`;
-        const a = g.get(k) ?? { day, provider: r.provider, calls: 0, inputTokens: 0, outputTokens: 0, neurons: 0 };
+        const k = `${day}|${r.provider}|${r.purpose}`;
+        const a = g.get(k) ?? { day, provider: r.provider, purpose: r.purpose, calls: 0, inputTokens: 0, outputTokens: 0, neurons: 0 };
         a.calls++; a.inputTokens += r.inputTokens; a.outputTokens += r.outputTokens; a.neurons += r.neurons;
         g.set(k, a);
       }
-      return [...g.values()].sort((a, b) => a.day.localeCompare(b.day) || a.provider.localeCompare(b.provider));
+      return [...g.values()].sort((a, b) => a.day.localeCompare(b.day) || a.provider.localeCompare(b.provider) || a.purpose.localeCompare(b.purpose));
     },
   };
 }
@@ -283,7 +289,7 @@ export function memorySettings(initial: Record<string, string> = {}): SettingsSt
 
 export function memoryDailyCounters(): DailyCounters {
   const m = new Map<string, Record<DailyField, number>>();
-  const zero = (): Record<DailyField, number> => ({ neurons: 0, aiCalls: 0, kvWrites: 0, uploads: 0 });
+  const zero = (): Record<DailyField, number> => Object.fromEntries(DAILY_FIELDS.map((f) => [f, 0])) as Record<DailyField, number>;
   return {
     async add(day, u, inc) {
       const k = `${day}|${u}`;
@@ -292,6 +298,11 @@ export function memoryDailyCounters(): DailyCounters {
       m.set(k, r);
     },
     async get(day, u) { return { ...(m.get(`${day}|${u}`) ?? zero()) }; },
+    async range(u, from, to) {
+      return [...m.entries()].map(([k, v]) => { const [day, userId] = k.split('|') as [string, string]; return { day, userId, ...v }; })
+        .filter((r) => r.day >= from && r.day <= to && (u === null ? r.userId !== '*' : r.userId === u))
+        .sort((a, b) => a.day.localeCompare(b.day) || a.userId.localeCompare(b.userId));
+    },
   };
 }
 

@@ -28,7 +28,9 @@ Must 기능 요구사항마다 통과한 자동 테스트가 어디 있는지 �
 | FR-30 | AI 처리 방식 선택과 처리 큐 | `classify.test.ts`(getAiMode·라우팅), `queue.test.ts`, `settings-screen.test.tsx` | — |
 | FR-32 | 초대 코드 가입, 로그인·로그아웃 | `auth.test.ts`, `apps/api/test/auth.worker.test.ts`, `auth-screen.test.tsx` | `must.py` 1단계 |
 | FR-33 | 내 것만 보기(사용자 격리) | 모든 계약 테스트의 "다른 사용자" 케이스(`packages/contracts`), `search-items.test.ts`, `shares.worker.test.ts`(범위 밖 404) | `share.py`(범위 밖 404) |
-| FR-34 | 초대 코드·회원 목록·정지 | `admin.test.ts`, `apps/api/test/admin.worker.test.ts`, `admin-screen.test.tsx` | — |
+| FR-28 | 댓글 (주인·회원·손님) | `comments.test.ts`, 댓글 계약(`packages/contracts`), `shares.worker.test.ts`(범위 밖 404·회원 이름), `comments-screen.test.tsx`(스크립트가 글자 그대로) | — |
+| FR-29 | AI 사용량 대시보드 | `usage.test.ts`(7일·공급자·저장 1건당·검색당 LLM 0·아낀 호출), DailyCounters·UsageLedger 계약, `admin.worker.test.ts`(D1 합계), `usage-screen.test.tsx`(화면 숫자 = 기록 합계) | — |
+| FR-34 | 초대 코드·회원 목록·사용량·정지 | `admin.test.ts`, `usage.test.ts`(회원 표 숫자), `apps/api/test/admin.worker.test.ts`, `admin-screen.test.tsx`, `usage-screen.test.tsx` | — |
 | FR-35 | 회원별 AI 한도와 저하 | `policy.test.ts`, `classify.test.ts`(30건·뉴런 예산) | — |
 | FR-36 | 배포 주소 접속, 새 가입 막기 | `admin.worker.test.ts`(가입 막기), `health.test.ts` | 배포는 노트북에서 (`laptop-todo.md`) |
 

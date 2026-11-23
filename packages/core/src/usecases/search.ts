@@ -80,15 +80,18 @@ export async function searchItems(d: SearchDeps, user: User, q: string, filters:
     const today = await d.counters.get(utcDay(d.clock.now()), '*');
     if (d.quota.degradation(today.neurons) === 'keyword-only') { semantic = 'budget'; return []; }
     try {
-      const { vectors } = await d.embedder.embed([parsed.semantic], 'query');
+      const { vectors, neurons } = await d.embedder.embed([parsed.semantic], 'query');
       semantic = 'used';
+      // 질문 임베딩도 무료 뉴런을 쓴다: 서비스 예산에 넣는다 (LLM 호출은 아니다)
+      if (neurons) await d.counters.add(utcDay(d.clock.now()), '*', { neurons });
       return await d.vectors.query(user.id, vectors[0]!, { topK: filters.scope ? 100 : 50, kind: 'chunk' });
     } catch {
       semantic = 'error';
       return [];
     }
   })();
-  const [kw, mt, vc] = await Promise.all([keyword, meta, vector]);
+  const counted = d.counters.add(utcDay(d.clock.now()), user.id, { searches: 1 });
+  const [kw, mt, vc] = await Promise.all([keyword, meta, vector, counted]);
   const w = { keyword: 1, vector: 1, title: 1.2, k: 60, ...d.weights };
   lists.push({ name: 'keyword', hits: kw.map((h) => ({ itemId: h.itemId, chunkId: h.chunkId })), weight: w.keyword });
   // 의미 검색은 점수가 너무 낮은 것(관련 없음)은 버린다

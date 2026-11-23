@@ -1,3 +1,4 @@
+import { utcDay } from '../domain/util';
 import type { Chunk, JobId, Locale, Locator, User } from '../domain/types';
 import { asJobId } from '../domain/types';
 import { err, ok } from '../domain/result';
@@ -70,7 +71,10 @@ export async function askQuestion(d: AnswerDeps, user: User, input: { q: string;
   // 캐시: 어느 경로로 만든 답이든 같은 질문·근거면 그대로 (구독 답을 먼저)
   for (const m of [ROUTE_MODEL.runner, ROUTE_MODEL['workers-ai']]) {
     const hit = await d.answers.get(user.id, await keyFor(m));
-    if (hit) return ok(doneView(hit, sv, true));
+    if (hit) {
+      await d.counters.add(utcDay(d.clock.now()), user.id, { cacheHits: 1 });
+      return ok(doneView(hit, sv, true));
+    }
   }
 
   const prompt = buildAnswerPrompt({ locale, question: q, sources });

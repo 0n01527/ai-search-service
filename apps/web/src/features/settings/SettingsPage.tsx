@@ -5,6 +5,7 @@ import { AdminBox } from './AdminBox';
 import { AiBox } from './AiBox';
 import { QueueBox } from './QueueBox';
 import { ShareBox } from './ShareBox';
+import { UsageBox } from './UsageBox';
 import { SUPPORTED_LOCALES } from '@dmi/i18n';
 import type { SupportedLocale } from '@dmi/i18n';
 import { useLocale } from '../../i18n/I18n';
@@ -33,6 +34,7 @@ export function SettingsPage() {
           </div>
         </div>
         <AiBox />
+        <UsageBox />
         <QueueBox />
         <ShareBox />
         {u.role === 'owner' && <AdminBox />}

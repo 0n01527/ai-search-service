@@ -10,7 +10,7 @@ async function call(path: string, init: { method?: string; body?: unknown; cooki
   const res = await SELF.fetch(`${BASE}${path}`, { method: init.method ?? (init.body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json', 'x-dmi-csrf': '1', ...(init.cookie ? { cookie: init.cookie } : {}) }, body: init.body ? JSON.stringify(init.body) : undefined });
   const sid = (res.headers.get('set-cookie') ?? '').match(/__Host-sid=([^;]*)/u)?.[1];
   const text = await res.text();
-  return { status: res.status, json: text ? JSON.parse(text) : null, cookie: sid ? `__Host-sid=${sid}` : undefined };
+  return { status: res.status, json: text ? JSON.parse(text) : null, cookie: sid ? `__Host-sid=${sid}` : undefined, headers: res.headers };
 }
 
 let owner = '';
@@ -49,6 +49,24 @@ describe('관리자 API', () => {
     expect(r.json.error.code).toBe('SIGNUP_CLOSED');
     await call('/api/admin/settings', { method: 'PATCH', body: { signupOpen: true }, cookie: owner });
     expect((await call('/api/auth/signup', { body: { code: inv, email: 'm3@ex.com', password: 'password2' } })).status).toBe(201);
+  });
+  it('사용량: D1 합계로 7일 보고서, 회원 표에 자료 수·용량·오늘 AI (FR-29·34)', async () => {
+    const meta = (sha: string, name: string) => ({ fileName: name, mime: 'text/plain', size: 1000, sha256: sha.repeat(64), kind: 'text', textLength: 5 });
+    await call('/api/items', { cookie: owner, body: { meta: meta('7', 'a.txt'), chunks: [{ text: '소켓 정리' }], storeOriginal: false } });
+    const again = await call('/api/items', { cookie: owner, body: { meta: meta('7', 'a2.txt'), chunks: [{ text: '소켓 정리' }], storeOriginal: false } });
+    expect(again.json.duplicate).toBe(true);
+    await call(`/api/search?q=${encodeURIComponent('소켓')}`, { cookie: owner });
+    const r = await call('/api/usage?days=7', { cookie: owner });
+    expect(r.status).toBe(200);
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    expect(r.json.days).toHaveLength(7);
+    expect(r.json.days[6]).toMatchObject({ saves: 1, searches: 1 });
+    expect(r.json.totals).toMatchObject({ saves: 1, searches: 1, dupSaves: 1 });
+    expect(r.json.perSearchLlmCalls).toBe(0);
+    const ms = (await call('/api/admin/members', { cookie: owner })).json.members as { email: string; usage: { items: number; bytes: number; aiCallsToday: number; aiCallsCap: number | null } }[];
+    expect(ms.find((m) => m.email === 'admin@ex.com')!.usage).toMatchObject({ items: 1, bytes: 1000, aiCallsToday: 0, aiCallsCap: null });
+    expect(ms.find((m) => m.email === 'm@ex.com')!.usage).toMatchObject({ items: 0, aiCallsCap: 30 });
+    expect((await call('/api/usage')).status).toBe(401);
   });
   it('소유자 자신은 정지할 수 없다', async () => {
     const me = (await call('/api/me', { cookie: owner })).json.user.id;

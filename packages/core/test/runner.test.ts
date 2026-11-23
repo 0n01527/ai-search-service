@@ -36,7 +36,7 @@ describe('노트북 러너 (D-28)', () => {
     const r = await completeRunnerTask(d, { jobId: t.jobId, version: t.version, runnerId: 'laptop', result: { kind: 'classify', text: GOOD, inputTokens: 900, outputTokens: 120, model: 'haiku' } });
     expect(r).toEqual({ ok: true, value: { applied: 'runner' } });
     expect(await d.items.get(O, asItemId('o1'))).toMatchObject({ title: 'UDP 정리', status: 'ready', aiProvider: 'runner' });
-    expect(await d.usage.range(O, '2026-11-21', '2026-11-21')).toEqual([{ day: '2026-11-21', provider: 'runner', calls: 1, inputTokens: 900, outputTokens: 120, neurons: 0 }]);
+    expect(await d.usage.range(O, '2026-11-21', '2026-11-21')).toEqual([{ day: '2026-11-21', provider: 'runner', purpose: 'classify', calls: 1, inputTokens: 900, outputTokens: 120, neurons: 0 }]);
     // 같은 결과를 두 번 보내도 한 번만 반영
     expect((await completeRunnerTask(d, { jobId: t.jobId, version: t.version, runnerId: 'laptop', result: { kind: 'classify', text: GOOD } })).ok).toBe(false);
   });

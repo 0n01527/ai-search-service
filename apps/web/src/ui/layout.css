@@ -144,3 +144,4 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .comment .who .btn{margin-left:auto}
 .comment .body{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.6}
 .comment-form textarea{width:100%;resize:vertical;font:inherit}
+table th.num,table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}

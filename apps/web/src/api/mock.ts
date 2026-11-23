@@ -1,6 +1,6 @@
-import type { CommentDto, AnswerDto, GuestItemDto, ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
-import { cosine, getUniverse, hashUnit, highlight, keywordScoreText, nearNeighbours, parseQuery, plainForSnippet, quantize, spherePoint, UNIVERSE } from '@dmi/core';
-import type { CategoryId, ItemId, Layout, UniverseDeps, UserId } from '@dmi/core';
+import type { CommentDto, AnswerDto, GuestItemDto, ShareDto, UniverseDto, CategoryNodeDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, AdminSettingsDto, InviteDto, ItemDto, MemberDto, PublicUserDto, SearchResponse } from '@dmi/api-contract';
+import { cosine, getUsage, utcDay, getUniverse, hashUnit, highlight, keywordScoreText, nearNeighbours, parseQuery, plainForSnippet, quantize, spherePoint, UNIVERSE } from '@dmi/core';
+import type { CategoryId, DailyField, ItemId, Layout, UniverseDeps, UsageDeps, UsageRow, UserId } from '@dmi/core';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
 
@@ -32,6 +32,19 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   // ── 지식 우주 가짜 데이터: 글자 3개 해시 벡터로 실제와 같은 core 배치 규칙을 돌린다 ──
   const comments: { id: string; itemId: string; authorKind: CommentDto['authorKind']; authorName: string; authorId: string | null; body: string; createdAt: number }[] = [];
   const commentView = (c: (typeof comments)[number], me: string | null): CommentDto => ({ id: c.id, authorKind: c.authorKind, authorName: c.authorName, body: c.body, createdAt: c.createdAt, mine: !!me && c.authorId === me });
+  // 사용량: 서버와 같은 getUsage로 계산한다 (ai_usage 한 줄씩 + 하루 합계)
+  const ledger: (UsageRow & { userId: string })[] = [];
+  const daily = new Map<string, Record<DailyField, number>>();
+  const bump = (u: string, inc: Partial<Record<DailyField, number>>, at = Date.now()) => {
+    const k = `${utcDay(at)}|${u}`;
+    const r = daily.get(k) ?? { neurons: 0, aiCalls: 0, kvWrites: 0, uploads: 0, dupSaves: 0, cacheHits: 0, searches: 0 };
+    for (const [f, v] of Object.entries(inc) as [DailyField, number][]) r[f] += v;
+    daily.set(k, r);
+  };
+  const logAi = (u: string, provider: string, purpose: string, inputTokens: number, outputTokens: number, neurons: number, at = Date.now()) => {
+    ledger.push({ userId: u, day: utcDay(at), provider, purpose, calls: 1, inputTokens, outputTokens, neurons });
+    if (purpose !== 'embed') bump(u, { aiCalls: 1, neurons }, at);
+  };
   const inboxEntries: { itemId: string; shareId: string; guestName: string; note: string; filePending: boolean; createdAt: number }[] = [];
   const answers = new Map<string, Extract<AnswerDto, { status: 'done' }>>();
   const answerJobs = new Map<string, { at: number; result: Extract<AnswerDto, { status: 'done' }> }>();
@@ -158,7 +171,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         await wait();
         const u = me();
         const d = items.find((i) => i.owner === u && i.sha256 === a.meta.sha256);
-        if (d) return { item: view(d), duplicate: true, needsFile: false };
+        if (d) { bump(u, { dupSaves: 1 }); return { item: view(d), duplicate: true, needsFile: false }; }
         if (a.storeOriginal && a.meta.size > 25 * 1024 * 1024) throw new ApiError('FILE_TOO_LARGE', { limit: 25 * 1024 * 1024 }, 413);
         const now = Date.now();
         const it = {
@@ -167,6 +180,10 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
           sourceUrl: a.meta.sourceUrl ?? null, hasFile: a.storeOriginal, aiProvider: null, createdAt: now, updatedAt: now, trashedAt: null, owner: u, sha256: a.meta.sha256, readyAt: now + (opts.processMs ?? 4000), chunks: a.chunks.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } })),
         };
         items.push(it);
+        bump(u, { uploads: 1 });
+        const own = users.find((x) => x.id === u)?.role === 'owner' && aiMode !== 'workers-ai';
+        if (aiMode !== 'off') logAi(u, own ? 'runner' : 'workers-ai', 'classify', 900, 120, own ? 0 : 33.4);
+        logAi(u, 'workers-ai', 'embed', 40 * Math.max(1, a.chunks.length), 0, 0.1);
         return { item: view(it), duplicate: false, needsFile: a.storeOriginal };
       },
       async appendChunks(id, _start, cs) { await wait(); me(); items.find((i) => i.id === id)?.chunks.push(...cs.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } }))); },
@@ -258,9 +275,10 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       const text = (lang: string) => (lang === 'en' ? `Based on ${hits.length} saved files: ` : `저장한 자료 ${hits.length}건을 근거로 정리했어요. `) + hits.map((h, i) => `${h.evidence!.snippet.replace(/^… |…$/gu, '').slice(0, 90).replace(/[.。]?\s*$/u, '')} [${i + 1}]`).join('. ') + '.';
       const owner = users.find((x) => x.id === u)?.role === 'owner';
       const hit = answers.get(key);
-      if (hit) return { ...hit, sources, cached: true };
+      if (hit) { bump(u, { cacheHits: 1 }); return { ...hit, sources, cached: true }; }
       const done = { status: 'done' as const, answer: text(b.locale ?? users.find((x) => x.id === u)!.locale), citations: sources.map((s) => s.n), sources, provider: owner && b.prefer !== 'workers-ai' ? 'runner' : 'workers-ai', model: owner && b.prefer !== 'workers-ai' ? 'claude-sonnet' : '@cf/qwen/qwen3-30b-a3b-fp8', cached: false, inputTokens: 1240, outputTokens: 180 };
       answers.set(key, done);
+      logAi(u, done.provider, 'answer', done.inputTokens, done.outputTokens, done.provider === 'runner' ? 0 : 52.6);
       // 소유자는 구독 러너에 맡겨진 것처럼 잠깐 기다리게 (화면의 기다림 상태를 보이려고)
       if (owner && b.prefer !== 'workers-ai') { const id = `ans_${answerJobs.size + 1}`; answerJobs.set(id, { at: Date.now() + (opts.processMs === 0 ? 0 : 1200), result: done }); return { status: 'pending', jobId: id, sources }; }
       return done;
@@ -276,6 +294,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
     async search(q): Promise<SearchResponse> {
       await wait();
       const u = me();
+      bump(u, { searches: 1 });
       const t0 = Date.now();
       const p = parseQuery(q.q, { locale: users.find((x) => x.id === u)?.locale ?? 'ko', now: Date.now() });
       const kinds = q.kind ? q.kind.split(',') : p.kinds;
@@ -455,6 +474,18 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       const owner = users.find((x) => x.id === u)?.role === 'owner';
       return { items: mine.length, bytes: mine.reduce((s, i) => s + i.size, 0), storageCap: (owner ? 600 : 20) * 1024 * 1024, vectors: mine.length * 3, vectorCap: owner ? 12000 : 300, aiCallsToday: 0, aiCallsCap: owner ? null : 30, serviceNeuronsToday: 0, neuronBudget: 9000, extraCostKrw: 0, aiMode, runnerOnline: false };
     },
+    async usageReport(days = 7): Promise<UsageReportDto> {
+      await wait();
+      const u = me();
+      const mine = items.filter((i) => i.owner === u);
+      const deps = {
+        clock: { now: () => Date.now() },
+        items: { stats: async () => ({ count: mine.length, bytes: mine.reduce((s, i) => s + i.size, 0) }) },
+        usage: { range: async (_u: string, from: string, to: string) => ledger.filter((r) => r.userId === u && r.day >= from && r.day <= to) },
+        counters: { range: async (_u: string, from: string, to: string) => [...daily.entries()].map(([k, v]) => { const [day, userId] = k.split('|') as [string, string]; return { day, userId, ...v }; }).filter((r) => r.userId === u && r.day >= from && r.day <= to) },
+      } as unknown as UsageDeps;
+      return getUsage(deps, users.find((x) => x.id === u) as never, { days });
+    },
     async setAiMode(m) { await wait(); me(); aiMode = m; return m; },
     async jobs(): Promise<JobDto[]> { await wait(); const u = me(); return items.filter((i) => i.owner === u).slice(-10).reverse().map((i) => ({ id: `${i.id}:classify:0`, kind: 'classify', status: view(i).status === 'ready' ? 'done' : 'queued', attempts: 1, error: null, itemId: i.id, itemTitle: i.title, createdAt: i.createdAt, runAfter: i.createdAt })); },
     async retryJob() { await wait(); me(); },
@@ -470,7 +501,14 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         inviteRows.unshift(r);
         return { ...r };
       },
-      async members() { await wait(); owner(); return users.map((u) => ({ ...pub(u), status: status.get(u.id) ?? 'active' })); },
+      async members() {
+        await wait(); owner();
+        return users.map((u) => {
+          const mine = items.filter((i) => i.owner === u.id);
+          const usage = { items: mine.length, bytes: mine.reduce((s, i) => s + i.size, 0), storageCap: (u.role === 'owner' ? 600 : 20) * 1024 * 1024, aiCallsToday: daily.get(`${utcDay(Date.now())}|${u.id}`)?.aiCalls ?? 0, aiCallsCap: u.role === 'owner' ? null : 30 };
+          return { ...pub(u), status: status.get(u.id) ?? 'active', usage };
+        });
+      },
       async setMemberStatus(id, st) {
         await wait(); owner();
         const u = users.find((x) => x.id === id);

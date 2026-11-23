@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { asUserId, createInvite, getAdminSettings, listInvites, listMembers, setAdminSettings, setMemberStatus } from '@dmi/core';
+import { asUserId, createInvite, getAdminSettings, listInvites, listMembers, memberUsage, setAdminSettings, setMemberStatus } from '@dmi/core';
 import type { InviteView } from '@dmi/core';
 import { patchAdminSettingsBody, patchMemberBody } from '@dmi/api-contract';
 import type { InviteDto } from '@dmi/api-contract';
@@ -17,7 +17,11 @@ export const adminRoutes = new Hono<AppEnv>()
     const i = await createInvite(c.get('deps'), c.get('user')!.id);
     return c.json({ invite: inviteDto({ ...i, state: 'open', usedByEmail: null }) }, 201);
   })
-  .get('/admin/members', async (c) => c.json({ members: await listMembers(c.get('deps')) }))
+  .get('/admin/members', async (c) => {
+    const d = c.get('deps');
+    const [ms, usage] = await Promise.all([listMembers(d), memberUsage(d)]);
+    return c.json({ members: ms.map((m) => ({ ...m, usage: usage.get(m.id) })) });
+  })
   .patch('/admin/members/:id', async (c) => {
     const b = await body(c, patchMemberBody);
     if (!b.ok) return b.res;

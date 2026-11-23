@@ -91,6 +91,10 @@ export function d1Items(db: D1Database): ItemRepository {
       const r = await db.prepare('SELECT COUNT(*) AS c, COALESCE(SUM(size), 0) AS b FROM items WHERE user_id = ?').bind(u).first<{ c: number; b: number }>();
       return { count: Number(r?.c ?? 0), bytes: Number(r?.b ?? 0) };
     },
+    async statsAll() {
+      const { results } = await db.prepare('SELECT user_id, COUNT(*) AS c, COALESCE(SUM(size), 0) AS b FROM items GROUP BY user_id').all<Row>();
+      return new Map(results.map((r) => [String(r.user_id), { count: Number(r.c), bytes: Number(r.b) }]));
+    },
     async matchMeta(u, words, limit) {
       const ws = [...new Set(words.map((w) => w.toLowerCase()).filter(Boolean))].slice(0, 8);
       if (!ws.length) return [];
@@ -282,14 +286,15 @@ export function d1Usage(db: D1Database): UsageLedger {
     },
     async range(u, from, to) {
       const { results } = await db.prepare(
-        `SELECT day, provider, COUNT(*) AS calls, SUM(input_tokens) AS i, SUM(output_tokens) AS o, SUM(neurons) AS n FROM ai_usage WHERE day BETWEEN ? AND ?${u ? ' AND user_id = ?' : ''} GROUP BY day, provider ORDER BY day, provider`,
+        `SELECT day, provider, purpose, COUNT(*) AS calls, SUM(input_tokens) AS i, SUM(output_tokens) AS o, SUM(neurons) AS n FROM ai_usage WHERE day BETWEEN ? AND ?${u ? ' AND user_id = ?' : ''} GROUP BY day, provider, purpose ORDER BY day, provider, purpose`,
       ).bind(...(u ? [from, to, u] : [from, to])).all<Row>();
-      return results.map((r) => ({ day: String(r.day), provider: String(r.provider), calls: Number(r.calls), inputTokens: Number(r.i), outputTokens: Number(r.o), neurons: Number(r.n) }));
+      return results.map((r) => ({ day: String(r.day), provider: String(r.provider), purpose: String(r.purpose), calls: Number(r.calls), inputTokens: Number(r.i), outputTokens: Number(r.o), neurons: Number(r.n) }));
     },
   };
 }
 
-const FIELD_COL: Record<DailyField, string> = { neurons: 'neurons', aiCalls: 'ai_calls', kvWrites: 'kv_writes', uploads: 'uploads' };
+const FIELD_COL: Record<DailyField, string> = { neurons: 'neurons', aiCalls: 'ai_calls', kvWrites: 'kv_writes', uploads: 'uploads', dupSaves: 'dup_saves', cacheHits: 'cache_hits', searches: 'searches' };
+const dailyFrom = (r: Row | null | undefined) => Object.fromEntries((Object.entries(FIELD_COL) as [DailyField, string][]).map(([f, c]) => [f, Number(r?.[c] ?? 0)])) as Record<DailyField, number>;
 export function d1DailyCounters(db: D1Database): DailyCounters {
   return {
     async add(day, u, inc) {
@@ -301,7 +306,12 @@ export function d1DailyCounters(db: D1Database): DailyCounters {
     },
     async get(day, u) {
       const r = await db.prepare('SELECT * FROM usage_daily WHERE day = ? AND user_id = ?').bind(day, u).first<Row>();
-      return { neurons: Number(r?.neurons ?? 0), aiCalls: Number(r?.ai_calls ?? 0), kvWrites: Number(r?.kv_writes ?? 0), uploads: Number(r?.uploads ?? 0) };
+      return dailyFrom(r);
+    },
+    async range(u, from, to) {
+      const { results } = await db.prepare(`SELECT * FROM usage_daily WHERE day BETWEEN ? AND ? AND ${u === null ? "user_id <> '*'" : 'user_id = ?'} ORDER BY day, user_id`)
+        .bind(...(u === null ? [from, to] : [from, to, u])).all<Row>();
+      return results.map((r) => ({ day: String(r.day), userId: String(r.user_id), ...dailyFrom(r) }));
     },
   };
 }

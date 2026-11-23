@@ -60,6 +60,8 @@ export async function createItem(d: IngestDeps, user: User, a: { meta: ItemMeta;
   if (pre.duplicate) {
     // 휴지통에 있던 같은 파일이면 되살린다
     if (pre.duplicate.trashedAt !== null) await d.items.update(user.id, pre.duplicate.id, { trashedAt: null, updatedAt: d.clock.now() });
+    // 다시 분류·임베딩하지 않았으니 아낀 호출로 센다 (사용량 화면)
+    await d.counters.add(utcDay(d.clock.now()), user.id, { dupSaves: 1 });
     return ok({ item: { ...pre.duplicate, trashedAt: null }, duplicate: true, needsFile: false });
   }
   if (pre.error) return err(pre.error.code, pre.error.params);

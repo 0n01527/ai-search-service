@@ -69,6 +69,8 @@ export interface ItemRepository {
   list(userId: UserId, q: ItemQuery): Promise<{ items: Item[]; nextCursor: string | null }>;
   /** 용량 계산용: 휴지통 항목도 비울 때까지 용량을 차지한다 */
   stats(userId: UserId): Promise<{ count: number; bytes: number }>;
+  /** 관리자 회원 표: 사용자별 항목 수·용량 (한 번에) */
+  statsAll(): Promise<Map<string, { count: number; bytes: number }>>;
   trashedBefore(at: number, limit: number): Promise<Item[]>;
   /** 제목·파일 이름·태그·요약에 낱말이 든 항목 (짧은 검색어 보완, 휴지통 제외). 담은 낱말 수 순 */
   matchMeta(userId: UserId, words: string[], limit: number): Promise<ItemId[]>;
@@ -122,8 +124,11 @@ export interface UsageLedger {
   record(r: UsageRecord): Promise<void>;
   /** 하루(UTC) 합계 */
   daily(day: string, userId?: UserId): Promise<{ calls: number; neurons: number; inputTokens: number; outputTokens: number }>;
-  range(userId: UserId | null, fromDay: string, toDay: string): Promise<{ day: string; provider: string; calls: number; inputTokens: number; outputTokens: number; neurons: number }[]>;
+  /** 날짜·공급자·용도별 합계 (날짜, 공급자, 용도 순) */
+  range(userId: UserId | null, fromDay: string, toDay: string): Promise<UsageRow[]>;
 }
+
+export interface UsageRow { day: string; provider: string; purpose: string; calls: number; inputTokens: number; outputTokens: number; neurons: number }
 
 /** 고정 창 횟수 제한 (로그인 등) */
 export interface RateLimiter {
@@ -138,10 +143,13 @@ export interface SettingsStore {
 }
 
 /** 하루 합계 (usage_daily). userId '*'는 서비스 전체 */
-export type DailyField = 'neurons' | 'aiCalls' | 'kvWrites' | 'uploads';
+export type DailyField = 'neurons' | 'aiCalls' | 'kvWrites' | 'uploads' | 'dupSaves' | 'cacheHits' | 'searches';
+export const DAILY_FIELDS: readonly DailyField[] = ['neurons', 'aiCalls', 'kvWrites', 'uploads', 'dupSaves', 'cacheHits', 'searches'];
 export interface DailyCounters {
   add(day: string, userId: UserId | '*', inc: Partial<Record<DailyField, number>>): Promise<void>;
   get(day: string, userId: UserId | '*'): Promise<Record<DailyField, number>>;
+  /** 기간 안의 있는 날만 (날짜순). userId null이면 모든 사용자('*' 제외) */
+  range(userId: UserId | '*' | null, fromDay: string, toDay: string): Promise<({ day: string; userId: string } & Record<DailyField, number>)[]>;
 }
 
 /** 공유 링크 저장소. 주인은 자기 것만, 여는 쪽은 토큰으로만 찾는다 */

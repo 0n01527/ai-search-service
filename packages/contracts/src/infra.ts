@@ -121,10 +121,12 @@ export function usageLedgerContract(name: string, make: () => Promise<UsageLedge
       expect(await l.daily('2026-11-21', A)).toEqual({ calls: 2, neurons: 2, inputTokens: 11, outputTokens: 6 });
       const rows = await l.range(A, '2026-11-21', '2026-11-22');
       expect(rows).toEqual([
-        { day: '2026-11-21', provider: 'runner', calls: 1, inputTokens: 1, outputTokens: 1, neurons: 0 },
-        { day: '2026-11-21', provider: 'workers-ai', calls: 1, inputTokens: 10, outputTokens: 5, neurons: 2 },
-        { day: '2026-11-22', provider: 'workers-ai', calls: 1, inputTokens: 7, outputTokens: 7, neurons: 7 },
+        { day: '2026-11-21', provider: 'runner', purpose: 'classify', calls: 1, inputTokens: 1, outputTokens: 1, neurons: 0 },
+        { day: '2026-11-21', provider: 'workers-ai', purpose: 'classify', calls: 1, inputTokens: 10, outputTokens: 5, neurons: 2 },
+        { day: '2026-11-22', provider: 'workers-ai', purpose: 'classify', calls: 1, inputTokens: 7, outputTokens: 7, neurons: 7 },
       ]);
+      await l.record({ ...base, purpose: 'embed', userId: A, provider: 'workers-ai', inputTokens: 3, outputTokens: 0, neurons: 1, at: d2 });
+      expect((await l.range(A, '2026-11-22', '2026-11-22')).map((r) => [r.purpose, r.calls])).toEqual([['classify', 1], ['embed', 1]]);
       expect((await l.range(null, '2026-11-21', '2026-11-21')).find((r) => r.provider === 'workers-ai')?.calls).toBe(2);
     });
   });
@@ -169,13 +171,25 @@ export function dailyCountersContract(name: string, make: () => Promise<DailyCou
   describe(`DailyCounters 계약: ${name}`, () => {
     it('날짜·사용자별로 더하고, 없으면 0', async () => {
       const c = await make();
-      expect(await c.get('2026-11-21', '*')).toEqual({ neurons: 0, aiCalls: 0, kvWrites: 0, uploads: 0 });
+      expect(await c.get('2026-11-21', '*')).toEqual({ neurons: 0, aiCalls: 0, kvWrites: 0, uploads: 0, dupSaves: 0, cacheHits: 0, searches: 0 });
       await c.add('2026-11-21', '*', { uploads: 1, kvWrites: 1 });
       await c.add('2026-11-21', '*', { uploads: 2, neurons: 1.5 });
       await c.add('2026-11-21', A, { aiCalls: 1 });
       await c.add('2026-11-22', '*', { uploads: 9 });
-      expect(await c.get('2026-11-21', '*')).toEqual({ neurons: 1.5, aiCalls: 0, kvWrites: 1, uploads: 3 });
+      expect(await c.get('2026-11-21', '*')).toEqual({ neurons: 1.5, aiCalls: 0, kvWrites: 1, uploads: 3, dupSaves: 0, cacheHits: 0, searches: 0 });
       expect((await c.get('2026-11-21', A)).aiCalls).toBe(1);
+    });
+    it('기간으로 읽기: 사용자 하나, 서비스 전체, 모든 사용자', async () => {
+      const c = await make();
+      await c.add('2026-11-20', A, { searches: 1 });
+      await c.add('2026-11-21', A, { dupSaves: 2, cacheHits: 1 });
+      await c.add('2026-11-21', B, { aiCalls: 3 });
+      await c.add('2026-11-21', '*', { aiCalls: 3 });
+      await c.add('2026-11-23', A, { uploads: 1 });
+      const a = await c.range(A, '2026-11-20', '2026-11-22');
+      expect(a.map((r) => [r.day, r.searches, r.dupSaves, r.cacheHits])).toEqual([['2026-11-20', 1, 0, 0], ['2026-11-21', 0, 2, 1]]);
+      expect((await c.range('*', '2026-11-21', '2026-11-21')).map((r) => r.aiCalls)).toEqual([3]);
+      expect((await c.range(null, '2026-11-21', '2026-11-21')).map((r) => [r.userId, r.aiCalls])).toEqual([[A, 0], [B, 3]].sort((x, y) => String(x[0]).localeCompare(String(y[0]))));
     });
   });
 }

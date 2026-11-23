@@ -54,13 +54,16 @@ export function AdminBox() {
       </div>
       <div style={{ overflowX: 'auto' }}>
         <table>
-          <thead><tr><th><FormattedMessage id="admin.col.member" /></th><th><FormattedMessage id="admin.col.joined" /></th><th><FormattedMessage id="admin.col.status" /></th><th /></tr></thead>
+          <thead><tr><th><FormattedMessage id="admin.col.member" /></th><th><FormattedMessage id="admin.col.joined" /></th><th><FormattedMessage id="admin.col.status" /></th><th className="num"><FormattedMessage id="admin.col.items" /></th><th className="num"><FormattedMessage id="admin.col.storage" /></th><th className="num"><FormattedMessage id="admin.col.aiToday" /></th><th /></tr></thead>
           <tbody>
             {members.data?.map((m) => (
               <tr key={m.id}>
                 <td><b>{m.displayName}</b><br /><small className="muted">{m.email}</small></td>
                 <td><FormattedDate value={m.createdAt} /></td>
                 <td><FormattedMessage id={m.role === 'owner' ? 'shell.role.owner' : `admin.status.${m.status}`} /></td>
+                <td className="num">{m.usage ? intl.formatNumber(m.usage.items) : '—'}</td>
+                <td className="num">{m.usage ? `${intl.formatNumber(m.usage.bytes / 1048576, { maximumFractionDigits: 1 })} / ${intl.formatNumber(m.usage.storageCap / 1048576)}MB` : '—'}</td>
+                <td className="num">{m.usage ? (m.usage.aiCallsCap === null ? intl.formatNumber(m.usage.aiCallsToday) : intl.formatMessage({ id: 'admin.aiToday' }, { n: m.usage.aiCallsToday, cap: m.usage.aiCallsCap })) : '—'}</td>
                 <td style={{ textAlign: 'right' }}>
                   {m.role !== 'owner' && (
                     <button className="btn" onClick={() => setStatus.mutate({ id: m.id, status: m.status === 'active' ? 'suspended' : 'active' })}>
