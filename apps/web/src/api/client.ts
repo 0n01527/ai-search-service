@@ -25,6 +25,7 @@ export interface ApiClient {
     listTrash(): Promise<ItemDto[]>;
   };
   /** 요약 답변 (FR-20): 러너에 맡겨졌으면 pending + jobId */
+  reclassify(ids: string[]): Promise<{ queued: number; skipped: number }>;
   answer(b: AnswerBody): Promise<AnswerDto>;
   answerJob(id: string): Promise<AnswerJobDto>;
   search(q: { q: string; kind?: string; from?: number; to?: number; category?: string; tag?: string }): Promise<SearchResponse>;

@@ -382,5 +382,13 @@
   "answer.via.runner": "처리: <b>Claude 구독</b> · 약 {tokens} 토큰 · 추가 비용 0원",
   "answer.via.workersAi": "처리: <b>Cloudflare 무료 AI</b> · 추가 비용 0원",
   "answer.via.other": "처리: <b>{name}</b>",
-  "answer.via.runnerWaiting": "처리: <b>Claude 구독</b> (노트북)"
+  "answer.via.runnerWaiting": "처리: <b>Claude 구독</b> (노트북)",
+  "lib.pick": "고르기",
+  "lib.pick.stop": "고르기 끝",
+  "lib.pick.bar": "고른 자료로 할 일",
+  "lib.pick.count": "{n}개 고름",
+  "lib.pick.all": "보이는 것 모두",
+  "lib.reclassify": "다시 분류 ({n})",
+  "lib.reclassify.done": "{n}개를 다시 분류하고 있어요. 끝나면 카테고리가 바뀌어요.",
+  "lib.reclassify.doneSkipped": "{n}개를 다시 분류하고 있어요. 처리 중이던 {skipped}개는 건너뛰었어요."
 }

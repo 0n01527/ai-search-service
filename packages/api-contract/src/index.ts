@@ -232,3 +232,6 @@ export type AnswerDto =
   | { status: 'pending'; jobId: string; sources: AnswerSourceDto[] }
   | { status: 'no_sources'; sources: [] };
 export type AnswerJobDto = { status: 'pending' | 'failed' } | Omit<Extract<AnswerDto, { status: 'done' }>, 'sources'>;
+
+/** 고른 항목 다시 분류 (FR-22) */
+export const reclassifyBody = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(100) }).strict();

@@ -111,3 +111,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .answer .btn.sm{background:#E9EEF3;color:var(--ink);border-color:#E9EEF3}
 .result.flash{animation:flash 1.6s ease-out}
 @keyframes flash{0%{box-shadow:0 0 0 3px var(--mark)}100%{box-shadow:0 0 0 0 transparent}}
+
+/* 라이브러리 고르기 (FR-22) */
+.card.pick{cursor:pointer;position:relative}
+.card.pick.on{outline:2px solid var(--teal);outline-offset:-2px}
+.card .pick-box{position:absolute;top:10px;left:10px;width:20px;height:20px;z-index:1;accent-color:var(--teal)}
+.pick-bar{position:sticky;bottom:16px;margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--r-m);padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.pick-bar [role=status]{margin-right:auto;font-weight:600}
+@media (max-width:639px){.pick-bar{bottom:calc(76px + env(safe-area-inset-bottom))}}

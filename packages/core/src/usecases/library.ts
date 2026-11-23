@@ -1,7 +1,9 @@
-import type { Category, CategoryId, Item, ItemKind, User } from '../domain/types';
+import type { Category, CategoryId, Item, ItemId, ItemKind, User } from '../domain/types';
+import { asJobId } from '../domain/types';
+import type { Clock } from '../ports/system';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
-import type { CategoryRepository, ItemRepository } from '../ports/storage';
+import type { CategoryRepository, ItemRepository, JobQueue } from '../ports/storage';
 import { normalizeName } from '../search/query-parser';
 import { LIMITS } from '../policy/limits';
 
@@ -71,4 +73,28 @@ export async function mergeCategory(d: LibraryDeps, user: User, from: CategoryId
   moved += await d.categories.moveItems(user.id, from, into);
   await d.categories.delete(user.id, from);
   return ok({ moved });
+}
+
+/** 한 번에 다시 분류할 수 있는 항목 수 (Worker 한 요청 안에서) */
+export const RECLASSIFY_MAX = 100;
+
+/**
+ * 고른 항목 다시 분류 (FR-22, Day 42): AI가 카테고리·태그를 다시 고르게 재처리 작업을 넣는다.
+ * 사용자가 고른 카테고리·태그 고정은 풀고(다시 분류를 직접 요청했으므로), 고친 제목은 그대로 둔다.
+ * 같은 항목에 이미 기다리는 재분류가 있으면 또 넣지 않는다.
+ */
+export async function reclassifyItems(d: LibraryDeps & { jobs: JobQueue; clock: Clock }, user: User, ids: ItemId[]): Promise<Result<{ queued: number; skipped: number }>> {
+  const unique = [...new Set(ids)];
+  if (!unique.length || unique.length > RECLASSIFY_MAX) return err('VALIDATION', { field: 'ids', max: RECLASSIFY_MAX });
+  const now = d.clock.now();
+  const items = (await d.items.getMany(user.id, unique)).filter((i) => i.trashedAt === null && i.status !== 'awaiting_extract');
+  let queued = 0;
+  for (const it of items) {
+    // 이미 처리 중(분류·재분류 대기)이면 또 넣지 않는다
+    if (it.status === 'processing' || it.status === 'awaiting_ai') continue;
+    await d.items.update(user.id, it.id, { userEdited: { ...it.userEdited, category: false, tags: false }, status: 'processing', updatedAt: now });
+    await d.jobs.enqueue({ id: asJobId(`${it.id}:reclassify:m${now}`), userId: user.id, itemId: it.id, kind: 'reclassify', status: 'queued', attempts: 0, runAfter: now, leaseUntil: null, leasedBy: null, payload: { manual: true }, error: null, version: 0, createdAt: now });
+    queued++;
+  }
+  return ok({ queued, skipped: unique.length - queued });
 }

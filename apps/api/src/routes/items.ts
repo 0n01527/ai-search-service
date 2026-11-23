@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
-import { appendChunks, asItemId, attachFile, createItem, getItemChunks, getRelatedItems, LIMITS, precheck, purgeItem, restoreItem, trashItem, updateItemMeta } from '@dmi/core';
+import { appendChunks, asItemId, attachFile, createItem, getItemChunks, getRelatedItems, LIMITS, precheck, purgeItem, reclassifyItems, restoreItem, trashItem, updateItemMeta } from '@dmi/core';
 import { kickItemJobs } from '../jobs';
 import type { Item } from '@dmi/core';
-import { appendChunksBody, createItemBody, itemKind, patchItemBody, precheckBody } from '@dmi/api-contract';
+import { reclassifyBody, appendChunksBody, createItemBody, itemKind, patchItemBody, precheckBody } from '@dmi/api-contract';
 import type { ItemDto } from '@dmi/api-contract';
 import type { AppEnv } from '../env';
 import { body, fail } from '../http';
@@ -17,6 +17,12 @@ export const toItemDto = (i: Item): ItemDto => ({
 export const itemRoutes = new Hono<AppEnv>()
   .use('/items/*', requireUser)
   .use('/items', requireUser)
+  .post('/items/reclassify', async (c) => {
+    const b = await body(c, reclassifyBody);
+    if (!b.ok) return b.res;
+    const r = await reclassifyItems(c.get('deps'), c.get('user')!, b.data.ids.map(asItemId));
+    return r.ok ? c.json(r.value) : fail(c, r.error);
+  })
   .post('/items/precheck', async (c) => {
     const b = await body(c, precheckBody);
     if (!b.ok) return b.res;

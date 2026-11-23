@@ -44,6 +44,7 @@ export function httpApiClient(base = ''): ApiClient {
       listTrash: async () => (await call<{ items: ItemDto[] }>('/api/items?trashed=1&limit=100')).items,
       fileUrl: (id, download) => `${base}/api/items/${encodeURIComponent(id)}/file${download ? '?download=1' : ''}`,
     },
+    reclassify: (ids) => call('/api/items/reclassify', { method: 'POST', body: JSON.stringify({ ids }) }),
     answer: (b) => call<AnswerDto>('/api/answer', { method: 'POST', body: JSON.stringify(b) }),
     answerJob: (id) => call<AnswerJobDto>(`/api/jobs/${encodeURIComponent(id)}`),
     search: (q) => {

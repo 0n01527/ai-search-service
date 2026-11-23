@@ -124,3 +124,14 @@ describe('편집·휴지통 API (Day 27)', () => {
     expect(await e.BLOBS.get(`blob/${me}/${sha('7')}`)).toBeNull();
   });
 });
+
+describe('POST /api/items/reclassify (FR-22)', () => {
+  it('고른 항목을 재분류 작업으로, 잘못된 본문은 400', async () => {
+    const list = await call('/api/items');
+    const ids = (list.json.items as { id: string; status: string }[]).filter((i) => i.status === 'ready').map((i) => i.id).slice(0, 2);
+    const r = await call('/api/items/reclassify', { method: 'POST', body: { ids: [...ids, 'nope'] } });
+    expect(r.status).toBe(200);
+    expect(r.json.queued + r.json.skipped).toBe(ids.length + 1);
+    expect((await call('/api/items/reclassify', { method: 'POST', body: { ids: [] } })).status).toBe(400);
+  });
+});

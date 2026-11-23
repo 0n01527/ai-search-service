@@ -196,6 +196,19 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       async get(id) { await wait(); const u = me(); const i = items.find((x) => x.id === id && x.owner === u); if (!i) throw new ApiError('not_found', {}, 404); return view(i); },
     },
     /** 가짜 검색: core의 검색어 해석·형광펜을 그대로 쓰고 점수는 낱말 일치로 */
+    async reclassify(ids) {
+      await wait(); const u = me();
+      if (!ids.length || ids.length > 100) throw new ApiError('VALIDATION', { field: 'ids' }, 400);
+      let queued = 0;
+      for (const id of new Set(ids)) {
+        const i = items.find((x) => x.id === id && x.owner === u && !x.trashedAt);
+        if (!i || view(i).status !== 'ready') continue;
+        // 가짜 처리: 잠깐 '처리 중'이었다가 다시 준비됨
+        i.readyAt = Date.now() + (opts.processMs ?? 4000);
+        queued++;
+      }
+      return { queued, skipped: new Set(ids).size - queued };
+    },
     async answer(b) {
       await wait(); const u = me();
       const res = await api.search({ q: b.q, kind: b.kind, from: b.from, to: b.to, category: b.category, tag: b.tag });

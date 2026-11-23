@@ -22,3 +22,19 @@ describe('라이브러리 (FR-17)', () => {
     expect(screen.getByText('a.txt')).toBeInTheDocument();
   });
 });
+
+describe('고른 항목 다시 분류 (FR-22)', () => {
+  it('고르기 → 두 개 고르고 다시 분류 → 알림', async () => {
+    const api = mockApiClient({ signedIn: true, processMs: 0 });
+    for (const n of ['a.txt', 'b.txt', 'c.txt']) await api.items.create({ meta: { fileName: n, mime: 'text/plain', size: 1, sha256: n.padEnd(64, '0'), kind: 'text', textLength: 3 }, chunks: [{ text: n }], storeOriginal: false });
+    render(<App container={tc(api)} memory={['/library']} locale="ko" />);
+    await userEvent.click(await screen.findByRole('button', { name: '고르기' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'a.txt' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'b.txt' }));
+    const bar = screen.getByRole('toolbar', { name: '고른 자료로 할 일' });
+    expect(within(bar).getByText('2개 고름')).toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole('button', { name: '다시 분류 (2)' }));
+    expect(await screen.findByText('2개를 다시 분류하고 있어요. 끝나면 카테고리가 바뀌어요.')).toBeInTheDocument();
+    expect(screen.queryByRole('toolbar', { name: '고른 자료로 할 일' })).toBeNull();
+  });
+});

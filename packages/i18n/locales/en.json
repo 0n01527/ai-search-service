@@ -382,5 +382,13 @@
   "answer.via.runner": "Via <b>Claude subscription</b> · about {tokens} tokens · no extra cost",
   "answer.via.workersAi": "Via <b>Cloudflare free AI</b> · no extra cost",
   "answer.via.other": "Via <b>{name}</b>",
-  "answer.via.runnerWaiting": "Via <b>Claude subscription</b> (laptop)"
+  "answer.via.runnerWaiting": "Via <b>Claude subscription</b> (laptop)",
+  "lib.pick": "Select",
+  "lib.pick.stop": "Done selecting",
+  "lib.pick.bar": "Actions for selected items",
+  "lib.pick.count": "{n} selected",
+  "lib.pick.all": "Select all shown",
+  "lib.reclassify": "Reclassify ({n})",
+  "lib.reclassify.done": "Reclassifying {n, plural, one {# item} other {# items}}. Categories update when it's done.",
+  "lib.reclassify.doneSkipped": "Reclassifying {n, plural, one {# item} other {# items}}. Skipped {skipped} that were still processing."
 }

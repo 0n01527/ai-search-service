@@ -38,6 +38,24 @@ export function LibraryPage() {
   const selected = flat.find((c) => c.id === cat);
   const [manage, setManage] = useState(false);
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  // 고르기 (FR-22 다시 분류): 카드를 눌러 고르고 아래 막대에서 처리
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const qc = useQueryClient();
+  const toast = useToast();
+  const errText = useErrorText();
+  const togglePick = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else if (n.size < 100) n.add(id); return n; });
+  const stopPicking = () => { setPicking(false); setPicked(new Set()); };
+  const reclassify = useMutation({
+    mutationFn: () => api.reclassify([...picked]),
+    onSuccess: (r) => {
+      toast(intl.formatMessage({ id: r.skipped ? 'lib.reclassify.doneSkipped' : 'lib.reclassify.done' }, { n: r.queued, skipped: r.skipped }));
+      stopPicking();
+      void qc.invalidateQueries({ queryKey: ['items'] });
+    },
+    onError: (e) => toast(errText(e)),
+  });
+  useEffect(() => { setPicked(new Set()); }, [cat]);
 
   const btn = (id: string, label: React.ReactNode, n: number, color?: string, sub = false) => (
     <button key={id || 'all'} aria-pressed={cat === id} onClick={() => choose(id)} className={sub ? 'sub' : undefined}>
@@ -50,6 +68,7 @@ export function LibraryPage() {
       <div className="lib-head">
         <h1><FormattedMessage id="nav.library" /></h1>
         <div className="row">
+          <button className="btn" aria-pressed={picking} onClick={() => (picking ? stopPicking() : setPicking(true))}><FormattedMessage id={picking ? 'lib.pick.stop' : 'lib.pick'} /></button>
           {selected && <ShareButton scope="category" targetId={selected.id} label={selected.name} />}
           {selected && <button className="btn" onClick={() => setManage(true)}><FormattedMessage id="lib.manage" /></button>}
           <Link className="btn ghost" to="/trash"><FormattedMessage id="trash.title" /></Link>
@@ -70,6 +89,16 @@ export function LibraryPage() {
         <div>
           <div className="grid" aria-busy={list.isFetching}>
             {items.map((it) => (
+              picking ? (
+                <label key={it.id} className={`card pick${picked.has(it.id) ? ' on' : ''}`} data-busy={it.status !== 'ready' ? '1' : undefined}>
+                  <input type="checkbox" className="pick-box" checked={picked.has(it.id)} onChange={() => togglePick(it.id)} aria-label={it.title} />
+                  <Thumb kind={it.kind} name={it.fileName} />
+                  <div className="body">
+                    <h3>{it.title}</h3>
+                    <p>{intl.formatMessage({ id: `kind.${it.kind}` })}</p>
+                  </div>
+                </label>
+              ) :
               <article key={it.id} className="card" tabIndex={0} onClick={() => nav(`/items/${it.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') nav(`/items/${it.id}`); }} data-busy={it.status !== 'ready' ? '1' : undefined}>
                 <Thumb kind={it.kind} name={it.fileName} />
                 <div className="body">
@@ -88,6 +117,14 @@ export function LibraryPage() {
           )}
         </div>
       </div>
+      {picking && (
+        <div className="pick-bar" role="toolbar" aria-label={intl.formatMessage({ id: 'lib.pick.bar' })}>
+          <span role="status"><FormattedMessage id="lib.pick.count" values={{ n: picked.size }} /></span>
+          <button className="btn ghost" onClick={() => setPicked(new Set(items.slice(0, 100).map((i) => i.id)))}><FormattedMessage id="lib.pick.all" /></button>
+          <button className="btn primary" disabled={!picked.size || reclassify.isPending} onClick={() => reclassify.mutate()}><FormattedMessage id="lib.reclassify" values={{ n: picked.size }} /></button>
+          <button className="btn ghost" onClick={stopPicking}><FormattedMessage id="common.cancel" /></button>
+        </div>
+      )}
       {selected && <ManageCategory open={manage} onClose={() => setManage(false)} cat={selected} all={flat} onMerged={() => choose('')} />}
     </div>
   );
