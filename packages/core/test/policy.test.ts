@@ -44,7 +44,7 @@ describe('QuotaPolicy', () => {
     expect(q.checkUpload({ role: 'member', usedBytes: 19 * MB, size: 2 * MB, uploadsToday: 0, storeOriginal: false })).toBeNull();
   });
   it('하루 업로드 900건에서 멈춘다', () => {
-    expect(q.checkUpload({ role: 'owner', usedBytes: 0, size: 1, uploadsToday: 900, storeOriginal: true })?.code).toBe('DAILY_UPLOAD_LIMIT');
+    expect(q.checkUpload({ role: 'owner', usedBytes: 0, size: 1, uploadsToday: 600, storeOriginal: true })?.code).toBe('DAILY_UPLOAD_LIMIT');
   });
   it('조각은 요청당 200개', () => {
     expect(q.checkChunks(200)).toBeNull();

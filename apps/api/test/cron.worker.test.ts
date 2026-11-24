@@ -65,6 +65,8 @@ describe('분류 파이프라인 통합 (로컬 규칙 모델 + D1 작업 큐)',
     const count = async () => (await e.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE purpose = 'classify'").first<{ n: number }>())?.n ?? 0;
     const before = await count();
     const r = await call('/api/items', item('d'), cookie);
+    // 저장 호출에서 D1 질의가 모자라면 분류는 다음 Cron이 한다 (Day 58)
+    await runCloudJobs(deps());
     const row = await until(() => e.DB.prepare('SELECT status, ai_provider FROM items WHERE id = ?').bind(r.json.item!.id).first<{ status: string; ai_provider: string }>(), (x) => x?.status === 'ready');
     expect(row).toEqual({ status: 'ready', ai_provider: 'rules' });
     expect(await count()).toBe(before);

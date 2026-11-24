@@ -96,6 +96,11 @@ export function d1Items(db: D1Database): ItemRepository {
       const r = await db.prepare('SELECT COUNT(*) AS c, COALESCE(SUM(size), 0) AS b FROM items WHERE user_id = ?').bind(u).first<{ c: number; b: number }>();
       return { count: Number(r?.c ?? 0), bytes: Number(r?.b ?? 0) };
     },
+    async correctionStats(u) {
+      const r = await db.prepare(`SELECT COUNT(*) AS c, COALESCE(SUM(CASE WHEN json_extract(user_edited, '$.category') = 1 OR json_extract(user_edited, '$.title') = 1 THEN 1 ELSE 0 END), 0) AS e
+        FROM items WHERE user_id = ? AND ai_provider IN ('runner', 'workers-ai') AND trashed_at IS NULL`).bind(u).first<{ c: number; e: number }>();
+      return { classified: Number(r?.c ?? 0), edited: Number(r?.e ?? 0) };
+    },
     async statsAll() {
       const { results } = await db.prepare('SELECT user_id, COUNT(*) AS c, COALESCE(SUM(size), 0) AS b FROM items GROUP BY user_id').all<Row>();
       return new Map(results.map((r) => [String(r.user_id), { count: Number(r.c), bytes: Number(r.b) }]));

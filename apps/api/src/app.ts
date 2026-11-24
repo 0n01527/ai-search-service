@@ -24,6 +24,10 @@ export function createApp(makeDeps: (env: Record<string, unknown>) => Deps) {
     await next();
     c.header('X-Content-Type-Options', 'nosniff');
     if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
+    // API 응답(파일·링크 사본 포함)은 스크립트가 절대 돌지 않게. 우리 화면의 iframe(같은 출처)만 넣을 수 있다
+    if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self' data: https:; style-src 'unsafe-inline'; frame-ancestors 'self'");
+    c.header('Referrer-Policy', 'no-referrer');
+    c.header('Cross-Origin-Resource-Policy', 'same-origin');
   });
   app.get('/health', (c) => c.json({ ok: true, service: 'dropmyinfo' }));
   app.use('*', csrf, session);

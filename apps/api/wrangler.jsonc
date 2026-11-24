@@ -13,7 +13,7 @@
   "kv_namespaces": [{ "binding": "BLOBS", "id": "00000000000000000000000000000000" }],
   "vectorize": [{ "binding": "VECTORS", "index_name": "chunks-eg2-256" }],
   "ai": { "binding": "AI" },
-  "triggers": { "crons": ["*/10 * * * *"] },
+  "triggers": { "crons": ["*/2 * * * *"] },
   "vars": {
     "EMBEDDER": "workers-ai:@cf/google/embeddinggemma-2:256",
     "VECTOR_INDEX": "vectorize",

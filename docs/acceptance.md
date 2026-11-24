@@ -46,6 +46,10 @@ Must 기능 요구사항마다 통과한 자동 테스트가 어디 있는지 �
 | NFR-02 | 20쪽 PDF 60초 안에 처리 | 브라우저 쪽(추출·조각 40개·업로드) 1.24초, 20쪽 위치 모두 보존 | 서버 쪽(분류·임베딩)은 실제 Workers AI로 노트북에서 |
 | NFR-03 | 1만 개에서 검색 1초 | 8.8ms (`docs/eval/latency-10k.md`) | 실제 D1·Vectorize로 |
 | NFR-04 | 지식 우주 50fps | SwiftShader(CPU)에서 별 100개·5,000개 모두 9~16fps → 병목은 별 수가 아님 (`docs/eval/universe-fps.md`) | 노트북 GPU로 |
+| NFR-05~07 | 무료 한도 안에서 동작 | 모든 호출이 D1 질의 50번 안, 하루 올리기 600건(D1 쓰기에서 거꾸로), 뉴런 8,000·9,000에서 저하 (`docs/eval/free-limits.md`, `limits.worker.test.ts`) | 실제 대시보드 지표와 비교 |
+| NFR-08 | 프롬프트 주입 | 자료 칸을 벗어나지 못함·엉뚱한 출력은 잘림·러너 도구 끔 (`injection.test.ts`) | — |
+| NFR-09 | 보안 헤더 | 화면 CSP(스크립트 우리 것만, eval 없음, frame-ancestors none)·HSTS, API는 sandbox CSP. 진짜 Worker E2E에서 PDF 뷰어·OCR(wasm)이 CSP 아래에서 동작 (`headers.test.ts`, `full.py`) | 배포 주소에서 securityheaders.com 확인 |
+| 성공 지표 | 분류를 고친 비율·저장 1건당 토큰 | 설정 → 사용량에 표시 (`correctionStats`, `perSave`) | 시연 데이터로 수치 기록 |
 
 ## 다시 돌리는 법
 

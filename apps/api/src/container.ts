@@ -1,5 +1,5 @@
 /** 조립 루트: 구체 어댑터를 아는 유일한 곳 (P3). 설정(env)으로 어댑터를 고른다 */
-import { d1Comments, d1Inbox, d1Answers, d1Shares, d1ItemLinks, d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1RunnerPresence, workersAiModel, d1BruteForceIndex, htmlRewriterFetcher, youtubeFetcher, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
+import { d1Comments, d1Inbox, d1Answers, d1Shares, d1ItemLinks, d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1RunnerPresence, workersAiModel, d1BruteForceIndex, htmlRewriterFetcher, youtubeFetcher, meterD1, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
 import { createQuotaPolicy } from '@dmi/core';
 import type { Embedder, LanguageModel, VectorIndex } from '@dmi/core';
 import { hashEmbedder, rulesModel } from '@dmi/adapters-local';
@@ -49,8 +49,11 @@ export function pickVectorIndex(env: WorkerEnv): VectorIndex {
 }
 
 export function buildDeps(raw: Record<string, unknown>): Deps {
-  const env = raw as WorkerEnv;
+  // 호출마다 D1 질의를 센다: 무료 플랜 50번을 넘기 전에 남은 일은 Cron으로 (Day 58)
+  const m = (raw as WorkerEnv).DB ? meterD1((raw as WorkerEnv).DB) : null;
+  const env = (m ? { ...raw, DB: m.db } : raw) as WorkerEnv;
   return {
+    d1: m?.meter,
     users: d1Users(env.DB),
     sessions: d1Sessions(env.DB),
     invites: d1Invites(env.DB),

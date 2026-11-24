@@ -165,6 +165,7 @@ export const usageReportDto = z.object({
   perSave: z.object({ calls: z.number(), tokens: z.number() }).nullable(),
   perSearchLlmCalls: z.number().nullable(),
   items: z.number(), bytes: z.number(),
+  corrections: z.object({ classified: z.number(), edited: z.number() }),
 });
 export type UsageReportDto = z.infer<typeof usageReportDto>;
 

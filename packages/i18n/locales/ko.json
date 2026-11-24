@@ -525,5 +525,7 @@
   "universe.fly.helpDrag": "WASD 이동 · 끌어서 둘러보기 · Space/C 위아래 · Shift 빠르게 · 휠 속도 · Esc 나가기",
   "universe.fly.speed": "속도 {n}/5",
   "universe.fly.exit": "비행 끝내기",
-  "search.f.cat.all": "전체"
+  "search.f.cat.all": "전체",
+  "usage.corrections": "AI 정리를 고친 비율",
+  "usage.corrections.value": "{pct}% ({total}건 중 {edited}건)"
 }

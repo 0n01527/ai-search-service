@@ -72,6 +72,8 @@ export interface ItemRepository {
   list(userId: UserId, q: ItemQuery): Promise<{ items: Item[]; nextCursor: string | null }>;
   /** 용량 계산용: 휴지통 항목도 비울 때까지 용량을 차지한다 */
   stats(userId: UserId): Promise<{ count: number; bytes: number }>;
+  /** 성공 지표 (Day 58): AI가 정리한 항목 수와 그중 사람이 제목·카테고리를 고친 수 */
+  correctionStats(userId: UserId): Promise<{ classified: number; edited: number }>;
   /** 관리자 회원 표: 사용자별 항목 수·용량 (한 번에) */
   statsAll(): Promise<Map<string, { count: number; bytes: number }>>;
   trashedBefore(at: number, limit: number): Promise<Item[]>;
@@ -156,6 +158,8 @@ export interface SettingsStore {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
+  /** 앞부분이 같은 키를 한 번에 (Cron이 모든 사용자의 처리 방식을 한 질의로) */
+  listPrefix(prefix: string): Promise<Record<string, string>>;
 }
 
 /** 하루 합계 (usage_daily). userId '*'는 서비스 전체 */

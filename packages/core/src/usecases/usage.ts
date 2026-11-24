@@ -24,6 +24,8 @@ export interface UsageReport {
   perSearchLlmCalls: number | null;
   items: number;
   bytes: number;
+  /** 성공 지표: AI가 정리한 것 중 사람이 제목·카테고리를 고친 비율 (낮을수록 분류가 잘 맞음) */
+  corrections: { classified: number; edited: number };
 }
 
 const DAY_MS = 86_400_000;
@@ -39,7 +41,7 @@ export async function getUsage(d: UsageDeps, user: User, opts: { days?: number }
   const n = Math.min(Math.max(Math.trunc(opts.days ?? 7), 1), 31);
   const days = lastDays(d.clock.now(), n);
   const from = days[0]!, to = days[days.length - 1]!;
-  const [rows, daily, stats] = await Promise.all([d.usage.range(user.id, from, to), d.counters.range(user.id, from, to), d.items.stats(user.id)]);
+  const [rows, daily, stats, corrections] = await Promise.all([d.usage.range(user.id, from, to), d.counters.range(user.id, from, to), d.items.stats(user.id), d.items.correctionStats(user.id)]);
 
   const byDay = new Map<string, UsageDay>(days.map((day) => [day, { day, calls: 0, inputTokens: 0, outputTokens: 0, neurons: 0, saves: 0, searches: 0 }]));
   const providers = new Map<string, UsageReport['providers'][number]>();
@@ -74,6 +76,7 @@ export async function getUsage(d: UsageDeps, user: User, opts: { days?: number }
     perSave: totals.saves ? { calls: round1(saveCalls / totals.saves), tokens: Math.round(saveTokens / totals.saves) } : null,
     perSearchLlmCalls: totals.searches ? searchLlm / totals.searches : null,
     items: stats.count, bytes: stats.bytes,
+    corrections,
   };
 }
 

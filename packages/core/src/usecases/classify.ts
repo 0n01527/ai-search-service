@@ -103,6 +103,11 @@ export async function getAiMode(d: Pick<ClassifyDeps, 'settings'>, userId: User[
   const v = await d.settings.get(`ai_mode:${userId}`);
   return MODES.includes(v as AiMode) ? (v as AiMode) : 'auto';
 }
+/** 모든 사용자의 처리 방식 (Cron용, 질의 한 번) */
+export async function allAiModes(d: Pick<ClassifyDeps, 'settings'>): Promise<Map<string, AiMode>> {
+  const all = await d.settings.listPrefix('ai_mode:');
+  return new Map(Object.entries(all).map(([k, v]) => [k.slice('ai_mode:'.length), MODES.includes(v as AiMode) ? (v as AiMode) : 'auto']));
+}
 export async function setAiMode(d: Pick<ClassifyDeps, 'settings'>, userId: User['id'], mode: AiMode): Promise<AiMode> {
   if (!MODES.includes(mode)) throw new Error('bad_mode');
   await d.settings.set(`ai_mode:${userId}`, mode);

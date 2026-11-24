@@ -7,7 +7,8 @@ export const LIMITS = {
   vectors: { owner: 12_000, member: 300 } satisfies Record<Role, number>,
   vectorsPerItem: 40,
   chunksPerRequest: 200,
-  uploadsPerDay: 900,
+  /** 하루 올리기 (서비스 전체). KV 쓰기 1,000회와 D1 쓰기 10만 행(보통 항목 ~140행, Day 58 리허설)에서 거꾸로 */
+  uploadsPerDay: 600,
   /** 서비스 전체 하루 뉴런 예산 (무료 1만의 90%) */
   neuronBudget: 9_000,
   /** LLM은 여기까지만 쓰고 나머지는 임베딩 몫으로 남긴다 */

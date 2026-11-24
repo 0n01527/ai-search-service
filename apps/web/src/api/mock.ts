@@ -243,7 +243,8 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         await wait(); const u = me();
         const i = items.find((x) => x.id === id && x.owner === u);
         if (!i) throw new ApiError('not_found', {}, 404);
-        if (p.title !== undefined) i.title = p.title.trim();
+        if (p.title !== undefined) { i.title = p.title.trim(); (i as { edited?: boolean }).edited = true; }
+        if (p.categoryId !== undefined || p.newCategory) (i as { edited?: boolean }).edited = true;
         if (p.tags !== undefined) i.tags = [...new Set(p.tags.map((t) => t.replace(/^#/u, '').trim()).filter(Boolean))];
         if (p.memo !== undefined) i.memo = p.memo;
         if (p.categoryId !== undefined) i.categoryId = p.categoryId;
@@ -544,7 +545,10 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
       const mine = items.filter((i) => i.owner === u);
       const deps = {
         clock: { now: () => Date.now() },
-        items: { stats: async () => ({ count: mine.length, bytes: mine.reduce((s, i) => s + i.size, 0) }) },
+        items: {
+          stats: async () => ({ count: mine.length, bytes: mine.reduce((s, i) => s + i.size, 0) }),
+          correctionStats: async () => { const ai = mine.filter((i) => i.status === 'ready'); return { classified: ai.length, edited: ai.filter((i) => (i as { edited?: boolean }).edited).length }; },
+        },
         usage: { range: async (_u: string, from: string, to: string) => ledger.filter((r) => r.userId === u && r.day >= from && r.day <= to) },
         counters: { range: async (_u: string, from: string, to: string) => [...daily.entries()].map(([k, v]) => { const [day, userId] = k.split('|') as [string, string]; return { day, userId, ...v }; }).filter((r) => r.userId === u && r.day >= from && r.day <= to) },
       } as unknown as UsageDeps;

@@ -54,13 +54,15 @@ function templates(locale: Locale): Templates & { fallback: boolean } {
 }
 
 const escapeDoc = (s: string) => s.replace(/<\/?(document|source)\b[^>]*>/giu, '');
+/** 속성 값: 따옴표·꺾쇠·줄바꿈을 빼서 <source …> 머리를 벗어나지 못하게 (Day 58 주입 점검) */
+const attr = (s: string, max = 120) => s.replace(/["<>\r\n\t]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, max);
 
 export function buildClassifyPrompt(a: { locale: Locale; fileName: string; kind: string; text: string; categories: string[] }) {
   const t = templates(a.locale);
   const body = truncateToTokens(escapeDoc(a.text), LIMITS.classifyInputTokens);
   const system = t.classifySystem.replace('{lang}', t.langName);
   const prompt = [
-    `file: ${a.fileName.slice(0, 120)}`,
+    `file: ${attr(a.fileName)}`,
     `kind: ${a.kind}`,
     `existing categories: ${a.categories.slice(0, 60).join(', ') || '(none)'}`,
     '<document>',
@@ -96,8 +98,8 @@ export function buildAnswerPrompt(a: { locale: Locale; question: string; sources
   const t = templates(a.locale);
   const system = t.answerSystem.replace('{lang}', t.langName);
   const prompt = [
-    ...a.sources.map((s) => `<source n="${s.n}" title="${s.title.replace(/"/gu, "'")}" at="${s.locator}">\n${escapeDoc(s.text)}\n</source>`),
-    `question: ${a.question.slice(0, 500)}`,
+    ...a.sources.map((s) => `<source n="${s.n}" title="${attr(s.title)}" at="${attr(s.locator, 80)}">\n${escapeDoc(s.text)}\n</source>`),
+    `question: ${escapeDoc(a.question).replace(/[\r\n]+/gu, ' ').slice(0, 500)}`,
   ].join('\n');
   return { system, prompt, maxOutputTokens: LIMITS.outputTokens, json: true as const };
 }

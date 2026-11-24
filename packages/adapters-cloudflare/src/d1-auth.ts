@@ -77,5 +77,10 @@ export function d1Settings(db: D1Database): SettingsStore {
     async get(k) { return (await db.prepare('SELECT value FROM settings WHERE key = ?').bind(k).first<{ value: string }>())?.value ?? null; },
     async set(k, v) { await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, v).run(); },
     async delete(k) { await db.prepare('DELETE FROM settings WHERE key = ?').bind(k).run(); },
+    async listPrefix(p) {
+      // LIKE의 %·_는 키에 없지만 혹시 몰라 substr로 비교
+      const { results } = await db.prepare('SELECT key, value FROM settings WHERE substr(key, 1, ?) = ?').bind(p.length, p).all<{ key: string; value: string }>();
+      return Object.fromEntries(results.map((r) => [r.key, r.value]));
+    },
   };
 }

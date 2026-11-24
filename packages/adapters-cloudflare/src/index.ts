@@ -5,3 +5,4 @@ export * from './page-fetcher';
 export * from './vectors';
 export * from './ai';
 export * from './video';
+export * from './d1-meter';

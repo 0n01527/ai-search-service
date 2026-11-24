@@ -30,6 +30,8 @@ export function UsageBox() {
                 <td>{r.perSearchLlmCalls === null ? '—' : <FormattedMessage id="usage.times" values={{ n: r.perSearchLlmCalls }} />}</td></tr>
               <tr><th scope="row"><FormattedMessage id="usage.dupSaves" /></th><td><FormattedMessage id="usage.times" values={{ n: r.totals.dupSaves }} /></td></tr>
               <tr><th scope="row"><FormattedMessage id="usage.cacheHits" /></th><td><FormattedMessage id="usage.times" values={{ n: r.totals.cacheHits }} /></td></tr>
+              <tr><th scope="row"><FormattedMessage id="usage.corrections" /></th>
+                <td>{r.corrections.classified ? <FormattedMessage id="usage.corrections.value" values={{ edited: r.corrections.edited, total: r.corrections.classified, pct: Math.round((r.corrections.edited / r.corrections.classified) * 100) }} /> : '—'}</td></tr>
               <tr><th scope="row"><FormattedMessage id="usage.totals" /></th>
                 <td><FormattedMessage id="usage.totals.value" values={{ calls: r.totals.calls, input: intl.formatNumber(r.totals.inputTokens), output: intl.formatNumber(r.totals.outputTokens) }} /></td></tr>
               <tr><th scope="row"><FormattedMessage id="usage.neurons" /></th><td><FormattedNumber value={r.totals.neurons} maximumFractionDigits={1} /></td></tr>

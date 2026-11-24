@@ -52,6 +52,8 @@ with sync_playwright() as p:
             pg = ctx.new_page()
             pg.on('pageerror', lambda e, t=tag: errors.append(f'{t}: {e}'))
             pg.on('console', lambda m, t=tag: m.type == 'error' and 'Failed to load resource' not in m.text and errors.append(f'{t}: {m.text}'))
+            # 보안 헤더(CSP)가 우리 화면의 무엇이든 막으면 실패로 (Day 58)
+            pg.on('console', lambda m, t=tag: ('Content Security Policy' in m.text or 'Refused to' in m.text) and errors.append(f'{t}: CSP {m.text[:160]}'))
             step = 'start'
             try:
                 # 1. 초대 가입
@@ -80,6 +82,21 @@ with sync_playwright() as p:
                 pg.click('.result h3')
                 pg.wait_for_selector('#fTitle')
                 item_path = pg.evaluate('location.pathname')
+                # 원본 미리보기(PDF 뷰어: pdf.js 워커)가 CSP 아래에서 그려지는지
+                if w == 1440:
+                    pg.wait_for_selector('.pdf-viewer canvas, .viewer canvas, canvas', timeout=15000)
+                    report[f'csp-{tag}'] = pg.request.get(base + '/').headers.get('content-security-policy', '')[:40]
+                    # OCR(tesseract wasm 워커)도 CSP 아래에서 돈다: 캡처를 넣고 글자가 검색되는지
+                    go(pg, '/')
+                    pg.wait_for_selector('[data-testid=file-input]', state='attached')
+                    pg.set_input_files('[data-testid=file-input]', [f'{fx}/notice-screenshot.png'])
+                    secs, _ = wait_ready(pg, 3, timeout=180)
+                    report[f'ocr-ready-{tag}'] = secs
+                    hits = pg.request.get(f'{base}/api/search?q=' + '기말고사').json()['results']
+                    report[f'ocr-search-{tag}'] = [h['item']['fileName'] for h in hits]
+                    assert any(h['item']['fileName'] == 'notice-screenshot.png' for h in hits), '캡처 글자가 검색되지 않는다 (OCR이 CSP에 막혔나)'
+                    go(pg, item_path)
+                    pg.wait_for_selector('#fTitle')
                 pg.fill('#fTitle', '7주차 소켓 강의')
                 pg.click('form:has(#fTitle) button.primary')
                 pg.wait_for_selector('h1:has-text("7주차 소켓 강의")', timeout=5000)

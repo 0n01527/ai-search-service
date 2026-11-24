@@ -525,5 +525,7 @@
   "universe.fly.helpDrag": "WASD move · drag to look · Space/C up/down · Shift faster · wheel speed · Esc exit",
   "universe.fly.speed": "Speed {n}/5",
   "universe.fly.exit": "Stop flying",
-  "search.f.cat.all": "All"
+  "search.f.cat.all": "All",
+  "usage.corrections": "AI results you corrected",
+  "usage.corrections.value": "{pct}% ({edited} of {total})"
 }

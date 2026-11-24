@@ -60,3 +60,13 @@ describe('공유 대상 대체 경로 (Web Share Target)', () => {
     expect(res.headers.get('location')).toBe('/share?error=nosw');
   });
 });
+
+describe('보안 헤더 (Day 58)', () => {
+  it('API 응답은 sandbox CSP·no-referrer·nosniff·same-origin 자원', async () => {
+    const r = await SELF.fetch(`${BASE}/api/health`);
+    expect(r.headers.get('content-security-policy')).toMatch(/^sandbox; default-src 'none'/u);
+    expect(r.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(r.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(r.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+  });
+});

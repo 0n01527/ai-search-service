@@ -81,6 +81,10 @@ export function memoryItems(): ItemRepository & { _all(): Item[] } {
       return { items, nextCursor: all.length > limit && last ? encodeCursor(last.createdAt, last.id) : null };
     },
     async stats(u) { const xs = [...m.values()].filter((i) => i.userId === u); return { count: xs.length, bytes: xs.reduce((s, i) => s + i.size, 0) }; },
+    async correctionStats(u) {
+      const xs = [...m.values()].filter((i) => i.userId === u && (i.aiProvider === 'runner' || i.aiProvider === 'workers-ai'));
+      return { classified: xs.length, edited: xs.filter((i) => i.userEdited.category || i.userEdited.title).length };
+    },
     async statsAll() {
       const out = new Map<string, { count: number; bytes: number }>();
       for (const i of m.values()) { const a = out.get(i.userId) ?? { count: 0, bytes: 0 }; a.count++; a.bytes += i.size; out.set(i.userId, a); }
@@ -292,7 +296,7 @@ export function memoryRateLimiter(): RateLimiter {
 
 export function memorySettings(initial: Record<string, string> = {}): SettingsStore {
   const m = new Map(Object.entries(initial));
-  return { async get(k) { return m.get(k) ?? null; }, async set(k, v) { m.set(k, v); }, async delete(k) { m.delete(k); } };
+  return { async get(k) { return m.get(k) ?? null; }, async set(k, v) { m.set(k, v); }, async delete(k) { m.delete(k); }, async listPrefix(p) { return Object.fromEntries([...m].filter(([k]) => k.startsWith(p))); } };
 }
 
 export function memoryDailyCounters(): DailyCounters {
