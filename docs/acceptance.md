@@ -63,3 +63,10 @@ python3 scripts/e2e/share.py                    # 게스트 화면 (범위 밖 4
 검사: 가로 넘침, 잘린 글, 화면 밖 요소, 대비(4.5:1·큰 글 3:1), 이름 없는 버튼·링크·입력, alt 없는 이미지, 중복 id, 양수 tabindex, 키보드 포커스 표시, `<html lang>`, `<main>`.
 결과: **문제 있는 화면 0** (처음 135 → 대비 토큰·어두운 화면의 고정 색·설정 격자·하단 탭 줄바꿈을 고침). 가짜 언어 카탈로그는 `packages/i18n/test/pseudo.test.ts`가 ICU 문법을 지키는지 확인.
 
+
+## 전체 E2E (Day 57)
+
+`bash scripts/e2e/stack.sh` — 진짜 Worker(`wrangler dev --env local`, 로컬 D1·KV, 가짜 LLM·hash 임베딩)와 빌드한 웹으로
+초대 가입 → 드롭(PDF·DOCX)·AI 정리(Cron) → 검색·근거·편집 → "찾은 자료로 요약해줘"(근거 번호) → 지식 우주 → 공유 링크를 로그인 없는 브라우저에서 + 전체 내보내기 zip,
+화면 3크기(1440·768·360) × ko·en = 6조합 **모두 통과**. CI(`.github/workflows/check.yml`의 e2e)에서도 같은 스크립트를 돌리고 스크린샷을 남긴다.
+이때 찾은 버그: 영어 질문의 "message"가 대화 종류 필터가 되어 0건 → 내용과 헷갈리는 종류 낱말(message·page·word·표·대화·발표 등)을 뺐다(회귀 테스트 `search.test.ts`). 카테고리 "전체"가 영어에서 "Any time"으로 보이던 것도 고쳤다.

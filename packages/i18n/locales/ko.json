@@ -524,5 +524,6 @@
   "universe.fly.help": "WASD 이동 · 마우스 둘러보기 · Space/C 위아래 · Shift 빠르게 · 휠 속도 · 클릭 별 고르기 · Esc 나가기",
   "universe.fly.helpDrag": "WASD 이동 · 끌어서 둘러보기 · Space/C 위아래 · Shift 빠르게 · 휠 속도 · Esc 나가기",
   "universe.fly.speed": "속도 {n}/5",
-  "universe.fly.exit": "비행 끝내기"
+  "universe.fly.exit": "비행 끝내기",
+  "search.f.cat.all": "전체"
 }

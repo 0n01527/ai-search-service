@@ -121,7 +121,7 @@ export function SearchPage() {
             {!!cats.data?.length && (
               <>
                 <h3><FormattedMessage id="search.f.category" /></h3>
-                <label><input type="radio" name="cat" checked={!category} onChange={() => set('category', '')} /> <FormattedMessage id="search.f.period.all" /></label>
+                <label><input type="radio" name="cat" checked={!category} onChange={() => set('category', '')} /> <FormattedMessage id="search.f.cat.all" /></label>
                 {cats.data.map((c) => (
                   <label key={c.id}><input type="radio" name="cat" checked={category === c.id} onChange={() => set('category', c.id)} /> <span className="chip cat" style={{ padding: '0 6px' }}><span className="dot" style={{ background: c.color }} />{c.name}</span></label>
                 ))}

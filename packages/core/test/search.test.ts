@@ -149,3 +149,16 @@ describe('질문 모드의 말은 검색어에서 빠진다', () => {
     expect(parseQuery('summarize the meeting', { locale: 'en', now: 0, categories: [] }).words).toEqual(['meeting']);
   });
 });
+
+describe('종류 낱말은 내용과 헷갈리지 않는 것만 (Day 57 E2E 회귀)', () => {
+  it('message·page·word·표·대화·발표 같은 말은 검색어로 남고 종류 필터가 되지 않는다', () => {
+    const en = parseQuery('Does a UDP socket keep message boundaries?', { locale: 'en', now: NOW });
+    expect(en.kinds ?? []).toEqual([]);
+    expect(en.words).toEqual(expect.arrayContaining(['message', 'boundaries']));
+    expect(parseQuery('word count limit on the essay page', { locale: 'en', now: NOW }).kinds ?? []).toEqual([]);
+    for (const q of ['발표 준비 회의록', '대화 상자 구현', '시간표 정리', '웹 소켓 기사']) expect(parseQuery(q, { locale: 'ko', now: NOW }).kinds ?? [], q).toEqual([]);
+    // 분명한 종류 말은 그대로
+    expect(parseQuery('카톡 과제 마감', { locale: 'ko', now: NOW }).kinds).toEqual(['chat']);
+    expect(parseQuery('socket slides', { locale: 'en', now: NOW }).kinds).toEqual(['ppt']);
+  });
+});
