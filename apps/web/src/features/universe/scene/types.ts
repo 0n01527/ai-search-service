@@ -39,6 +39,8 @@ export interface SceneHandlers {
   enterStar?(starId: string): void;
   /** 행성(조각)을 눌렀을 때. 올렸을 때는 hover가 'chunk:<id>'로 온다 */
   planet?(chunkId: string): void;
+  /** 1인칭 비행 상태 (켜짐·꺼짐·속도 단계·포인터 잠금 여부) */
+  flight?(s: { on: boolean; level: number; locked: boolean }): void;
 }
 
 export interface SceneOptions {
@@ -66,6 +68,8 @@ export interface SceneRenderer {
   dispose(): void;
   /** 최근 프레임 속도 (측정용) */
   fps(): number;
+  /** 1인칭 비행 켜기·끄기 (Day 56, 3D만). 켜지면 true */
+  fly?(on: boolean): boolean;
   /** 별의 화면 위치 (장면 요소 기준, 화면 밖이면 null): E2E·키보드 이동용 */
   screenOf?(id: string): { x: number; y: number } | null;
 }

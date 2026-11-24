@@ -90,6 +90,9 @@ export function UniversePage() {
   const [time, setTime] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const autoRelayoutTried = useRef(false);
+  // 1인칭 비행 (FR-25): 키보드·마우스가 있는 3D 화면에서만
+  const [flight, setFlight] = useState<{ on: boolean; level: number; locked: boolean }>({ on: false, level: 0, locked: false });
+  const canFly = typeof matchMedia === 'function' && matchMedia('(pointer: fine) and (hover: hover) and (min-width: 900px)').matches;
 
   const byId = useMemo(() => new Map((view?.stars ?? []).map((s) => [s.id, s])), [view]);
   const clusters = overview.data?.clusters ?? view?.clusters ?? [];
@@ -124,6 +127,7 @@ export function UniversePage() {
         enter: (cid) => { setStarLevel(null); setSelected(null); setFocus(cid); },
         enterStar: (id) => enterStar(id),
         planet: (chunkId) => { const L = live.current; if (L.starLevel) nav(`/items/${encodeURIComponent(L.starLevel)}?chunk=${encodeURIComponent(chunkId)}`); },
+        flight: (s) => setFlight(s),
       });
       made.setOptions({ autoRotate: !reducedMotion(), links: true, reducedMotion: reducedMotion() });
       sceneRef.current = made;
@@ -218,7 +222,8 @@ export function UniversePage() {
   }, [starLevel, selected, focus, found]); // clearSearch는 매번 새로 만들어진다
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('.modal-bg.on, [role="dialog"][aria-modal="true"]')) return;
+      // 비행 중 Esc는 비행만 끝낸다 (패널은 그대로)
+      if (e.key !== 'Escape' || document.querySelector('.modal-bg.on, [role="dialog"][aria-modal="true"], .u-flight')) return;
       up();
     };
     window.addEventListener('keydown', onKey);
@@ -315,11 +320,24 @@ export function UniversePage() {
 
       {listView && view && <UniverseList stars={view.stars} clusters={clusters} noneName={t('universe.none')} />}
 
+      {flight.on && (
+        <div className="u-flight" role="status" aria-live="polite">
+          <span className="u-cross" aria-hidden="true" />
+          <p className="u-flight-help">
+            <FormattedMessage id={flight.locked ? 'universe.fly.help' : 'universe.fly.helpDrag'} />
+            {' · '}<FormattedMessage id="universe.fly.speed" values={{ n: flight.level + 1 }} />
+          </p>
+          <button type="button" className="u-btn" onClick={() => sceneRef.current?.fly?.(false)}><FormattedMessage id="universe.fly.exit" /></button>
+        </div>
+      )}
       {total > 0 && (
         <div className="u-controls" role="toolbar" aria-label={t('universe.controls')}>
           {sceneKind !== 'canvas2d' && !listView && <button className="u-btn" type="button" aria-pressed={autoRotate} onClick={() => setAutoRotate((v) => !v)}><FormattedMessage id="universe.rotate" /></button>}
           {sceneKind !== 'canvas2d' && !listView && <button className="u-btn" type="button" aria-pressed={flat} onClick={() => setFlat((v) => !v)}><FormattedMessage id="universe.flat" /></button>}
           {!listView && <button className="u-btn" type="button" aria-pressed={links} onClick={() => setLinks((v) => !v)}><FormattedMessage id="universe.links" /></button>}
+          {canFly && sceneKind === 'webgl' && !listView && !flat && sceneRef.current?.fly && (
+            <button className="u-btn" type="button" aria-pressed={flight.on} onClick={() => sceneRef.current?.fly?.(!flight.on)}><FormattedMessage id="universe.fly" /></button>
+          )}
           {!listView && <button className="u-btn" type="button" onClick={() => { setStarLevel(null); setSelected(null); setFocus(null); sceneRef.current?.focus(null); }}><FormattedMessage id="universe.reset" /></button>}
           <button className="u-btn" type="button" aria-pressed={listView} onClick={() => setListView((v) => !v)}><FormattedMessage id="universe.listView" /></button>
           {!listView && (

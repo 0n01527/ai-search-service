@@ -25,6 +25,7 @@ Must 기능 요구사항마다 통과한 자동 테스트가 어디 있는지 �
 | FR-19 | 항목 상세(미리보기·본문·메타데이터·관련 5개) | `item-screen.test.tsx`, `packages/core/test/item.test.ts` | `must.py` 5단계 |
 | FR-21 | 메타데이터 수정, 휴지통 30일 | `edit.test.ts`, `edit-screen.test.tsx`, `cron.worker.test.ts` | `must.py` 5단계(제목 수정) |
 | FR-23 | 지식 우주 3D | `universe.test.ts`, `layout-math.test.ts`, `universe-layout.test.ts`, `universe-screen.test.tsx`, `apps/api/test/universe.worker.test.ts` | `universe.py`(3크기·패널·행성·WebGL 끔), `must.py` 6단계 |
+| FR-25 | 1인칭 비행 (키보드·마우스, 휴대폰 숨김) | `flight.test.ts`(방향 이어받기·WASD·대각선 같은 빠르기·Shift·피치 제한·경계) | `flight.py`(움직임·속도 단계·조준점 별 → 패널·Esc는 비행만 끝·휴대폰 버튼 없음), 50fps는 노트북 GPU에서 |
 | FR-26 | 카테고리 단위 공유 링크 | `share.test.ts`, `apps/api/test/shares.worker.test.ts`, `share-screen.test.tsx` | `share.py`, `must.py` 7단계 |
 | FR-30 | AI 처리 방식 선택과 처리 큐 | `classify.test.ts`(getAiMode·라우팅), `queue.test.ts`, `settings-screen.test.tsx` | — |
 | FR-31 | 전체 내보내기·복원 | `export.test.ts`(zip 파일 수·sha256 = 서버 목록, 이어 받기, 해시 다르면 실패, deflate zip 읽기), `export.worker.test.ts`, `restore.test.ts`(core: 메타데이터 그대로·분류 안 함·중복 건너뜀), `restore.test.tsx`(빈 계정에 복원하면 항목·카테고리·태그 그대로, 두 번째는 모두 건너뜀) | `scripts/backup/verify-local.sh`(D1 백업 → 빈 DB 복원이 같음) |

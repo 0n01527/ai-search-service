@@ -93,3 +93,12 @@
   .u-time{left:12px;right:12px;bottom:68px}
   .u-time input[type=range]{flex:1;width:auto}
 }
+
+/* 1인칭 비행 (Day 56): 가운데 조준점과 아래 도움말 */
+.u-flight{position:absolute;inset:0;pointer-events:none;z-index:6}
+.u-cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px}
+.u-cross::before,.u-cross::after{content:"";position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.u-cross::before{left:8px;top:0;width:2px;height:18px}
+.u-cross::after{top:8px;left:0;height:2px;width:18px}
+.u-flight-help{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);margin:0;padding:7px 12px;border-radius:8px;background:rgba(9,14,22,.78);color:#E9EEF3;font-size:13px;white-space:nowrap}
+.u-flight .u-btn{position:absolute;right:16px;top:16px;pointer-events:auto}

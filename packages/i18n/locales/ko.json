@@ -519,5 +519,10 @@
   "shared.addInstead": "직접 추가하기",
   "search.showResults": "결과 {n}개 보기",
   "loc.caption": "자막 {time}",
-  "item.openScene": "{time} 장면 열기"
+  "item.openScene": "{time} 장면 열기",
+  "universe.fly": "비행",
+  "universe.fly.help": "WASD 이동 · 마우스 둘러보기 · Space/C 위아래 · Shift 빠르게 · 휠 속도 · 클릭 별 고르기 · Esc 나가기",
+  "universe.fly.helpDrag": "WASD 이동 · 끌어서 둘러보기 · Space/C 위아래 · Shift 빠르게 · 휠 속도 · Esc 나가기",
+  "universe.fly.speed": "속도 {n}/5",
+  "universe.fly.exit": "비행 끝내기"
 }

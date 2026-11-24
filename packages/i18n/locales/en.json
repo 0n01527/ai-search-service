@@ -519,5 +519,10 @@
   "shared.addInstead": "Add it myself",
   "search.showResults": "Show {n, plural, one {# result} other {# results}}",
   "loc.caption": "Caption {time}",
-  "item.openScene": "Open at {time}"
+  "item.openScene": "Open at {time}",
+  "universe.fly": "Fly",
+  "universe.fly.help": "WASD move · mouse look · Space/C up/down · Shift faster · wheel speed · click picks star · Esc exit",
+  "universe.fly.helpDrag": "WASD move · drag to look · Space/C up/down · Shift faster · wheel speed · Esc exit",
+  "universe.fly.speed": "Speed {n}/5",
+  "universe.fly.exit": "Stop flying"
 }

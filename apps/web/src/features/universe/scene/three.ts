@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Flight } from './flight';
 import type { SceneCluster, SceneData, SceneHandlers, SceneOptions, ScenePlanet, SceneRenderer, SceneStar } from './types';
 
 /**
@@ -384,9 +385,80 @@ export function threeSceneRenderer(): SceneRenderer {
       writePositions(cur);
       if (t >= 1) morph = null;
     }
-    controls.update();
+    if (flight) {
+      const dt = flightLast ? (now - flightLast) / 1000 : 0;
+      flightLast = now;
+      const p = flight.step([camera.position.x, camera.position.y, camera.position.z], dt);
+      camera.position.set(...p);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.set(flight.pitch, flight.yaw, 0);
+    } else controls.update();
     renderer.render(scene, camera);
     placeLabels(host.clientWidth, host.clientHeight);
+  }
+
+  // ── 1인칭 비행 (Day 56) ──
+  let flight: Flight | null = null;
+  let flightLast = 0;
+  let locked = false;
+  let dragLook: { x: number; y: number } | null = null;
+  const notifyFlight = () => on.flight?.({ on: !!flight, level: flight?.level ?? 0, locked });
+  const onFlightKey = (e: KeyboardEvent) => {
+    if (!flight) return;
+    // 잠금 중 Esc는 보통 브라우저가 먹고 pointerlockchange로 온다. 키로 오면(잠금 없음·일부 브라우저) 여기서
+    if (e.code === 'Escape' && e.type === 'keydown') { e.stopImmediatePropagation(); stopFlight(); return; }
+    const before = flight.level;
+    if (flight.key(e.code, e.type === 'keydown')) e.preventDefault();
+    if (flight.level !== before) notifyFlight();
+  };
+  const onFlightMouse = (e: MouseEvent) => {
+    if (!flight) return;
+    // 브라우저가 가끔 보내는 튀는 값(잠금 원점 기준 수백 px)은 버린다: 한 번에 화면이 홱 돌지 않게
+    if (locked) { if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) flight.look(e.movementX, e.movementY); }
+    else if (dragLook) { flight.look(e.clientX - dragLook.x, e.clientY - dragLook.y); dragLook = { x: e.clientX, y: e.clientY }; }
+  };
+  const onFlightWheel = (e: WheelEvent) => { if (!flight) return; e.preventDefault(); flight.faster(e.deltaY < 0 ? 1 : -1); notifyFlight(); };
+  const onLockChange = () => {
+    const was = locked;
+    locked = !!renderer && document.pointerLockElement === renderer.domElement;
+    // Esc로 잠금이 풀리면 비행도 끝
+    if (was && !locked && flight) stopFlight(); else notifyFlight();
+  };
+  const onBlur = () => flight?.release();
+  function startFlight(): boolean {
+    if (!renderer || !controls || opts.flat || flight) return !!flight;
+    flight = Flight.from([camera.position.x, camera.position.y, camera.position.z], [controls.target.x, controls.target.y, controls.target.z]);
+    flightLast = 0; tween = null;
+    controls.enabled = false; controls.autoRotate = false;
+    window.addEventListener('keydown', onFlightKey);
+    window.addEventListener('keyup', onFlightKey);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('mousemove', onFlightMouse);
+    document.addEventListener('pointerlockchange', onLockChange);
+    renderer.domElement.addEventListener('wheel', onFlightWheel, { passive: false });
+    renderer.domElement.style.cursor = 'crosshair';
+    // 포인터 잠금은 사용자가 누른 직후에만 된다. 안 되면(헤드리스·거절) 끌어서 둘러보기
+    try { void (renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* 끌어서 둘러보기 */ }
+    notifyFlight();
+    return true;
+  }
+  function stopFlight() {
+    if (!flight || !controls) return;
+    const aim = flight.aim([camera.position.x, camera.position.y, camera.position.z]);
+    flight = null; dragLook = null;
+    window.removeEventListener('keydown', onFlightKey);
+    window.removeEventListener('keyup', onFlightKey);
+    window.removeEventListener('blur', onBlur);
+    document.removeEventListener('mousemove', onFlightMouse);
+    document.removeEventListener('pointerlockchange', onLockChange);
+    renderer?.domElement.removeEventListener('wheel', onFlightWheel);
+    if (document.pointerLockElement && document.pointerLockElement === renderer?.domElement) document.exitPointerLock?.();
+    locked = false;
+    controls.target.set(...aim);
+    controls.enabled = true;
+    controls.autoRotate = opts.autoRotate && !opts.reducedMotion && !opts.flat;
+    if (renderer) renderer.domElement.style.cursor = 'grab';
+    notifyFlight();
   }
 
   // ── 입력 ──
@@ -395,7 +467,10 @@ export function threeSceneRenderer(): SceneRenderer {
   let moveQueued = false;
   let lastMove = { x: 0, y: 0 };
   const local = (e: PointerEvent | MouseEvent) => { const r = host!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const onDown = (e: PointerEvent) => { const p = local(e); down = { ...p, t: performance.now() }; };
+  const onDown = (e: PointerEvent) => {
+    const p = local(e); down = { ...p, t: performance.now() };
+    if (flight && !locked) dragLook = { x: e.clientX, y: e.clientY };
+  };
   const onMove = (e: PointerEvent) => {
     if (e.pointerType === 'touch') return;
     lastMove = local(e);
@@ -412,6 +487,14 @@ export function threeSceneRenderer(): SceneRenderer {
     });
   };
   const onUp = (e: PointerEvent) => {
+    dragLook = null;
+    if (flight && locked && host) {
+      // 잠금 중에는 화면 가운데(조준점)의 별을 고른다
+      const i = pickAt(host.clientWidth / 2, host.clientHeight / 2);
+      on.select?.(i === null ? null : data.stars[i]!.id);
+      down = null;
+      return;
+    }
     const p = local(e);
     if (down && Math.hypot(p.x - down.x, p.y - down.y) < 6) {
       const now = performance.now();
@@ -482,6 +565,7 @@ export function threeSceneRenderer(): SceneRenderer {
       clearPlanets();
     },
     setOptions(o) {
+      if (o.flat && flight) stopFlight();
       const prevFlat = opts.flat;
       opts = { ...opts, ...o };
       if (controls) controls.autoRotate = opts.autoRotate && !opts.reducedMotion && !opts.flat;
@@ -496,6 +580,12 @@ export function threeSceneRenderer(): SceneRenderer {
     },
     focus(t) {
       if (!controls) return;
+      if (flight) {
+        // 비행 중 별을 고르면 표시만 하고 계속 난다 (카메라를 빼앗지 않는다)
+        if (t && 'star' in t) { const i = index.get(t.star); if (i !== undefined) { selectedIdx = i; ring.visible = true; } return; }
+        if (!t && selectedIdx >= 0) { ring.visible = false; selectedIdx = -1; return; }
+        stopFlight();
+      }
       if (!t || 'cluster' in t) { ring.visible = false; selectedIdx = -1; clearPlanets(); }
       if (!t) {
         focusCluster = null;
@@ -548,6 +638,7 @@ export function threeSceneRenderer(): SceneRenderer {
       glowMat.uniforms.uScale!.value = (h * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360)) * 0.5;
     },
     dispose() {
+      stopFlight();
       cancelAnimationFrame(raf); raf = 0;
       document.removeEventListener('visibilitychange', onVisibility);
       controls?.dispose();
@@ -564,6 +655,7 @@ export function threeSceneRenderer(): SceneRenderer {
       renderer = null; controls = null; host = null;
     },
     fps() { return Math.round(fpsEma); },
+    fly(onOff) { if (onOff) return startFlight(); stopFlight(); return false; },
     screenOf(id) {
       const i = index.get(id);
       if (i === undefined || !host) return null;
