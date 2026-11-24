@@ -24,8 +24,9 @@ def nav(pg, href):
     pg.locator(f'a[href="{href}"]:visible').first.click()
 
 def tick(req):
-    """Cron 한 번 (wrangler dev --test-scheduled)"""
-    req.get(f'{base}/__scheduled?cron=*+*+*+*+*')
+    """Cron 한 번. 정적 파일(SPA 대체)이 GET /__scheduled를 가로채므로 wrangler 로컬 API로 부른다"""
+    r = req.post(f"{base.replace('localhost', '127.0.0.1')}/cdn-cgi/local/explorer/api/local/scheduled?worker=dropmyinfo-local", data={'cron': '*/2 * * * *'})
+    assert r.ok and r.json().get('success'), f'로컬 Cron 실패: {r.status} {r.text()[:200]}'
 
 def wait_ready(pg, n, timeout=90):
     """올린 n개가 모두 정리될 때까지 Cron을 돌리며 기다린다"""

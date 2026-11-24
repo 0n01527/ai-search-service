@@ -14,7 +14,10 @@
     "check": "npm run lint && npm run typecheck && npm run deps && npm run test",
     "dev": "npm run build -w @dmi/web && npm run dev -w @dmi/api",
     "screens": "VITE_API=mock npm run build -w @dmi/web && python3 scripts/e2e/screens.py",
-    "eval": "vitest run --project eval"
+    "eval": "vitest run --project eval",
+    "e2e": "bash scripts/e2e/stack.sh",
+    "backup": "node scripts/backup/d1-backup.mjs --remote",
+    "demo": "python3 scripts/demo/seed.py"
   },
   "engines": {
     "node": ">=22"
