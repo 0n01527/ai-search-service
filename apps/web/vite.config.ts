@@ -59,7 +59,11 @@ function ocrAssets(): Plugin {
   };
 }
 
+const demo = process.env.VITE_DEMO === '1';
+
 export default defineConfig({
+  // 시연판은 어느 주소 아래에서도 열리게 상대 경로로
+  base: demo ? './' : '/',
   plugins: [react(), pdfjsAssets(), ocrAssets()],
   worker: { format: 'es' },
   server: { proxy: { '/api': 'http://127.0.0.1:8787' } },

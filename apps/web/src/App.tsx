@@ -1,4 +1,4 @@
-import { createBrowserRouter, createMemoryRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, createHashRouter, createMemoryRouter, RouterProvider } from 'react-router';
 import type { RouteObject } from 'react-router';
 import type { SupportedLocale } from '@dmi/i18n';
 import { Providers } from './providers';
@@ -70,7 +70,8 @@ function WithLocale({ children, initial }: { children: ReactNode; initial?: Supp
 }
 
 export function App({ container, memory, locale }: { container: Container; memory?: string[]; locale?: SupportedLocale }) {
-  const router = memory ? createMemoryRouter(routes, { initialEntries: memory }) : createBrowserRouter(routes);
+  // 시연판은 한 파일로 열리므로 주소의 # 뒤로 화면을 나눈다
+  const router = memory ? createMemoryRouter(routes, { initialEntries: memory }) : import.meta.env.VITE_DEMO === '1' ? createHashRouter(routes) : createBrowserRouter(routes);
   return (
     <Providers container={container}>
       <WithLocale initial={locale}>

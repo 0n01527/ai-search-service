@@ -19,7 +19,8 @@
     "backup": "node scripts/backup/d1-backup.mjs --remote",
     "demo": "python3 scripts/demo/seed.py",
     "build:server": "npm run build -w @dmi/web && npm run build -w @dmi/runner && npm run build -w @dmi/server",
-    "start:local": "DATA_DIR=.data DMI_LLM=fake node --no-warnings=ExperimentalWarning apps/server/dist/server.mjs"
+    "start:local": "DATA_DIR=.data DMI_LLM=fake node --no-warnings=ExperimentalWarning apps/server/dist/server.mjs",
+    "build:demo": "VITE_DEMO=1 npm run build -w @dmi/web -- --outDir dist-demo"
   },
   "engines": {
     "node": ">=22"

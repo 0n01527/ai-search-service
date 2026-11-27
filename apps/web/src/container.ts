@@ -41,8 +41,9 @@ export const defaultExtractors = () =>
   new ExtractorRegistry(typeof Worker === 'undefined' ? undefined : () => new Worker(new URL('./features/ingest/extract.worker.ts', import.meta.url), { type: 'module' }));
 
 export function createContainer(): Container {
-  const mock = import.meta.env.VITE_API === 'mock' || new URLSearchParams(location.search).has('mock');
-  const api = mock ? mockApiClient({ delayMs: 250, career: mockCareerDeps() }) : httpApiClient();
+  const demo = import.meta.env.VITE_DEMO === '1';
+  const mock = demo || import.meta.env.VITE_API === 'mock' || new URLSearchParams(location.search).has('mock');
+  const api = mock ? mockApiClient({ delayMs: demo ? 120 : 250, signedIn: demo, career: mockCareerDeps() }) : httpApiClient();
   if (mock) (window as unknown as { __dmiMock: unknown }).__dmiMock = api;
   return { api, extractors: defaultExtractors(), ocr: browserOcr(), layout: defaultLayoutRunner() };
 }
