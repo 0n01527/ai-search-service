@@ -46,12 +46,5 @@ describe('사용량 대시보드 (FR-29·34)', () => {
     expect(r.days.reduce((s, d) => s + d.calls, 0)).toBe(r.totals.calls);
     expect(r.providers.reduce((s, p) => s + p.calls, 0)).toBe(r.totals.calls);
   });
-  it('관리자 회원 표에 자료 수·저장 공간·오늘 AI가 나온다', async () => {
-    const api = mockApiClient({ signedIn: true, processMs: 0 });
-    await api.items.create({ meta: meta('c', 'net.txt'), chunks: [{ text: '네트워크' }], storeOriginal: false });
-    render(<App container={tc(api)} memory={['/settings']} locale="ko" />);
-    const tr = (await screen.findAllByText('오도윤', { selector: 'td > b' }))[0]!.closest('tr')!;
-    expect(within(tr).getByText('2 / 600MB')).toBeInTheDocument();
-    expect(within(tr).getAllByText('1')).toHaveLength(2);
-  });
+
 });

@@ -1,7 +1,7 @@
 import { SELF, applyD1Migrations } from 'cloudflare:test';
 import type { D1Migration } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { createOwner } from '@dmi/core';
+import { asUserId, createOwner } from '@dmi/core';
 import { buildDeps } from '../src/container';
 
 const e = env as unknown as { DB: D1Database; BLOBS: KVNamespace; TEST_MIGRATIONS: D1Migration[] };
@@ -19,6 +19,12 @@ async function call(path: string, init: { method?: string; body?: unknown; raw?:
 }
 const sha = (c: string) => c.repeat(64);
 const meta = (over: Record<string, unknown> = {}) => ({ fileName: 'udp.pdf', mime: 'application/pdf', size: 5, sha256: sha('1'), kind: 'pdf', textLength: 30, ...over });
+
+/** 두 번째 사용자(격리 확인용): 가입 라우트가 없으므로 저장소로 직접 만든다 */
+async function makeUser(email: string, password: string, role: 'owner' | 'member' = 'member') {
+  const d = buildDeps(e as unknown as Record<string, unknown>);
+  await d.users.create({ id: asUserId(`u_${email.split('@')[0]}`), email, displayName: email.split('@')[0]!, role, locale: 'ko', status: 'active', passwordHash: await d.passwords.hash(password), createdAt: Date.now() });
+}
 
 beforeAll(async () => {
   await applyD1Migrations(e.DB, e.TEST_MIGRATIONS);
@@ -97,8 +103,8 @@ describe('항목 상세 API (Day 26)', () => {
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     await res.arrayBuffer();
     const save = cookie;
-    await e.DB.prepare("INSERT INTO invites (code, created_by, created_at, expires_at) VALUES ('OTHER-001', 'x', 0, 9999999999999)").run();
-    const other = await call('/api/auth/signup', { body: { code: 'OTHER-001', email: 'other@ex.com', password: 'password2' } });
+    await makeUser('other@ex.com', 'password2');
+    const other = await call('/api/auth/login', { body: { email: 'other@ex.com', password: 'password2' } });
     cookie = `__Host-sid=${other.sid}`;
     expect((await call(`/api/items/${id}`)).status).toBe(404);
     expect((await SELF.fetch(`${BASE}/api/items/${id}/file`, { headers: { cookie } })).status).toBe(404);

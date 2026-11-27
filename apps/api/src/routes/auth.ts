@@ -1,19 +1,13 @@
 import { Hono } from 'hono';
-import { changePassword, deleteAccount, login, logout, registerWithInvite, toPublicUser, updateMe } from '@dmi/core';
-import { changePasswordBody, deleteAccountBody, loginBody, patchMeBody, signupBody } from '@dmi/api-contract';
+import { changePassword, login, logout, toPublicUser, updateMe } from '@dmi/core';
+import { changePasswordBody, loginBody, patchMeBody } from '@dmi/api-contract';
 import type { AppEnv } from '../env';
 import { body, fail } from '../http';
 import { clearSessionCookie, requireUser, setSessionCookie } from '../session';
 
+/** 로그인·로그아웃·내 정보·비밀번호. 계정은 처음 실행할 때 서버가 만든다(가입 없음) */
+
 export const authRoutes = new Hono<AppEnv>()
-  .post('/auth/signup', async (c) => {
-    const b = await body(c, signupBody);
-    if (!b.ok) return b.res;
-    const r = await registerWithInvite(c.get('deps'), b.data);
-    if (!r.ok) return fail(c, r.error);
-    setSessionCookie(c, r.value.token);
-    return c.json({ user: r.value.user }, 201);
-  })
   .post('/auth/login', async (c) => {
     const b = await body(c, loginBody);
     if (!b.ok) return b.res;
@@ -40,13 +34,4 @@ export const authRoutes = new Hono<AppEnv>()
     if (!b.ok) return b.res;
     const r = await changePassword(c.get('deps'), c.get('user')!, { ...b.data, token: c.get('token')! });
     return r.ok ? c.body(null, 204) : fail(c, r.error);
-  })
-  // 탈퇴 (FR-37): 바로 로그아웃되고, 남은 원본은 Cron이 이어서 지운다
-  .post('/me/delete', requireUser, async (c) => {
-    const b = await body(c, deleteAccountBody);
-    if (!b.ok) return b.res;
-    const r = await deleteAccount(c.get('deps'), c.get('user')!, b.data);
-    if (!r.ok) return fail(c, r.error);
-    clearSessionCookie(c);
-    return c.json(r.value);
   });

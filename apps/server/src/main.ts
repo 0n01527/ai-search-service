@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { runCloudJobs } from '../../api/src/jobs';
-import { ensureOwner } from './bootstrap';
+import { ensureOwner, syncAiMode } from './bootstrap';
 import { guardBilling, readConfig } from './config';
 import { openRuntime } from './container';
 import { startHttp } from './server';
@@ -21,6 +21,7 @@ if (rt.migrations.length) log(`마이그레이션 ${rt.migrations.length}개 적
 
 const owner = await ensureOwner(rt.deps(), cfg.owner);
 if (owner === 'created') log(`내 계정을 만들었어요: ${cfg.owner?.email} (로그인 뒤 설정에서 비밀번호를 바꾸고 .env의 DMI_OWNER_PASSWORD를 지우세요)`);
+await syncAiMode(rt.deps(), cfg.runner.enabled);
 if (owner === 'missing') log('계정이 없어요: .env에 DMI_OWNER_EMAIL과 DMI_OWNER_PASSWORD(8자 이상)를 넣고 다시 시작하세요');
 
 const server = await startHttp({ deps: rt.deps, env: rt.env, webDir: cfg.webDir, port: cfg.port, host: cfg.host, https: cfg.https, log });

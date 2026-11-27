@@ -11,7 +11,13 @@ export async function ensureOwner(d: Deps, owner: ServerConfig['owner']): Promis
     id, email: owner.email, displayName: owner.name, passwordHash: await d.passwords.hash(owner.password),
     role: 'owner', locale: owner.locale, status: 'active', createdAt: d.clock.now(),
   });
-  // Claude가 있으면 러너로, 없으면 규칙 분류로 (auto)
-  await d.settings.set(`ai_mode:${id}`, 'auto');
   return 'created';
+}
+
+/**
+ * 실행할 때마다 처리 방식을 설정에 맞춘다: Claude 구독이 있으면 러너(auto), 없으면 서버 안 대체 모델(규칙, 'workers-ai' 자리).
+ * 그래서 토큰을 넣거나 빼고 다시 시작하기만 하면 된다.
+ */
+export async function syncAiMode(d: Deps, claude: boolean): Promise<void> {
+  for (const u of await d.users.list()) await d.settings.set(`ai_mode:${u.id}`, claude ? 'auto' : 'workers-ai');
 }

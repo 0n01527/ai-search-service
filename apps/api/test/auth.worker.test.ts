@@ -25,29 +25,21 @@ beforeAll(async () => {
   await applyD1Migrations(e.DB, e.TEST_MIGRATIONS);
   const d = buildDeps(e as unknown as Record<string, unknown>);
   await createOwner(d, { email: 'owner@ex.com', password: 'password1', displayName: '도윤', locale: 'ko' });
-  const owner = await d.users.findByEmail('owner@ex.com');
-  await d.invites.create({ code: 'GOOD-CODE', createdBy: owner!.id, createdAt: Date.now(), expiresAt: Date.now() + 86_400_000, usedBy: null, usedAt: null });
-  await d.invites.create({ code: 'OLD-CODE', createdBy: owner!.id, createdAt: 0, expiresAt: 1, usedBy: null, usedAt: null });
 });
 
-describe('가입·로그인 API', () => {
-  it('틀린 초대 코드는 거절', async () => {
-    const r = await call('/api/auth/signup', { body: { code: 'BAD-CODE', email: 'a@ex.com', password: 'password2' } });
+describe('로그인 API', () => {
+  it('가입 라우트는 없다: 계정은 처음 실행할 때 서버가 만든다', async () => {
+    const r = await call('/api/auth/signup', { body: { code: 'X', email: 'a@ex.com', password: 'password2' } });
     expect(r.status).toBe(404);
-    expect(r.json).toEqual({ error: { code: 'INVITE_INVALID' } });
   });
-  it('만료된 초대 코드는 410', async () => {
-    const r = await call('/api/auth/signup', { body: { code: 'OLD-CODE', email: 'a@ex.com', password: 'password2' } });
-    expect(r.json.error.code).toBe('INVITE_EXPIRED');
-  });
-  it('가입하면 __Host-sid 쿠키(HttpOnly·Secure·Lax)가 오고 /me가 된다', async () => {
-    const r = await call('/api/auth/signup', { body: { code: 'good-code', email: 'friend@ex.com', password: 'password2', displayName: '친구', locale: 'en' } });
-    expect(r.status).toBe(201);
+  it('로그인하면 __Host-sid 쿠키(HttpOnly·Secure·Lax)가 오고 /me가 된다', async () => {
+    const r = await call('/api/auth/login', { body: { email: 'owner@ex.com', password: 'password1' } });
+    expect(r.status).toBe(200);
     expect(r.setCookie).toMatch(/HttpOnly/u);
     expect(r.setCookie).toMatch(/Secure/u);
     expect(r.setCookie).toMatch(/SameSite=Lax/u);
     const me = await call('/api/me', { cookie: r.cookie });
-    expect(me.json.user).toMatchObject({ email: 'friend@ex.com', role: 'member', locale: 'en' });
+    expect(me.json.user).toMatchObject({ email: 'owner@ex.com', role: 'owner' });
     expect(me.json.user.passwordHash).toBeUndefined();
   });
   it('CSRF 헤더가 없거나 다른 사이트 Origin이면 403', async () => {

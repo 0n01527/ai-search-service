@@ -60,13 +60,15 @@ with sync_playwright() as p:
             pg.on('console', lambda m, t=tag: ('Content Security Policy' in m.text or 'Refused to' in m.text) and errors.append(f'{t}: CSP {m.text[:160]}'))
             step = 'start'
             try:
-                # 1. 초대 가입
-                step = 'signup'
-                code = owner.request.post(f'{base}/api/admin/invites', headers=H).json()['invite']['code']
-                pg.goto(f'{base}/login?invite={code}'); pg.wait_for_selector('#invite')
-                pg.fill('#displayName', '민아' if ko else 'Mina'); pg.fill('#email', f'mina-{tag}-{run_id}@hoseo.ac.kr'); pg.fill('#pw', 'password2')
+                # 1. 로그인 (계정 하나, 가입 없음)
+                step = 'login'
+                pg.goto(f'{base}/login'); pg.wait_for_selector('#email')
+                pg.fill('#email', 'doyun@hoseo.ac.kr'); pg.fill('#pw', 'password1')
                 pg.click('form button.primary')
-                pg.wait_for_url('**/welcome')
+                pg.wait_for_url(lambda u: '/login' not in u)
+                # 계정 언어가 화면 언어를 정한다: 이 조합의 언어로
+                assert pg.request.patch(f'{base}/api/me', headers=H, data={'locale': lang}).ok
+                pg.reload()
                 nav(pg, '/')
                 pg.wait_for_selector('[data-testid=file-input]', state='attached')
                 # 2. 드롭 → 처리 중 카드(NFR-01) → Cron으로 AI 정리
@@ -104,7 +106,7 @@ with sync_playwright() as p:
                 pg.fill('#fTitle', '7주차 소켓 강의')
                 pg.click('form:has(#fTitle) button.primary')
                 pg.wait_for_selector('h1:has-text("7주차 소켓 강의")', timeout=5000)
-                # 4. 질문에 답 (회원은 Workers AI 경로 = 로컬 가짜 모델), 근거 번호
+                # 4. 질문에 답 (가짜 모델), 근거 번호
                 step = 'answer'
                 go(pg, '/search?q=' + ('UDP 소켓은 경계가 있나요?' if ko else 'Does a UDP socket keep message boundaries?'))
                 # AI는 물을 때만 (P6): "찾은 자료로 요약해줘"
@@ -123,21 +125,6 @@ with sync_playwright() as p:
                 pg.wait_for_timeout(1000)
                 report[f'renderer-{tag}'] = pg.get_attribute('.universe', 'data-renderer')
                 pg.screenshot(path=f'{out}/universe-{tag}.png')
-                # 6a. 공유 → 다른 브라우저(로그인 없음)
-                step = 'share'
-                go(pg, item_path)
-                pg.wait_for_selector('#fTitle')
-                pg.locator('.detail button', has_text='공유' if ko else 'Share').first.click()
-                pg.click('.modal form button[type=submit]')
-                link = pg.input_value('#share-link', timeout=5000)
-                pg.keyboard.press('Escape')
-                guest = b.new_context(viewport={'width': w, 'height': h}, locale='ko-KR' if ko else 'en-US')
-                gp = guest.new_page()
-                gp.goto(link[link.index('/s/'):] if link.startswith('/') else link.replace(link[:link.index('/s/')], base))
-                gp.wait_for_selector('.guest-detail h1:has-text("7주차 소켓 강의")', timeout=15000)
-                gp.screenshot(path=f'{out}/guest-{tag}.png')
-                report[f'guest-cookies-{tag}'] = len(guest.cookies())
-                guest.close()
                 # 6b. 전체 내보내기: zip 안 파일 = 올린 두 개 + manifest
                 step = 'export'
                 go(pg, '/settings')

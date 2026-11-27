@@ -16,8 +16,6 @@ import { ItemPage } from './features/item/ItemPage';
 import { TrashPage } from './features/item/TrashPage';
 import { LibraryPage } from './features/library/LibraryPage';
 import { UniversePage } from './features/universe/UniversePage';
-import { ShareItemPage, SharePage } from './features/share/SharePage';
-import { InboxPage } from './features/inbox/InboxPage';
 import { SharedPage } from './features/pwa/SharedPage';
 import { useMe } from './features/auth/session';
 import type { ReactNode } from 'react';
@@ -32,8 +30,6 @@ function ErrorScreen() {
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <AuthPage /> },
-  { path: '/s/:token', element: <SharePage />, errorElement: <ErrorScreen /> },
-  { path: '/s/:token/items/:id', element: <ShareItemPage />, errorElement: <ErrorScreen /> },
   {
     element: <Shell />,
     errorElement: <ErrorScreen />,
@@ -43,7 +39,6 @@ export const routes: RouteObject[] = [
       { path: 'search', element: <SearchPage /> },
       { path: 'items/:id', element: <ItemPage /> },
       { path: 'trash', element: <TrashPage /> },
-      { path: 'inbox', element: <InboxPage /> },
       { path: 'library', element: <LibraryPage /> },
       { path: 'universe', element: <UniversePage /> },
       { path: 'settings', element: <SettingsPage /> },

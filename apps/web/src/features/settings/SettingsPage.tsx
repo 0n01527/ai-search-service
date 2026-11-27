@@ -1,10 +1,7 @@
 import { FormattedMessage } from 'react-intl';
 import { useMe } from '../auth/session';
 import { AccountBox } from './AccountBox';
-import { AdminBox } from './AdminBox';
-import { AiBox } from './AiBox';
 import { QueueBox } from './QueueBox';
-import { ShareBox } from './ShareBox';
 import { UsageBox } from './UsageBox';
 import { ExportBox } from '../export/ExportBox';
 import { RestoreBox } from '../export/RestoreBox';
@@ -19,13 +16,10 @@ export function SettingsPage() {
       <h1><FormattedMessage id="nav.settings" /></h1>
       <div className="settings">
         <AccountBox />
-        <AiBox />
         <UsageBox />
         <QueueBox />
-        <ShareBox />
         <ExportBox />
         <RestoreBox />
-        {u.role === 'owner' && <AdminBox />}
       </div>
     </div>
   );

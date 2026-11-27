@@ -9,7 +9,6 @@ import { Highlight, HighlightWords } from '../../ui/Highlight';
 import { Thumb } from '../ingest/ItemRow';
 import { useErrorText } from '../../i18n/errors';
 import { formatLocator } from './locator';
-import { ShareButton } from '../share/ShareModal';
 import { wantsAnswer } from '@dmi/core';
 import { AnswerPanel } from './AnswerPanel';
 
@@ -182,7 +181,6 @@ function ResultCard({ hit, words, onOpen }: { hit: SearchHitDto; words: string[]
         )}
         <div className="result-actions">
           <button className="btn" onClick={(e) => { e.stopPropagation(); onOpen(); }}><FormattedMessage id="search.open" /></button>
-          <ShareButton scope="item" targetId={it.id} label={it.title} className="btn ghost" stop />
         </div>
       </div>
       <Thumb kind={it.kind} name={it.fileName} />

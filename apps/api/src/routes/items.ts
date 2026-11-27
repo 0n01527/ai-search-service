@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
-import { appendChunks, asItemId, attachFile, createItem, restoreFromExport, getItemChunks, getRelatedItems, LIMITS, precheck, purgeItem, reclassifyItems, addComment, deleteComment, listComments, restoreItem, trashItem, updateItemMeta } from '@dmi/core';
+import { appendChunks, asItemId, attachFile, createItem, restoreFromExport, getItemChunks, getRelatedItems, LIMITS, precheck, purgeItem, reclassifyItems, restoreItem, trashItem, updateItemMeta } from '@dmi/core';
 import { kickItemJobs } from '../jobs';
-import type { Comment, Item } from '@dmi/core';
-import { commentBody, reclassifyBody, appendChunksBody, createItemBody, itemKind, patchItemBody, precheckBody } from '@dmi/api-contract';
-import type { CommentDto, ItemDto } from '@dmi/api-contract';
+import type { Item } from '@dmi/core';
+import { reclassifyBody, appendChunksBody, createItemBody, itemKind, patchItemBody, precheckBody } from '@dmi/api-contract';
+import type { ItemDto } from '@dmi/api-contract';
 import type { AppEnv } from '../env';
 import { body, fail } from '../http';
 import { requireUser } from '../session';
@@ -134,24 +134,4 @@ export const itemDetailRoutes = new Hono<AppEnv>()
     const blob = await d.blobs.get(it.blobKey);
     if (!blob) return fail(c, { code: 'not_found' });
     return fileResponse(it, blob, { download: c.req.query('download') === '1', cache: 'private, max-age=300' });
-  });
-
-export const commentDto = (c: Comment, me: string | null): CommentDto => ({ id: c.id, authorKind: c.authorKind, authorName: c.authorName, body: c.body, createdAt: c.createdAt, mine: !!me && c.authorUserId === me });
-
-/** 댓글 (FR-28): 주인의 항목 화면 */
-export const commentRoutes = new Hono<AppEnv>()
-  .use('/items/:id/comments', requireUser).use('/items/:id/comments/*', requireUser)
-  .get('/items/:id/comments', async (c) => {
-    const r = await listComments(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')));
-    return r.ok ? c.json({ comments: r.value.map((x) => commentDto(x, c.get('user')!.id)) }) : fail(c, r.error);
-  })
-  .post('/items/:id/comments', async (c) => {
-    const b = await body(c, commentBody);
-    if (!b.ok) return b.res;
-    const r = await addComment(c.get('deps'), c.get('user')!, asItemId(c.req.param('id')), b.data.body);
-    return r.ok ? c.json({ comment: commentDto(r.value, c.get('user')!.id) }, 201) : fail(c, r.error);
-  })
-  .delete('/items/:id/comments/:cid', async (c) => {
-    const r = await deleteComment(c.get('deps'), c.get('user')!, c.req.param('cid'));
-    return r.ok ? c.body(null, 204) : fail(c, r.error);
   });

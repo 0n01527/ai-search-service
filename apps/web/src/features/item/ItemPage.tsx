@@ -9,8 +9,6 @@ import { useErrorText } from '../../i18n/errors';
 import { ChunkText } from '../../ui/ChunkText';
 import { PdfViewer } from './PdfViewer';
 import { MetaEditor } from './MetaEditor';
-import { ShareButton } from '../share/ShareModal';
-import { Comments } from '../comments/Comments';
 
 type Tab = 'orig' | 'text';
 /** 원본을 화면에 그릴 수 있는 종류 (공유 화면도 같이 쓴다) */
@@ -90,7 +88,6 @@ export function ItemPage() {
             <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
               {it.hasFile && <a className="btn" href={api.items.fileUrl(it.id, true)} download={it.fileName}><FormattedMessage id="item.download" /></a>}
               {it.sourceUrl && <a className="btn ghost" href={sceneUrl(it.sourceUrl, it.kind, focusLocator?.time)} target="_blank" rel="noopener noreferrer"><FormattedMessage id={it.kind === 'video' && focusLocator?.time ? 'item.openScene' : 'item.openSource'} values={{ time: focusLocator?.time }} /></a>}
-              <ShareButton scope="item" targetId={it.id} label={it.title} />
             </div>
           </div>
           <MetaEditor item={it} />
@@ -106,10 +103,6 @@ export function ItemPage() {
           </div>
         </aside>
       </div>
-      <Comments source={{
-        key: ['item', it.id, 'comments'], askName: false,
-        list: () => api.items.comments(it.id), add: (b) => api.items.addComment(it.id, b.body), remove: (cid) => api.items.deleteComment(it.id, cid),
-      }} />
     </div>
   );
 }
