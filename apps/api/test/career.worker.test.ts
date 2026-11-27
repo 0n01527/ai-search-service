@@ -158,3 +158,17 @@ describe('용도 바꾸기 · 휴지통 · 남의 것', () => {
     cookie = saved;
   });
 });
+
+describe('자소서 도우미 · 역량 합치기 API', () => {
+  it('문항으로 카드를 고르고 초안을 점검한다', async () => {
+    const r = await call('/api/career/essay', 'POST', { question: '협업 경험', limit: 200, draft: '저는 팀원과 함께 했습니다.' });
+    expect(r.status).toBe(200);
+    expect(Array.isArray(r.json.suggestions)).toBe(true);
+    expect(r.json.feedback[0]).toMatch(/200자/u);
+    expect((await call('/api/career/essay', 'POST', { question: '' })).json.error.code).toBe('VALIDATION');
+  });
+  it('직업기초능력은 합쳐 없애지 않는다', async () => {
+    expect((await call('/api/career/competencies/communication/merge', 'POST', { into: 'sql' })).json.error.code).toBe('VALIDATION');
+    expect((await call('/api/career/competencies/nope/merge', 'POST', { into: 'sql' })).status).toBe(404);
+  });
+});

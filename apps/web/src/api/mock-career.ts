@@ -4,7 +4,7 @@
  */
 import {
   analyzeGap, answerQuestion, asChunkId, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, moveApplication,
-  patchExperience, prepareInterview, registerCareerDoc, roleTrends, runCareerJob, setMatch, setPurpose,
+  mergeCompetencies, patchExperience, prepareInterview, registerCareerDoc, roleTrends, runCareerJob, setMatch, setPurpose, suggestForEssay,
 } from '@dmi/core';
 import type { AppError, Application, CareerDeps, CareerDoc, Competency, Experience, InterviewQuestion, Item, Match, Posting, Purpose, Requirement, Result, User } from '@dmi/core';
 import type { ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, MatchDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
@@ -131,6 +131,12 @@ export function mockCareer(d: CareerDeps, user: () => User): MockCareer {
     async map(id) { await pump(); return (await careerMap(d, user(), id ? asItemId(id) : undefined)).map((n) => ({ ...n, competency: compDto(n.competency) })); },
     async trends(role) { await pump(); return roleTrends(d, user(), role); },
     async doc(id) { await pump(); const x = await d.career.getDoc(user().id, asItemId(id)); return x ? docDto(x) : null; },
+    async essay(b) {
+      if (!b.question.trim()) throw new ApiError('VALIDATION', { field: 'question' }, 400);
+      await pump();
+      return suggestForEssay(d, user(), { question: b.question, postingId: b.postingId ? asItemId(b.postingId) : undefined, limit: b.limit ?? 700, draft: b.draft });
+    },
+    async mergeCompetency(id, into) { return unwrap(await mergeCompetencies(d, user(), id, into)).map(compDto); },
     async setPurpose(id, purpose) { const r = docDto(unwrap(await setPurpose(d, user(), asItemId(id), purpose))); await pump(); return r; },
   };
 

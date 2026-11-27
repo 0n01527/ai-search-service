@@ -4,6 +4,7 @@ import {
   dDay, enforceEvidence, experienceText, extractExperienceRules, findDates, findSkills, guessPurpose, hasBannedClaim, interviewQuestionsRules,
   listPostingCards, locateQuote, moveApplication, parseExperienceOutput, parseGapOutput, parsePostingOutput, parsePostingRules, patchExperience,
   prepareInterview, readiness, registerCareerDoc, reviewAnswerRules, roleTrends, runCareerJob, setMatch, setPurpose, tagCompetencies,
+  suggestForEssay, reviewEssayRules, mergeCompetencies, ensureCompetencies,
 } from '@dmi/core';
 import type { CareerDeps, Chunk, Experience, Job, Requirement } from '@dmi/core';
 import { aChunk, anItem, aUser, fixedClock, hashEmbedder, sequentialIds } from '@dmi/core/testing';
@@ -311,5 +312,33 @@ describe('규칙 해석: 제목 줄과 STAR 나누기', () => {
     expect(e.title).toBe('학과 축제 주점 주문 웹앱');
     expect(e.star).toEqual({ s: '축제 주점에서 종이 주문서가 섞여 음식이 늦게 나갔다.', t: '목표는 주방이 바로 보는 화면이었다.', a: '저는 React로 주문 화면을 만들었다.', r: '결과적으로 평균 서빙 시간이 25분에서 11분으로 줄었다.' });
     expect(e.role).toBe('프론트엔드, 팀장');
+  });
+});
+
+describe('자소서 도우미 (JR-09) · 역량 합치기 (JR-11)', () => {
+  it('문항에 맞는 카드를 고르고, 글자 수는 공백 포함으로 제한과 비교한다 (글은 쓰지 않음)', async () => {
+    const d = deps();
+    await d.items.create(anItem({ id: asItemId('p'), userId: U, status: 'ready' }));
+    await createExperience(d, user, { title: 'DB 설계', a: '저는 MySQL 스키마를 설계했다', r: '조회 3초에서 0.4초' });
+    await createExperience(d, user, { title: '카페 아르바이트', a: '주문 동선을 바꿨다', r: '대기 12분에서 7분' });
+    const r = await suggestForEssay(d, user, { question: 'SQL·데이터베이스를 다뤄 문제를 해결한 경험을 쓰세요', limit: 100, draft: '저는 '.repeat(60) });
+    expect(r.suggestions[0]!.experience.title).toBe('DB 설계');
+    expect(r.suggestions[0]!.competencyIds).toContain('sql');
+    expect(r.feedback[0]).toMatch(/제한 100자를 넘었어요/u);
+    expect(reviewEssayRules('짧은 글', { locale: 'ko', limit: 500 })[0]).toMatch(/350자/u);
+    expect(reviewEssayRules('x'.repeat(450), { locale: 'en', limit: 500 })[0]).toBe('450 / 500 characters');
+  });
+  it('직무 역량을 합치면 카드가 합친 쪽을 가리키고, 직업기초능력은 합쳐 없애지 않는다', async () => {
+    const d = deps();
+    const e = await createExperience(d, user, { title: 'x', competencyIds: ['sql'] });
+    const list = await ensureCompetencies(d, U);
+    await d.career.upsertCompetency({ id: 'job_my', userId: U, name: 'MySQL', kind: 'job', aliases: [] });
+    await d.career.saveExperience({ ...(await d.career.getExperience(U, e.id))!, competencyIds: ['job_my'] });
+    const r = await mergeCompetencies(d, user, 'job_my', 'sql');
+    expect(r.ok).toBe(true);
+    expect((await d.career.getExperience(U, e.id))!.competencyIds).toEqual(['sql']);
+    expect((await d.career.listCompetencies(U)).find((c) => c.id === 'sql')!.aliases).toContain('MySQL');
+    expect((await mergeCompetencies(d, user, list.find((c) => c.kind === 'common')!.id, 'sql')).ok).toBe(false);
+    expect((await mergeCompetencies(d, user, 'sql', 'sql')).ok).toBe(false);
   });
 });

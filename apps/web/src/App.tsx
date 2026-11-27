@@ -24,6 +24,7 @@ import { ExperiencePage } from './features/career/ExperiencePage';
 import { InterviewPage } from './features/career/InterviewPage';
 import { BoardPage } from './features/career/BoardPage';
 import { MapPage } from './features/career/MapPage';
+import { EssayPage } from './features/career/EssayPage';
 import { useMe } from './features/auth/session';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -55,6 +56,7 @@ export const routes: RouteObject[] = [
       { path: 'interview/:postingId', element: <InterviewPage /> },
       { path: 'board', element: <BoardPage /> },
       { path: 'map', element: <MapPage /> },
+      { path: 'essay', element: <EssayPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'share', element: <SharedPage /> },
       { path: '*', element: <Soon titleId="errors.not_found" /> },

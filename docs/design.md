@@ -53,14 +53,15 @@ apps/runner (claude -p) ◀── 러너 API(임대·완료·실패) ── core
 | `POST /postings/:id/interview`, `PUT /questions/:id/answer` | 면접 질문 만들기, 답 저장·점검 |
 | `PUT /applications/:postingId` | 단계 옮기기·메모 |
 | `GET·POST /experiences`, `GET·PATCH·DELETE /experiences/:id` | 경험 카드 |
-| `GET /competencies`, `GET /map?posting=`, `GET /trends?role=` | 역량 사전, 역량 지도, 직무 트렌드 |
+| `GET /competencies`, `POST /competencies/:id/merge`, `GET /map?posting=`, `GET /trends?role=` | 역량 사전·합치기, 역량 지도, 직무 트렌드 |
+| `POST /essay` | 자소서 도우미: 문항에 맞는 경험 카드 3장(임베딩 + 역량 단어 + 공고 필수), 초안 점검 (LLM 0번) |
 | `GET /docs/:itemId`, `PUT /docs/:itemId/purpose` | 자료 용도 보기·바꾸기 (바꾸면 그 자료에서 나온 것을 지우고 다시 해석) |
 
 휴지통에 있는 자료에서 나온 공고·카드는 숨기고, 영구 삭제하면 같이 지운다.
 
 ## 5. 화면 (`apps/web/src/features/career/`)
 
-홈 요약 · 공고 목록 · 공고 하나(갭 분석) · 경험 카드 목록·편집 · 면접 준비 · 지원 현황 보드 · 역량 지도(SVG, 키보드로 점 선택) · 자료 화면의 용도 바꾸기.
+홈 요약 · 공고 목록 · 자소서 도우미 · 공고 하나(갭 분석) · 경험 카드 목록·편집 · 면접 준비 · 지원 현황 보드 · 역량 지도(SVG, 키보드로 점 선택) · 자료 화면의 용도 바꾸기.
 데스크톱은 왼쪽 메뉴, 모바일은 하단 탭(홈·공고·추가·경험·지원 현황)과 위쪽 아이콘(역량 지도·자료함·우주·설정). 문구는 모두 ko·en 키.
 가짜 API(`VITE_API=mock`)는 서버와 같은 core 유스케이스를 메모리 저장소로 돌린다 (`api/mock-career.ts`).
 

@@ -13,3 +13,4 @@ export const IconPosting = () => <svg {...P}><rect x="4" y="7" width="16" height
 export const IconCard = () => <svg {...P}><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M8 10h8M8 14h5" /></svg>;
 export const IconBoard = () => <svg {...P}><rect x="4" y="5" width="4" height="14" rx="1" /><rect x="10" y="5" width="4" height="9" rx="1" /><rect x="16" y="5" width="4" height="11" rx="1" /></svg>;
 export const IconMap = () => <svg {...P}><circle cx="12" cy="12" r="2.2" /><circle cx="5.5" cy="7" r="1.6" /><circle cx="18.5" cy="6.5" r="1.6" /><circle cx="17" cy="18" r="1.6" /><path d="m7 8 3.3 2.7M17.2 7.6l-3.5 3M15.9 16.7l-2.4-3" /></svg>;
+export const IconPen = () => <svg {...P}><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3" /></svg>;

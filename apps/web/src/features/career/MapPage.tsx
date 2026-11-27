@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useToast } from '../../ui/Toast';
+import { useErrorText } from '../../i18n/errors';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link, useSearchParams } from 'react-router';
 import type { MapNodeDto } from '@dmi/api-contract';
@@ -31,6 +33,15 @@ export function MapPage() {
   const role = postings.data?.find((c) => c.posting.itemId === posting)?.posting.role ?? '';
   const trends = useQuery({ queryKey: careerKey('trends', role), queryFn: () => api.career.trends(role || undefined) });
   const [picked, setPicked] = useState<string | null>(null);
+  const [into, setInto] = useState('');
+  const qc = useQueryClient();
+  const toast = useToast();
+  const errText = useErrorText();
+  const merge = useMutation({
+    mutationFn: (a: { from: string; into: string }) => api.career.mergeCompetency(a.from, a.into),
+    onSuccess: (_r, a) => { void qc.invalidateQueries({ queryKey: ['career'] }); setPicked(a.into); setInto(''); toast(intl.formatMessage({ id: 'career.map.merged' })); },
+    onError: (e) => toast(errText(e)),
+  });
   const nodes = map.data ?? [];
   const placed = place(nodes);
   const sel = nodes.find((n) => n.competency.id === picked) ?? null;
@@ -96,6 +107,18 @@ export function MapPage() {
               {sel.experiences.length
                 ? <ul className="plain">{sel.experiences.map((e) => <li key={e.id}><Link to={`/experiences/${encodeURIComponent(e.id)}`}>{e.title}</Link></li>)}</ul>
                 : <p><FormattedMessage id="career.map.noExp" /> <Link to="/experiences"><FormattedMessage id="career.gap.addExp" /></Link></p>}
+              {sel.competency.kind !== 'common' && (
+                <form className="merge-row" onSubmit={(e) => { e.preventDefault(); if (into) merge.mutate({ from: sel.competency.id, into }); }}>
+                  <label htmlFor="merge-into"><FormattedMessage id="career.map.mergeLabel" /></label>
+                  <div className="row">
+                    <select id="merge-into" value={into} onChange={(e) => setInto(e.target.value)}>
+                      <option value="">{intl.formatMessage({ id: 'career.map.mergePick' })}</option>
+                      {nodes.filter((n) => n.competency.id !== sel.competency.id).map((n) => <option key={n.competency.id} value={n.competency.id}>{name(n)}</option>)}
+                    </select>
+                    <button className="btn sm" disabled={!into || merge.isPending}><FormattedMessage id="career.map.merge" /></button>
+                  </div>
+                </form>
+              )}
             </div>
           ) : <p className="muted map-panel"><FormattedMessage id="career.map.pickHint" /></p>}
 

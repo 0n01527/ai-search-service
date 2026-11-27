@@ -673,5 +673,22 @@
   "career.trends.role": "“{role}” 공고에서 자주 나오는 역량",
   "career.trends.count": "{n}/{total}곳",
   "career.trends.empty": "공고를 넣으면 자주 나오는 역량을 셉니다.",
-  "nav.more": "메뉴 더 보기"
+  "nav.more": "메뉴 더 보기",
+  "nav.essay": "자소서 도우미",
+  "career.essay.title": "자소서 도우미",
+  "career.essay.lead": "문항을 넣으면 어울리는 내 경험 카드 3장을 골라 주고, 초안의 글자 수·STAR·직무 연결을 점검해요. 글은 직접 씁니다. 초안은 이 브라우저에만 저장돼요.",
+  "career.essay.posting": "지원할 공고 (선택)",
+  "career.essay.question": "문항",
+  "career.essay.questionHint": "예: 협업 과정에서 갈등을 해결한 경험을 쓰세요",
+  "career.essay.limit": "글자 수 제한 (공백 포함)",
+  "career.essay.draft": "내 초안",
+  "career.essay.count": "{n} / {limit}자",
+  "career.essay.run": "카드 고르고 점검",
+  "career.essay.cards": "어울리는 경험 카드",
+  "career.essay.cardsHint": "문항을 넣고 점검을 누르면 보여요.",
+  "career.essay.forPosting": "공고 필수 역량",
+  "career.map.mergeLabel": "같은 역량이면 합치기",
+  "career.map.mergePick": "합칠 역량 고르기",
+  "career.map.merge": "합치기",
+  "career.map.merged": "합쳤어요. 공고 요구와 경험 카드가 한 역량을 가리켜요."
 }

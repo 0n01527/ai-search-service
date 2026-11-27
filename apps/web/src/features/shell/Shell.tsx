@@ -1,7 +1,7 @@
 import { NavLink, Outlet, Navigate, useNavigate } from 'react-router';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useAuthActions, useMe } from '../auth/session';
-import { BrandMark, IconBoard, IconCard, IconLibrary, IconLogout, IconMap, IconPlus, IconPosting, IconSearch, IconSettings, IconUniverse } from '../../ui/icons';
+import { BrandMark, IconBoard, IconCard, IconLibrary, IconLogout, IconMap, IconPen, IconPlus, IconPosting, IconSearch, IconSettings, IconUniverse } from '../../ui/icons';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { IngestProvider } from '../ingest/IngestProvider';
@@ -12,6 +12,7 @@ const NAV = [
   { to: '/', id: 'nav.home', Icon: IconSearch, end: true },
   { to: '/postings', id: 'nav.postings', Icon: IconPosting },
   { to: '/experiences', id: 'nav.experiences', Icon: IconCard },
+  { to: '/essay', id: 'nav.essay', Icon: IconPen },
   { to: '/board', id: 'nav.board', Icon: IconBoard },
   { to: '/map', id: 'nav.map', Icon: IconMap },
   { to: '/library', id: 'nav.library', Icon: IconLibrary },

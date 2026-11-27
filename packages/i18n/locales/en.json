@@ -673,5 +673,22 @@
   "career.trends.role": "Most requested in “{role}” postings",
   "career.trends.count": "{n}/{total}",
   "career.trends.empty": "Add postings to see which skills come up most.",
-  "nav.more": "More"
+  "nav.more": "More",
+  "nav.essay": "Essay helper",
+  "career.essay.title": "Essay helper",
+  "career.essay.lead": "Enter a question to see the three experience cards that fit it, and check your draft's length, STAR structure and link to the role. You write the text yourself. Drafts stay in this browser.",
+  "career.essay.posting": "Posting (optional)",
+  "career.essay.question": "Question",
+  "career.essay.questionHint": "e.g. Describe a time you resolved a conflict in a team",
+  "career.essay.limit": "Character limit (with spaces)",
+  "career.essay.draft": "My draft",
+  "career.essay.count": "{n} / {limit}",
+  "career.essay.run": "Find cards and check",
+  "career.essay.cards": "Cards that fit",
+  "career.essay.cardsHint": "Enter a question and check to see them.",
+  "career.essay.forPosting": "Required by posting",
+  "career.map.mergeLabel": "Same skill? Merge into",
+  "career.map.mergePick": "Pick a skill",
+  "career.map.merge": "Merge",
+  "career.map.merged": "Merged. Postings and cards now point to one skill."
 }

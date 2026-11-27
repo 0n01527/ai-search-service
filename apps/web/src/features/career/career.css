@@ -171,3 +171,17 @@
 .deadlines li a{display:flex;align-items:center;gap:8px;text-decoration:none;font-size:14px}
 .purpose-switch{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--ink-2)}
 .purpose-switch button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* 자소서 도우미 */
+.essay-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:18px;align-items:start}
+.essay-form{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r-m);padding:16px 18px}
+.limit-field input{max-width:140px}
+.essay-form .count{align-self:flex-end;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.essay-form .count.over{color:var(--warn);font-weight:700}
+.essay-cards{margin:0;padding-left:18px;display:grid;gap:12px}
+.essay-cards p{margin:4px 0 0;font-size:13.5px}
+.essay-cards .tags{margin-top:6px}
+.merge-row{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+.merge-row .row{margin-top:6px;flex-wrap:wrap}
+.merge-row select{border:1px solid var(--line);border-radius:7px;padding:6px 8px;min-height:36px;max-width:100%}
+@media (max-width:900px){.essay-layout{grid-template-columns:1fr}}

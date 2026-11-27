@@ -1,9 +1,9 @@
 /** 취업 준비 API (설계서 8장): 공고 · 경험 카드 · 갭 분석 · 면접 · 지원 현황 · 역량 지도 */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, moveApplication, patchExperience, prepareInterview, roleTrends, setMatch, setPurpose } from '@dmi/core';
+import { analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, mergeCompetencies, moveApplication, patchExperience, prepareInterview, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
 import type { Application, CareerDoc, Experience, GapView, InterviewQuestion, Item, ItemId, Match, Posting, Requirement, User } from '@dmi/core';
-import { answerQuestionBody, applicationBody, createExperienceBody, experienceBody, matchBody, patchPostingBody, patchRequirementBody, purposeBody } from '@dmi/api-contract';
+import { answerQuestionBody, applicationBody, createExperienceBody, essayBody, experienceBody, matchBody, mergeBody, patchPostingBody, patchRequirementBody, purposeBody } from '@dmi/api-contract';
 import type { ApplicationDto, CareerDocDto, ExperienceDto, GapDto, MatchDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
 import type { AppEnv } from '../env';
 import type { Deps } from '../deps';
@@ -184,6 +184,20 @@ export const careerRoutes = new Hono<AppEnv>()
   .get('/career/competencies', async (c) => {
     const list = await ensureCompetencies(deps(c), me(c).id);
     return c.json({ competencies: list.map(({ userId: _u, ...x }) => x) });
+  })
+  .post('/career/competencies/:id/merge', async (c) => {
+    const b = await body(c, mergeBody);
+    if (!b.ok) return b.res;
+    const r = await mergeCompetencies(deps(c), me(c), c.req.param('id'), b.data.into);
+    return r.ok ? c.json({ competencies: r.value.map(({ userId: _u, ...x }) => x) }) : fail(c, r.error);
+  })
+
+  // ---------- 자소서 도우미 (글은 내가 쓴다: 카드 추천과 점검만) ----------
+  .post('/career/essay', async (c) => {
+    const b = await body(c, essayBody);
+    if (!b.ok) return b.res;
+    const r = await suggestForEssay(deps(c), me(c), { ...b.data, postingId: b.data.postingId ? asItemId(b.data.postingId) : undefined });
+    return c.json(r);
   })
   .get('/career/map', async (c) => {
     const q = c.req.query('posting');

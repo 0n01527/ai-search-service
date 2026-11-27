@@ -156,3 +156,26 @@ describe('면접 · 지원 현황 · 역량 지도', () => {
     expect(await screen.findByRole('link', { name: '데이터베이스 팀 프로젝트 결과 보고서' })).toBeInTheDocument();
   });
 });
+
+describe('자소서 도우미 · 역량 합치기', () => {
+  it('문항을 넣고 점검하면 어울리는 카드와 글자 수 점검이 나온다', async () => {
+    const { api } = await seeded();
+    render(<App container={tc(api)} memory={['/essay?posting=it_1']} locale="ko" />);
+    await userEvent.type(await screen.findByLabelText('문항'), 'SQL로 문제를 해결한 경험');
+    await userEvent.clear(screen.getByLabelText('글자 수 제한 (공백 포함)'));
+    await userEvent.type(screen.getByLabelText('글자 수 제한 (공백 포함)'), '100');
+    await userEvent.type(screen.getByLabelText('내 초안'), '저는 MySQL로 조회 시간을 줄였습니다.');
+    await userEvent.click(screen.getByRole('button', { name: '카드 고르고 점검' }));
+    expect(await screen.findByRole('link', { name: '데이터베이스 팀 프로젝트 결과 보고서' })).toBeInTheDocument();
+    const fb = screen.getByRole('list', { name: '점검 결과' });
+    expect(within(fb).getByText(/제한 100자의 70%/u)).toBeInTheDocument();
+  });
+  it('역량 지도에서 직무 역량을 다른 역량과 합친다', async () => {
+    const { api } = await seeded();
+    render(<App container={tc(api)} memory={['/map']} locale="ko" />);
+    await userEvent.click(await screen.findByRole('button', { name: /Git/u }));
+    await userEvent.selectOptions(await screen.findByLabelText('같은 역량이면 합치기'), screen.getByRole('option', { name: 'Java·Spring' }));
+    await userEvent.click(screen.getByRole('button', { name: '합치기' }));
+    expect(await screen.findByText(/합쳤어요/u)).toBeInTheDocument();
+  });
+});

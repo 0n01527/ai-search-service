@@ -76,3 +76,21 @@ export function reviewAnswerRules(answer: string, o: { locale: Locale; requireme
   if (o.requirement && !o.requirement.toLowerCase().split(/\s+/u).some((w) => w.length > 1 && t.toLowerCase().includes(w))) out.push(fill(L.link, { req: o.requirement.slice(0, 40) }));
   return out.length ? out : [L.good];
 }
+
+const ESSAY = {
+  ko: { under: '{n}자예요. 제한 {limit}자의 70%({min}자)는 채워 주세요.', over: '{n}자로 제한 {limit}자를 넘었어요. {cut}자를 줄이세요.', ok: '{n}자 / {limit}자' },
+  en: { under: '{n} characters. Fill at least 70% of the {limit} limit ({min}).', over: '{n} characters, over the {limit} limit. Cut {cut}.', ok: '{n} / {limit} characters' },
+};
+/** 자소서 문항 점검 (JR-09): 글자 수(공백 포함, 채용 사이트 기준)와 STAR·직무 연결. 글을 대신 쓰지 않는다 */
+export function reviewEssayRules(text: string, o: { locale: Locale; limit: number; question?: string }): string[] {
+  const L = ESSAY[o.locale === 'en' ? 'en' : 'ko'];
+  const F = FB[o.locale === 'en' ? 'en' : 'ko'];
+  const n = [...text].length;
+  const limit = Math.max(1, Math.round(o.limit));
+  const len = n > limit ? fill(L.over, { n: String(n), limit: String(limit), cut: String(n - limit) })
+    : n < limit * 0.7 ? fill(L.under, { n: String(n), limit: String(limit), min: String(Math.ceil(limit * 0.7)) })
+    : fill(L.ok, { n: String(n), limit: String(limit) });
+  // 길이는 위에서 따로 본다: 면접 답 길이 기준(1분)은 빼고 STAR·"저는"·숫자만
+  const rest = reviewAnswerRules(text, { locale: o.locale, requirement: o.question }).filter((x) => x !== F.short && x !== F.long);
+  return [len, ...rest];
+}

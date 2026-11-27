@@ -4,7 +4,7 @@
  */
 import type { ChunkId, ItemId, Job, JobId, Locale, User, UserId } from '../domain/types';
 import { asJobId } from '../domain/types';
-import { utcDay } from '../domain/util';
+import { cosine, utcDay } from '../domain/util';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import type { Clock, IdGenerator } from '../ports/system';
@@ -15,7 +15,7 @@ import { ALL_SEEDS, JOB_SEEDS, tagCompetencies } from './competencies';
 import { experienceText, extractExperienceRules } from './experience';
 import { competencyOfText, enforceEvidence, gapFingerprint, judgeRules, nextStepsRules, pickCandidates, readiness } from './gap';
 import type { Readiness } from './gap';
-import { interviewQuestionsRules, reviewAnswerRules } from './interview';
+import { interviewQuestionsRules, reviewAnswerRules, reviewEssayRules } from './interview';
 import { dDay, moveStage } from './board';
 import { guessPurpose, parsePostingRules } from './posting';
 import { buildExperiencePrompt, buildGapPrompt, buildInterviewPrompt, buildPostingPrompt, labels, parseExperienceOutput, parseGapOutput, parseInterviewOutput, parsePostingOutput } from './prompts';
@@ -437,6 +437,46 @@ export async function roleTrends(d: CareerDeps, user: User, role?: string): Prom
   const count = new Map<string, Set<string>>();
   for (const q of reqs) if (q.competencyId && ids.has(q.postingId)) (count.get(q.competencyId) ?? count.set(q.competencyId, new Set()).get(q.competencyId)!).add(q.postingId);
   return [...count].map(([competencyId, ps]) => ({ competencyId, name: name.get(competencyId) ?? competencyId, count: ps.size, postings: ids.size })).sort((a, b) => b.count - a.count);
+}
+
+// ---------- 역량 사전 관리 (JR-11) ----------
+/** 같은 역량이 두 이름으로 생겼을 때 합치기: 요구 항목·경험 카드가 into를 가리키게 된다. 기본 사전(직업기초능력)은 지우지 않는다 */
+export async function mergeCompetencies(d: CareerDeps, user: User, from: string, into: string): Promise<Result<Competency[]>> {
+  if (from === into) return err('VALIDATION', { field: 'into' });
+  const list = await ensureCompetencies(d, user.id);
+  const a = list.find((c) => c.id === from), b = list.find((c) => c.id === into);
+  if (!a || !b) return err('not_found');
+  if (a.kind === 'common') return err('VALIDATION', { field: 'from' });
+  await d.career.mergeCompetency(user.id, from, into);
+  if (!b.aliases.includes(a.name)) await d.career.upsertCompetency({ ...b, aliases: [...b.aliases, a.name].slice(0, 20) });
+  return ok(await d.career.listCompetencies(user.id));
+}
+
+// ---------- 자소서 도우미 (JR-09) ----------
+export interface EssaySuggestion { experience: Pick<Experience, 'id' | 'title' | 'star'>; score: number; competencyIds: string[]; forPosting: boolean }
+/**
+ * 문항에 어울리는 내 경험 카드 3장: 의미(임베딩) + 문항 속 역량 단어 + (공고를 고르면) 그 공고의 필수 역량.
+ * 글은 내가 쓴다. 여기서는 고를 카드와 점검만 준다 (LLM 0번).
+ */
+export async function suggestForEssay(d: CareerDeps, user: User, a: { question: string; postingId?: ItemId; limit?: number; draft?: string }): Promise<{ suggestions: EssaySuggestion[]; feedback: string[] }> {
+  const exps = await d.career.listExperiences(user.id);
+  const q = a.question.trim().slice(0, 1000);
+  const want = new Set(tagCompetencies(q));
+  const must = new Set<string>();
+  if (a.postingId) for (const r of await d.career.listRequirements(user.id, a.postingId)) if (r.kind === 'must' && r.competencyId) must.add(r.competencyId);
+  let sims: number[] = exps.map(() => 0);
+  if (q && exps.length) {
+    const [qv] = (await d.embedder.embed([q], 'query')).vectors;
+    const ev = (await d.embedder.embed(exps.map((e) => experienceText(e)), 'document')).vectors;
+    sims = ev.map((v) => (qv ? cosine(qv, v) : 0));
+  }
+  const scored = exps.map((e, i) => {
+    const hit = e.competencyIds.filter((c) => want.has(c));
+    const forPosting = e.competencyIds.some((c) => must.has(c));
+    return { experience: { id: e.id, title: e.title, star: e.star }, score: sims[i]! + 0.15 * hit.length + (forPosting ? 0.1 : 0), competencyIds: [...new Set([...hit, ...e.competencyIds.filter((c) => must.has(c))])], forPosting };
+  }).sort((x, y) => y.score - x.score).slice(0, 3);
+  const feedback = a.draft?.trim() ? reviewEssayRules(a.draft, { locale: user.locale, limit: a.limit ?? 700, question: q }) : [];
+  return { suggestions: scored, feedback };
 }
 
 export { JOB_SEEDS };

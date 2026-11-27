@@ -20,6 +20,9 @@ export const experienceBody = z.object({
   skills: z.array(short(40).min(1)).max(20), competencyIds: z.array(z.string().max(80)).max(10),
 }).partial();
 export const createExperienceBody = experienceBody.required({ title: true });
+export const essayBody = z.object({ question: z.string().trim().min(1).max(1000), postingId: z.string().max(200).optional(), limit: z.number().int().min(50).max(5000).default(700), draft: z.string().max(10_000).optional() });
+export const mergeBody = z.object({ into: z.string().min(1).max(80) });
+export type EssayBody = z.input<typeof essayBody>;
 
 export type StageDto = z.infer<typeof stage>;
 export type VerdictDto = z.infer<typeof verdict>;
@@ -46,4 +49,5 @@ export interface ExperienceDto {
 export interface QuestionDto { id: string; postingId: string; ord: number; text: string; kind: 'job' | 'experience' | 'attitude'; source: { requirementId?: string; experienceId?: string }; answer: string; feedback: string[]; by: DecidedByDto; updatedAt: number }
 export interface InterviewDto { questions: QuestionDto[]; refining: boolean }
 export interface MapNodeDto { competency: CompetencyDto; experiences: { id: string; title: string }[]; required: 'must' | 'pref' | null; demand: number }
+export interface EssayDto { suggestions: { experience: { id: string; title: string; star: { s: string; t: string; a: string; r: string } }; score: number; competencyIds: string[]; forPosting: boolean }[]; feedback: string[] }
 export interface TrendDto { competencyId: string; name: string; count: number; postings: number }
