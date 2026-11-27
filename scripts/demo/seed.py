@@ -60,7 +60,7 @@ def wait_ready(pg, n, timeout):
         if len(got) >= n and not busy:
             return got
         pg.wait_for_timeout(3000)
-    raise SystemExit('정리가 늦어요. 설정 → 대기열을 보세요 (docs/operations.md 5절)')
+    raise SystemExit('정리가 늦어요. 설정 → 대기열을 보세요 (docs/operations.md 문제 해결)')
 
 with sync_playwright() as p:
     b = p.chromium.launch()

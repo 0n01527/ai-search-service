@@ -3,7 +3,7 @@
   1 로그인 → 2 드롭(PDF·DOCX)과 정리 → 3 검색·근거·상세 편집 → 4 질문에 답(근거 표시)
   → 5 취업 준비: 공고·경험 넣기 → 갭 분석(원문 근거·내 판정) → 면접 질문 → 지원 현황 → 역량 지도
   → 6 지식 우주 → 7 전체 내보내기 zip
-쓰는 법: bash scripts/e2e/stack.sh   (웹 빌드 → 빈 D1 → 소유자 → wrangler dev → 이 스크립트)
+쓰는 법: bash scripts/e2e/stack.sh   (서버 빌드 → 빈 데이터 폴더 → 내 PC판 서버 → 이 스크립트)
        또는 서버가 떠 있으면 python3 scripts/e2e/full.py http://localhost:8787 [스크린샷 폴더]
 """
 import io, json, os, sys, time, zipfile

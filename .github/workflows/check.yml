@@ -12,7 +12,7 @@ jobs:
       - name: 비밀값이 커밋되지 않았는지 확인 (NFR-09)
         run: "! git ls-files | grep -E '(^|/)(\\.env|\\.dev\\.vars)$'"
   e2e:
-    # 전체 E2E (Day 57): 진짜 Worker(wrangler dev, 로컬 D1·KV) + 빌드한 웹, 6 시나리오 × 3크기 × ko·en
+    # 전체 E2E: 내 PC판 서버(Node + SQLite, 가짜 LLM) + 빌드한 웹, 취업 흐름 포함 × 3크기 × ko·en
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
