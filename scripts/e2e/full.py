@@ -1,7 +1,8 @@
-"""Day 57: 전체 E2E — 진짜 Worker(`wrangler dev --env local`) + 로컬 D1·KV, AI는 로컬 가짜(fake LLM, hash 임베딩).
-핵심 시나리오 6개 × 화면 3크기 × 언어 2개:
-  1 초대 가입 → 2 드롭(PDF·DOCX)과 AI 정리(Cron 실행) → 3 검색·근거·상세 편집 → 4 질문에 답(근거 표시)
-  → 5 지식 우주 → 6 공유 링크를 로그인 없는 다른 브라우저에서 열기 + 전체 내보내기 zip
+"""전체 E2E — 내 PC판 서버(Node + SQLite, Docker 안과 같은 코드), AI는 가짜(규칙 LLM, 해시 임베딩).
+핵심 시나리오 × 화면 3크기 × 언어 2개:
+  1 로그인 → 2 드롭(PDF·DOCX)과 정리 → 3 검색·근거·상세 편집 → 4 질문에 답(근거 표시)
+  → 5 취업 준비: 공고·경험 넣기 → 갭 분석(원문 근거·내 판정) → 면접 질문 → 지원 현황 → 역량 지도
+  → 6 지식 우주 → 7 전체 내보내기 zip
 쓰는 법: bash scripts/e2e/stack.sh   (웹 빌드 → 빈 D1 → 소유자 → wrangler dev → 이 스크립트)
        또는 서버가 떠 있으면 python3 scripts/e2e/full.py http://localhost:8787 [스크린샷 폴더]
 """
@@ -12,6 +13,7 @@ base = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8787'  # localhos
 out = sys.argv[2] if len(sys.argv) > 2 else '/tmp/shots/full'
 only = os.environ.get('E2E_ONLY')  # 예: 1440-ko
 fx = 'packages/extractors/test/fixtures'
+career = 'scripts/demo/data/career'
 os.makedirs(out, exist_ok=True)
 errors, report = [], {}
 H = {'x-dmi-csrf': '1'}
@@ -117,7 +119,51 @@ with sync_playwright() as p:
                 report[f'answer-{tag}'] = pg.inner_text('.answer')[:60].replace('\n', ' ')
                 assert pg.locator('.answer .cite, .answer .src').count() > 0, '답에 근거 번호가 없다'
                 pg.screenshot(path=f'{out}/answer-{tag}.png')
-                # 5. 지식 우주
+                # 5. 취업 준비 (설계서 6장): 넣는 화면이 용도를 정한다
+                step = 'career'
+                nav(pg, '/postings')
+                pg.wait_for_selector('[data-testid=posting-file]', state='attached')
+                pg.set_input_files('[data-testid=posting-file]', [f'{career}/공고-호서테크-백엔드.txt'])
+                pg.wait_for_selector('.posting-row', timeout=30000)
+                nav(pg, '/experiences')
+                pg.wait_for_selector('[data-testid=experience-file]', state='attached')
+                pg.set_input_files('[data-testid=experience-file]', [f'{career}/경험-DB-팀프로젝트.md'])
+                pg.wait_for_selector('.exp-card', timeout=30000)
+                t0 = time.time()
+                while time.time() - t0 < 30:
+                    xs = pg.request.get(f'{base}/api/career/experiences').json()['experiences']
+                    if xs and xs[0]['star']['r']: break
+                    pg.wait_for_timeout(1000)
+                report[f'career-exp-{tag}'] = xs[0]['title']
+                nav(pg, '/postings')
+                pg.locator('.posting-row').first.click()
+                pg.wait_for_selector('.gap-row', timeout=15000)
+                rows = pg.locator('.gap-row')
+                report[f'career-gap-{tag}'] = {'rows': rows.count(), 'met': pg.locator('.gap-row.v-met').count()}
+                assert pg.locator('.gap-row.v-met').count() >= 2, '경험이 있는데 충족 판정이 없다'
+                assert pg.locator('.quote mark').count() == rows.count(), '요구 항목마다 원문 근거가 있어야 한다'
+                # 우대 항목 하나를 내가 "부분"으로
+                pref = pg.locator('.gap-row:has(.kind-pref)').first
+                pref.locator('select').first.select_option('partial')
+                pref.locator('.by-me').wait_for(timeout=10000)
+                pg.screenshot(path=f'{out}/gap-{tag}.png', full_page=True)
+                pg.locator('.posting-actions a.primary').click()
+                pg.wait_for_selector('.question textarea', timeout=15000)
+                pg.locator('.question textarea').first.fill('저는 MySQL 스키마를 설계했고 조회 시간을 3초에서 0.4초로 줄였습니다.' if ko else 'I designed the MySQL schema and cut query time from 3s to 0.4s.')
+                pg.locator('.question button.btn').first.click()
+                pg.wait_for_selector('.feedback li', timeout=10000)
+                nav(pg, '/board')
+                pg.wait_for_selector('.board-card', timeout=15000)
+                pg.locator('.board-card button').nth(1).click()
+                pg.wait_for_function("() => document.querySelectorAll('.column')[1].querySelector('.board-card')", timeout=10000)
+                nav(pg, '/map')
+                pg.wait_for_selector('.node', timeout=15000)
+                pg.select_option('#map-posting', index=1)
+                pg.wait_for_selector('.node.req-must', timeout=15000)
+                pg.locator('.node.have').first.click()
+                pg.wait_for_selector('.map-panel a', timeout=10000)
+                pg.screenshot(path=f'{out}/map-{tag}.png', full_page=True)
+                # 6. 지식 우주
                 step = 'universe'
                 nav(pg, '/universe')
                 pg.wait_for_selector('.universe[data-renderer]:not([data-renderer=loading])', timeout=30000)
@@ -125,7 +171,7 @@ with sync_playwright() as p:
                 pg.wait_for_timeout(1000)
                 report[f'renderer-{tag}'] = pg.get_attribute('.universe', 'data-renderer')
                 pg.screenshot(path=f'{out}/universe-{tag}.png')
-                # 6b. 전체 내보내기: zip 안 파일 = 올린 두 개 + manifest
+                # 7. 전체 내보내기: zip 안에 올린 두 개 + manifest
                 step = 'export'
                 go(pg, '/settings')
                 with pg.expect_download(timeout=30000) as dl:

@@ -672,5 +672,6 @@
   "career.trends.all": "Most requested in your saved postings",
   "career.trends.role": "Most requested in “{role}” postings",
   "career.trends.count": "{n}/{total}",
-  "career.trends.empty": "Add postings to see which skills come up most."
+  "career.trends.empty": "Add postings to see which skills come up most.",
+  "nav.more": "More"
 }

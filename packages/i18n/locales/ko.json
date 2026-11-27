@@ -672,5 +672,6 @@
   "career.trends.all": "넣은 공고들에서 자주 나오는 역량",
   "career.trends.role": "“{role}” 공고에서 자주 나오는 역량",
   "career.trends.count": "{n}/{total}곳",
-  "career.trends.empty": "공고를 넣으면 자주 나오는 역량을 셉니다."
+  "career.trends.empty": "공고를 넣으면 자주 나오는 역량을 셉니다.",
+  "nav.more": "메뉴 더 보기"
 }

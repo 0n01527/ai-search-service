@@ -153,6 +153,6 @@ describe('면접 · 지원 현황 · 역량 지도', () => {
     await userEvent.selectOptions(await screen.findByLabelText('공고와 비교'), await screen.findByRole('option', { name: /호서테크/u }));
     expect(await screen.findByRole('heading', { name: '경험이 없는 필수 역량' })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: /SQL/u }));
-    expect(await screen.findByRole('link', { name: 'DB 프로젝트' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '데이터베이스 팀 프로젝트 결과 보고서' })).toBeInTheDocument();
   });
 });

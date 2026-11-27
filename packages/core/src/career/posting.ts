@@ -32,7 +32,7 @@ const HEADERS: [Section, RegExp][] = [
   ['must', /(자격\s*요건|지원\s*자격|필수\s*(요건|사항|역량)?|필요\s*역량|requirements|qualifications|must have|who we are looking for)/iu],
   ['duties', /(주요\s*업무|담당\s*업무|업무\s*내용|하는\s*일|직무\s*내용|responsibilities|what you.ll do|role description)/iu],
   ['stages', /(전형\s*절차|채용\s*절차|전형\s*방법|채용\s*과정|hiring process|selection process)/iu],
-  ['other', /(근무\s*조건|근무\s*환경|복리\s*후생|혜택|접수\s*(기간|방법)|제출\s*서류|문의|benefits|how to apply)/iu],
+  ['other', /(근무\s*조건|근무\s*환경|근무지|복리\s*후생|혜택|접수\s*(기간|방법)|마감\s*일?|제출\s*서류|문의|benefits|how to apply|deadline)/iu],
 ];
 const BULLET = /^\s*(?:[-–•·*▪▫○●◦✓✔■□◆◇▶▷►→]|\d{1,2}[.)]|[가-하][.)]|\(\d{1,2}\))\s*/u;
 
@@ -80,6 +80,8 @@ function clean(line: string): string {
 export function parsePostingRules(chunks: Pick<Chunk, 'id' | 'text'>[], o: { title: string; today: string }): ParsedPosting {
   const lines = toLines(chunks);
   const all = lines.map((l) => l.text).join('\n');
+  // 아래 반복이 머리글 줄의 글자를 바꾸므로 먼저 본다
+  const deadlineLines = lines.filter((l) => /(마감|접수|지원\s*기간|모집\s*기간|까지|~|deadline|apply by|closing)/iu.test(l.text)).map((l) => l.text).join('\n');
   let sec: Section = null;
   const requirements: ParsedRequirement[] = [];
   const duties: string[] = [];
@@ -99,7 +101,7 @@ export function parsePostingRules(chunks: Pick<Chunk, 'id' | 'text'>[], o: { tit
       // 한 줄에 "SQL, Python 가능자"처럼 여러 개면 그대로 한 항목 (원문 문장 단위)
       requirements.push({ text, kind: sec, chunkId: l.chunkId, quote: l.text });
     } else if (sec === 'duties' && duties.length < 3) duties.push(text);
-    else if (sec === 'stages') stages.push(...text.split(/\s*(?:→|->|>|›|»|⇒|→)\s*/u).map((s) => s.trim()).filter((s) => s.length > 1));
+    else if (sec === 'stages' && !findDates(text, o.today).length) stages.push(...text.split(/\s*(?:→|->|>|›|»|⇒|→)\s*/u).map((s) => s.trim()).filter((s) => s.length > 1));
   }
   // 머리글이 없는 공고: "~가능자", "~우대" 같은 줄을 모은다
   if (!requirements.length) {
@@ -110,12 +112,21 @@ export function parsePostingRules(chunks: Pick<Chunk, 'id' | 'text'>[], o: { tit
       else if (/(가능자|경험자|이상|필수|보유자|능숙|experience with|proficient|required)/iu.test(text)) requirements.push({ text, kind: 'must', chunkId: l.chunkId, quote: l.text });
     }
   }
-  const deadlineLines = lines.filter((l) => /(마감|접수|지원\s*기간|모집\s*기간|까지|~|deadline|apply by|closing)/iu.test(l.text)).map((l) => l.text).join('\n');
   const dates = findDates(deadlineLines, o.today).sort();
+  // 첫 줄(제목): "누리소프트 프론트엔드 개발자 (신입) 모집"처럼 회사·직무가 같이 있는 경우가 많다
+  const head = (lines[0]?.text ?? '').replace(/^#+\s*/u, '').trim();
   const company = all.match(/(?:회사명|기업명|company)\s*[:：]\s*([^\n,]{2,40})/iu)?.[1]?.trim()
+    ?? all.match(/([가-힣A-Za-z0-9&]{2,30})\s*(?:\(주\)|㈜)/u)?.[1]?.trim()
     ?? all.match(/(?:\(주\)|㈜|주식회사)\s*([가-힣A-Za-z0-9&]{2,30})/u)?.[1]?.trim()
-    ?? all.match(/([가-힣A-Za-z0-9&]{2,30})\s*(?:\(주\)|㈜)/u)?.[1]?.trim() ?? '';
-  const role = all.match(/(?:모집\s*(?:부문|분야|직무)|채용\s*(?:부문|분야|직무)|직무|포지션|position|role)\s*[:：]\s*([^\n]{2,60})/iu)?.[1]?.trim() ?? o.title.slice(0, 60);
+    ?? (/(채용|모집|공고|recruit|hiring)/iu.test(head) ? head.split(/\s+/u)[0]?.replace(/[^가-힣A-Za-z0-9&]/gu, '') : undefined)
+    ?? '';
+  const fromHead = head
+    .replace(/\(주\)|㈜|주식회사/gu, ' ').replace(company ? new RegExp(company.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'u') : /$^/u, ' ')
+    .replace(/\b20\d{2}(년|학년도)?\b/gu, ' ').replace(/\([^)]*\)/gu, ' ')
+    .replace(/(채용\s*공고|채용|모집|공고|상반기|하반기|recruit(ment)?|hiring)/giu, ' ')
+    .replace(/\s+/gu, ' ').trim();
+  const role = all.match(/(?:모집\s*(?:부문|분야|직무)|채용\s*(?:부문|분야|직무)|직무|포지션|position|role)\s*[:：]\s*([^\n]{2,60})/iu)?.[1]?.trim()
+    ?? (fromHead.length >= 2 && fromHead.length <= 40 ? fromHead : o.title.replace(/\.[a-z0-9]{2,5}$/iu, '').slice(0, 60));
   const employment = [...new Set((all.match(/(정규직|계약직|인턴|신입|경력|full[- ]time|intern(?:ship)?|contract)/giu) ?? []).map((s) => s.toLowerCase()))].slice(0, 3).join(' · ');
   return {
     company, role, employment,

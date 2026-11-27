@@ -63,7 +63,12 @@ export function Shell() {
       <main>
         <div className="mobile-top">
           <div className="row"><BrandMark /><b><FormattedMessage id="app.name" /></b></div>
-          <button className="btn ghost" onClick={doLogout} title={label('shell.logout')}><IconLogout /><span className="sr"><FormattedMessage id="shell.logout" /></span></button>
+          <nav className="row mobile-more" aria-label={label('nav.more')}>
+            {NAV.filter((n) => !TABS.includes(n.to)).map(({ to, id, Icon }) => (
+              <NavLink key={to} to={to} className="btn ghost" title={label(id)}><Icon /><span className="sr">{label(id)}</span></NavLink>
+            ))}
+            <button className="btn ghost" onClick={doLogout} title={label('shell.logout')}><IconLogout /><span className="sr"><FormattedMessage id="shell.logout" /></span></button>
+          </nav>
         </div>
         <Outlet />
       </main>

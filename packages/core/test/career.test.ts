@@ -93,7 +93,7 @@ describe('공고 해석 (규칙)', () => {
 });
 
 describe('경험 카드 (규칙)', () => {
-  const e = extractExperienceRules([{ id: asChunkId('e:0'), text: PROJECT }], { title: 'DB 팀 프로젝트' });
+  const e = extractExperienceRules([{ id: asChunkId('e:0'), text: PROJECT }], { title: '데이터베이스 팀 프로젝트 결과 보고서' });
   it('STAR를 원문 문장으로 채우고, 기간·역할·기술·역량을 뽑는다', () => {
     expect(e.star.r).toMatch(/0\.4초/u);
     expect(e.star.a).toMatch(/구현/u);
@@ -129,10 +129,10 @@ describe('준비도와 근거 규칙', () => {
 describe('면접 (규칙)', () => {
   it('질문은 요구·경험에서만, 마지막은 태도 질문 3개', () => {
     const reqs = [{ id: 'r0', userId: U, postingId: asItemId('p'), ord: 0, text: 'SQL', kind: 'must', competencyId: 'sql', chunkId: asChunkId('c'), quote: 'SQL' }] as Requirement[];
-    const e = { id: 'e1', title: 'DB 팀 프로젝트' } as Experience;
+    const e = { id: 'e1', title: '데이터베이스 팀 프로젝트 결과 보고서' } as Experience;
     const qs = interviewQuestionsRules({ reqs, verdicts: new Map([['r0', { verdict: 'met', experienceId: 'e1' }]]), exps: new Map([['e1', e]]), company: '호서테크', role: '백엔드', locale: 'ko' });
     expect(qs[0]).toMatchObject({ kind: 'job', source: { requirementId: 'r0', experienceId: 'e1' } });
-    expect(qs[0]!.text).toContain('DB 팀 프로젝트');
+    expect(qs[0]!.text).toContain('데이터베이스 팀 프로젝트 결과 보고서');
     expect(qs.slice(-3).map((q) => q.kind)).toEqual(['attitude', 'attitude', 'attitude']);
   });
   it('답변 피드백: 짧음·결과 없음을 짚고, STAR가 다 있으면 칭찬 한 줄', () => {
@@ -174,7 +174,7 @@ describe('유스케이스: 공고·경험 → 갭 분석 → 면접 → 보드',
     const d = deps();
     await d.settings.set(`ai_mode:${U}`, 'workers-ai'); // Claude 없음: 규칙만
     await addItem(d, 'post', '호서테크 백엔드 공고', POSTING);
-    await addItem(d, 'proj', 'DB 팀 프로젝트', PROJECT);
+    await addItem(d, 'proj', '데이터베이스 팀 프로젝트 결과 보고서', PROJECT);
     await registerCareerDoc(d, user, asItemId('post'), undefined, POSTING);
     await registerCareerDoc(d, user, asItemId('proj'), undefined, PROJECT);
     await runAll(d);
@@ -198,7 +198,7 @@ describe('유스케이스: 공고·경험 → 갭 분석 → 면접 → 보드',
     const byText = Object.fromEntries(g.value.rows.map((r) => [r.requirement.text, r.match?.verdict]));
     expect(byText['SQL로 데이터를 다룰 수 있는 분']).toBe('met');
     expect(byText['정보처리기사 보유자']).toBe('missing');
-    for (const r of g.value.rows) if (r.match?.verdict === 'met') expect(r.experience?.title).toBe('DB 팀 프로젝트');
+    for (const r of g.value.rows) if (r.match?.verdict === 'met') expect(r.experience?.title).toBe('데이터베이스 팀 프로젝트 결과 보고서');
     expect(g.value.readiness.must.total).toBe(3);
     expect(g.value.nextSteps.length).toBeGreaterThan(0);
     expect(g.value.refining).toBe(false);
@@ -283,7 +283,7 @@ describe('유스케이스: 공고·경험 → 갭 분석 → 면접 → 보드',
     const map = await careerMap(d, user, asItemId('post'));
     const sql = map.find((n) => n.competency.id === 'sql')!;
     expect(sql.required).toBe('must');
-    expect(sql.experiences.map((e) => e.title)).toEqual(['DB 팀 프로젝트']);
+    expect(sql.experiences.map((e) => e.title)).toEqual(['데이터베이스 팀 프로젝트 결과 보고서']);
     expect(map.find((n) => n.competency.id === 'certificate_it')?.experiences).toEqual([]);
     const t = await roleTrends(d, user, '백엔드');
     expect(t[0]).toMatchObject({ postings: 1 });
@@ -291,5 +291,25 @@ describe('유스케이스: 공고·경험 → 갭 분석 → 면접 → 보드',
   });
   it('카드 요약 문장', () => {
     expect(experienceText({ title: 'T', role: 'R', star: { s: 'S', t: '', a: 'A', r: 'X' }, skills: ['SQL'] })).toBe('T / R / S / A / X / SQL');
+  });
+});
+
+describe('규칙 해석: 제목 줄과 STAR 나누기', () => {
+  it('머리글만 있는 마크다운 공고에서도 회사·직무·마감을 찾고, 마감 줄은 전형 절차에 넣지 않는다', () => {
+    const text = ['# 누리소프트 프론트엔드 개발자 (신입) 모집', '## 지원 자격', '- JavaScript와 React로 화면을 만들어 본 경험', '## 채용 절차', '서류 전형 → 과제 전형 → 기술 면접', '마감일: 2026.12.20'].join('\n');
+    const p = parsePostingRules([{ id: asChunkId('n:0'), text }], { title: 'x.md', today: '2026-11-27' });
+    expect(p).toMatchObject({ company: '누리소프트', role: '프론트엔드 개발자', deadline: '2026-12-20', stages: ['서류 전형', '과제 전형', '기술 면접'] });
+  });
+  it('"천안스마트팩토리(주) 데이터 분석 인턴 채용"에서 회사 이름은 (주) 앞', () => {
+    const p = parsePostingRules([{ id: asChunkId('c:0'), text: '천안스마트팩토리(주) 데이터 분석 인턴 채용\n자격요건\n- SQL 기본 문법을 아는 분' }], { title: 'x', today: '2026-11-27' });
+    expect(p.company).toBe('천안스마트팩토리');
+    expect(p.role).toBe('데이터 분석 인턴');
+  });
+  it('문제 → 목표 → "저는" → 결과 순서로 STAR 칸에 넣고, 제목·역할 줄은 빼고 제목으로 쓴다', () => {
+    const text = ['# 학과 축제 주점 주문 웹앱 (2025.05)', '역할: 프론트엔드, 팀장', '축제 주점에서 종이 주문서가 섞여 음식이 늦게 나갔다.', '목표는 주방이 바로 보는 화면이었다.', '저는 React로 주문 화면을 만들었다.', '결과적으로 평균 서빙 시간이 25분에서 11분으로 줄었다.'].join('\n');
+    const e = extractExperienceRules([{ id: asChunkId('f:0'), text }], { title: '파일' });
+    expect(e.title).toBe('학과 축제 주점 주문 웹앱');
+    expect(e.star).toEqual({ s: '축제 주점에서 종이 주문서가 섞여 음식이 늦게 나갔다.', t: '목표는 주방이 바로 보는 화면이었다.', a: '저는 React로 주문 화면을 만들었다.', r: '결과적으로 평균 서빙 시간이 25분에서 11분으로 줄었다.' });
+    expect(e.role).toBe('프론트엔드, 팀장');
   });
 });

@@ -185,3 +185,8 @@ table th.num,table td.num{text-align:right;font-variant-numeric:tabular-nums;whi
 @media (max-width:899px){.settings{grid-template-columns:minmax(0,1fr)}}
 .tabbar .tl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;text-align:center;line-height:1.15;overflow-wrap:anywhere}
 .lib-head,.lib-head .row{flex-wrap:wrap}
+
+/* 모바일 위쪽: 하단 탭에 없는 메뉴(역량 지도·자료함·우주·설정)를 아이콘으로 */
+.mobile-more{gap:0}
+.mobile-more .btn{padding:8px;min-height:40px}
+.mobile-more a[aria-current="page"]{background:var(--ink);color:#fff}

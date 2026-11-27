@@ -1,12 +1,12 @@
-"""Day 59: 시연 자료 넣기 — 이미 만든 시연 회원으로 로그인해서, 사람이 하듯 화면에 파일을 떨어뜨린다.
+"""시연 자료 넣기 — 내 계정으로 로그인해서, 사람이 하듯 화면에 파일을 넣는다.
+취업 준비: 가상의 회사 공고 3개는 공고 화면에서, 가상의 경험 5개는 경험 화면에서 넣어 용도가 바로 정해지게 한다.
 파일 글자 뽑기(PDF·DOCX·HWPX·카톡·메일)는 브라우저에서 하므로(P3) HTTP만으로는 못 넣고 Playwright로 화면을 쓴다.
 사진은 넣지 않는다. 개인 자료도 넣지 않는다 (모두 저장소 안의 예시 파일).
 
 쓰는 법:
-  python3 scripts/demo/seed.py <주소> <이메일> <비밀번호> [--links] [--tick]
-  --links  링크 두 개(위키백과 TCP·UDP)도 넣는다. 배포된 Worker가 그 사이트를 가져올 수 있어야 한다
-  --tick   로컬(wrangler dev --env local)에서 Cron을 직접 돌려 정리를 기다린다
-           배포본은 Cron이 2분마다 돌므로 그냥 기다린다 (최대 10분)
+  python3 scripts/demo/seed.py http://127.0.0.1:8787 <이메일> <비밀번호> [--links]
+  --links  링크 두 개(위키백과 TCP·UDP)도 넣는다. 서버가 그 사이트에 닿을 수 있어야 한다
+정리는 서버 안의 작업 루프가 한다 (몇 초마다). Claude 토큰이 있으면 그 뒤 Claude가 다듬는다.
 같은 회원에 두 번 돌리면 같은 파일은 "이미 있어요"로 건너뛴다 (중복 저장 막기, FR-03).
 """
 import os, sys, time
@@ -33,14 +33,11 @@ FILES = [
     f'{data}/11주차-과제-안내.eml',   # 과제 안내 메일 (가상의 조교)
     f'{data}/스터디-메모-TCP-UDP.md',  # 시험 대비 메모
 ]
+career = os.path.join(data, 'career')
+POSTINGS = sorted(os.path.join(career, f) for f in os.listdir(career) if f.startswith('공고'))
+EXPERIENCES = sorted(os.path.join(career, f) for f in os.listdir(career) if f.startswith('경험'))
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.heic', '.bmp')
-assert not any(f.lower().endswith(IMAGE_EXT) for f in FILES), '시연 자료에 사진은 넣지 않는다'
-
-def run_cron(req):
-    """로컬 Cron 한 번. 정적 파일(SPA 대체)이 GET /__scheduled를 가로채므로 wrangler 로컬 API로 부른다"""
-    host = base.replace('localhost', '127.0.0.1')
-    r = req.post(f'{host}/cdn-cgi/local/explorer/api/local/scheduled?worker=dropmyinfo-local', data={'cron': '*/2 * * * *'})
-    assert r.ok and r.json().get('success'), f'로컬 Cron 실패: {r.status} {r.text()[:200]}'
+assert not any(f.lower().endswith(IMAGE_EXT) for f in FILES + POSTINGS + EXPERIENCES), '시연 자료에 사진은 넣지 않는다'
 
 def items(req):
     return req.get(f'{base}/api/items?limit=100').json()['items']
@@ -57,14 +54,12 @@ def uploaded(pg, n, timeout=240000):
 def wait_ready(pg, n, timeout):
     t0 = time.time()
     while time.time() - t0 < timeout:
-        if '--tick' in flags:
-            run_cron(pg.request)
         got = items(pg.request)
         busy = [i['fileName'] for i in got if i['status'] != 'ready']
         print(f'  {len(got) - len(busy)}/{max(n, len(got))} 정리됨' + (f' (기다리는 중: {", ".join(busy[:3])}…)' if busy else ''), flush=True)
         if len(got) >= n and not busy:
             return got
-        pg.wait_for_timeout(2000 if '--tick' in flags else 15000)
+        pg.wait_for_timeout(3000)
     raise SystemExit('정리가 늦어요. 설정 → 대기열을 보세요 (docs/operations.md 5절)')
 
 with sync_playwright() as p:
@@ -87,9 +82,28 @@ with sync_playwright() as p:
         pg.click('.modal .btn.primary')
         uploaded(pg, len(FILES) + len(links))
     # 이미 있던 파일은 건너뛰므로(중복 저장 막기) 기다릴 개수는 서버에 실제로 닿은 수
-    got = wait_ready(pg, len(items(pg.request)), 180 if '--tick' in flags else 600)
+    for path, testid, files in [('/postings', 'posting-file', POSTINGS), ('/experiences', 'experience-file', EXPERIENCES)]:
+        before = len(items(pg.request))
+        pg.goto(f'{base}{path}')
+        pg.wait_for_selector(f'[data-testid={testid}]', state='attached')
+        print(f'{path}: {len(files)}개를 올립니다')
+        pg.set_input_files(f'[data-testid={testid}]', files)
+        t0 = time.time()
+        while len(items(pg.request)) < before + len(files) and time.time() - t0 < 120:
+            pg.wait_for_timeout(1000)
+    got = wait_ready(pg, len(items(pg.request)), 600)
+    # 취업 준비 해석(규칙)은 작업 루프가 바로 한다
+    t0 = time.time()
+    while time.time() - t0 < 120:
+        ps = pg.request.get(f'{base}/api/career/postings').json()['postings']
+        xs = pg.request.get(f'{base}/api/career/experiences').json()['experiences']
+        if len(ps) >= len(POSTINGS) and len(xs) >= len(EXPERIENCES):
+            break
+        pg.wait_for_timeout(2000)
+    print(f'\n공고 {len(ps)}개: ' + ', '.join(f"{p['posting']['company']} {p['posting']['role']} (준비도 {round(p['readiness']['score'] * 100)}%)" for p in ps))
+    print(f'경험 카드 {len(xs)}장: ' + ', '.join(x['title'] for x in xs))
     print(f'\n시연 자료 {len(got)}개 준비됨:')
     for i in got:
         print(f"  - {i['title'] or i['fileName']}  [{i.get('kind', '')}]")
-    print('\n검색해 볼 것: "UDP 마감", "회의 언제", "WSAStartup", "예산 합계"')
+    print('\n볼 것: 공고 → 호서테크 갭 분석, 면접 준비 / 역량 지도에서 공고 고르기 / 검색 "협업 경험"')
     b.close()
