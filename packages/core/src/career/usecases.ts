@@ -1,0 +1,441 @@
+/**
+ * 취업 준비 유스케이스 (설계서 6·7장). 규칙으로 바로 결과를 만들고(빠르고 비용 0), Claude가 켜져 있으면 작업을 걸어 다듬는다.
+ * 사람이 고친 것(경험 카드 칸, 판정)은 AI가 덮지 않는다.
+ */
+import type { ChunkId, ItemId, Job, JobId, Locale, User, UserId } from '../domain/types';
+import { asJobId } from '../domain/types';
+import { utcDay } from '../domain/util';
+import { err, ok } from '../domain/result';
+import type { Result } from '../domain/result';
+import type { Clock, IdGenerator } from '../ports/system';
+import type { Embedder } from '../ports/ai';
+import type { ChunkRepository, ItemRepository, JobQueue, SettingsStore, UsageLedger } from '../ports/storage';
+import { getAiMode } from '../usecases/classify';
+import { ALL_SEEDS, JOB_SEEDS, tagCompetencies } from './competencies';
+import { experienceText, extractExperienceRules } from './experience';
+import { competencyOfText, enforceEvidence, gapFingerprint, judgeRules, nextStepsRules, pickCandidates, readiness } from './gap';
+import type { Readiness } from './gap';
+import { interviewQuestionsRules, reviewAnswerRules } from './interview';
+import { dDay, moveStage } from './board';
+import { guessPurpose, parsePostingRules } from './posting';
+import { buildExperiencePrompt, buildGapPrompt, buildInterviewPrompt, buildPostingPrompt, labels, parseExperienceOutput, parseGapOutput, parseInterviewOutput, parsePostingOutput } from './prompts';
+import type { CareerRepository } from './ports';
+import type { Application, CareerDoc, Competency, DecidedBy, Experience, InterviewQuestion, Match, Posting, Purpose, Requirement, Stage, StarStory, Verdict } from './types';
+
+export interface CareerDeps {
+  career: CareerRepository;
+  items: ItemRepository;
+  chunks: ChunkRepository;
+  jobs: JobQueue;
+  embedder: Embedder;
+  clock: Clock;
+  ids: IdGenerator;
+  settings: SettingsStore;
+  usage: UsageLedger;
+}
+
+const today = (d: Pick<CareerDeps, 'clock'>) => utcDay(d.clock.now());
+const claudeOn = async (d: CareerDeps, u: UserId) => (await getAiMode(d, u)) === 'auto';
+
+async function enqueue(d: CareerDeps, a: { id: string; userId: UserId; itemId: ItemId | null; kind: Job['kind']; payload?: Record<string, unknown> }) {
+  if (await d.jobs.get(asJobId(a.id))) return;
+  const now = d.clock.now();
+  await d.jobs.enqueue({ id: asJobId(a.id), userId: a.userId, itemId: a.itemId, kind: a.kind, status: 'queued', attempts: 0, runAfter: now, leaseUntil: null, leasedBy: null, payload: a.payload ?? {}, error: null, version: 0, createdAt: now });
+}
+
+// ---------- 역량 사전 ----------
+export async function ensureCompetencies(d: Pick<CareerDeps, 'career'>, u: UserId): Promise<Competency[]> {
+  const have = await d.career.listCompetencies(u);
+  const ids = new Set(have.map((c) => c.id));
+  const add = ALL_SEEDS.filter((s) => !ids.has(s.key)).map((s): Competency => ({ id: s.key, userId: u, name: s.name, nameEn: s.nameEn, kind: s.kind, aliases: s.aliases }));
+  for (const c of add) await d.career.upsertCompetency(c);
+  return add.length ? d.career.listCompetencies(u) : have;
+}
+
+const normName = (s: string) => s.toLowerCase().replace(/[\s·.\-_/]+/gu, '');
+/** 이름(또는 사전 키) → 역량 id. 사전에 없는 기술이면 사용자 사전에 새로 더한다 */
+async function competencyId(d: Pick<CareerDeps, 'career' | 'ids'>, u: UserId, list: Competency[], name: string): Promise<string | null> {
+  const n = normName(name);
+  if (!n) return null;
+  const hit = list.find((c) => c.id === name || normName(c.name) === n || normName(c.nameEn ?? '') === n || c.aliases.some((a) => normName(a) === n));
+  if (hit) return hit.id;
+  const tagged = tagCompetencies(name);
+  if (tagged.length) return tagged[0]!;
+  if (n.length < 2 || name.length > 40) return null;
+  const c: Competency = { id: `job_${d.ids.next()}`, userId: u, name: name.trim(), kind: 'job', aliases: [] };
+  await d.career.upsertCompetency(c);
+  list.push(c);
+  return c.id;
+}
+
+// ---------- 자료 등록 · 해석 ----------
+/** 저장 직후: 용도(공고/경험)를 정하고 해석 작업을 건다. 용도는 주지 않으면 본문으로 추정 */
+export async function registerCareerDoc(d: CareerDeps, user: User, itemId: ItemId, purpose?: Purpose, firstText = ''): Promise<CareerDoc> {
+  const doc: CareerDoc = { itemId, userId: user.id, purpose: purpose ?? guessPurpose(firstText), status: 'pending', by: null, updatedAt: d.clock.now() };
+  await d.career.setDoc(doc);
+  await enqueue(d, { id: `${itemId}:career:0`, userId: user.id, itemId, kind: 'career' });
+  return doc;
+}
+
+/** 용도 바꾸기: 그 자료에서 나온 공고·카드를 지우고 다시 해석 */
+export async function setPurpose(d: CareerDeps, user: User, itemId: ItemId, purpose: Purpose): Promise<Result<CareerDoc>> {
+  const item = await d.items.get(user.id, itemId);
+  if (!item) return err('not_found');
+  await d.career.removeItem(user.id, itemId);
+  const doc: CareerDoc = { itemId, userId: user.id, purpose, status: 'pending', by: null, updatedAt: d.clock.now() };
+  await d.career.setDoc(doc);
+  await enqueue(d, { id: `${itemId}:career:${d.clock.now()}`, userId: user.id, itemId, kind: 'career' });
+  return ok(doc);
+}
+
+/** 작업 루프 몫: 규칙으로 해석해 바로 저장하고, Claude가 켜져 있으면 다듬기 작업을 건다 */
+export async function runCareerJob(d: CareerDeps, job: Job): Promise<'done' | 'deferred' | 'skipped'> {
+  const u = job.userId;
+  const item = job.itemId ? await d.items.get(u, job.itemId) : null;
+  const doc = job.itemId ? await d.career.getDoc(u, job.itemId) : null;
+  if (!item || !doc || item.trashedAt) { await d.jobs.complete(job.id, job.version); return 'skipped'; }
+  // 본문이 아직 다 안 왔다(러너 추출 대기 등): 조금 뒤 다시
+  if (item.status === 'awaiting_extract' || item.status === 'processing' && !(await d.chunks.listByItem(u, item.id)).length) {
+    await d.jobs.defer(job.id, job.version, d.clock.now() + 10_000);
+    return 'deferred';
+  }
+  const chunks = await d.chunks.listByItem(u, item.id);
+  if (doc.purpose === 'posting') await applyPostingRules(d, u, item.id, item.title || item.fileName, chunks);
+  else if (doc.purpose === 'experience') await applyExperienceRules(d, u, item.id, item.title || item.fileName, chunks);
+  await d.career.setDoc({ ...doc, status: 'done', by: 'rules', updatedAt: d.clock.now() });
+  if (doc.purpose !== 'other' && await claudeOn(d, u)) await enqueue(d, { id: `${item.id}:career_ai:${doc.updatedAt}`, userId: u, itemId: item.id, kind: 'career_ai' });
+  await d.jobs.complete(job.id, job.version);
+  return 'done';
+}
+
+async function applyPostingRules(d: CareerDeps, u: UserId, itemId: ItemId, title: string, chunks: { id: ChunkId; text: string }[]) {
+  const p = parsePostingRules(chunks, { title, today: today(d) });
+  const list = await ensureCompetencies(d, u);
+  const reqs: Requirement[] = [];
+  for (const [i, r] of p.requirements.entries()) {
+    const key = competencyOfText(r.text);
+    reqs.push({ id: `${itemId}:r${i}`, userId: u, postingId: itemId, ord: i, text: r.text, kind: r.kind, competencyId: key ? await competencyId(d, u, list, key) : null, chunkId: r.chunkId, quote: r.quote });
+  }
+  await d.career.savePosting({ itemId, userId: u, company: p.company, role: p.role, employment: p.employment, deadline: p.deadline, stages: p.stages, duties: p.duties, updatedAt: d.clock.now() }, reqs);
+  await ensureApplication(d, u, itemId);
+}
+
+async function applyExperienceRules(d: CareerDeps, u: UserId, itemId: ItemId, title: string, chunks: { id: ChunkId; text: string }[]) {
+  const e = extractExperienceRules(chunks, { title });
+  await ensureCompetencies(d, u);
+  await replaceItemCards(d, u, itemId, [{ title: e.title, period: e.period, role: e.role, star: e.star, skills: e.skills, competencyIds: e.competencyKeys, evidence: e.evidence }]);
+}
+
+type CardDraft = Pick<Experience, 'title' | 'period' | 'role' | 'star' | 'skills' | 'competencyIds' | 'evidence'>;
+/** 자료 하나에서 나온 카드 바꾸기: 내가 고친 카드는 그대로 두고, 나머지만 새것으로 */
+async function replaceItemCards(d: CareerDeps, u: UserId, itemId: ItemId, drafts: CardDraft[]) {
+  const all = await d.career.listExperiences(u);
+  const mine = all.filter((e) => e.itemId === itemId);
+  const kept = mine.filter((e) => e.edited.length);
+  for (const e of mine) if (!e.edited.length) await d.career.deleteExperience(u, e.id);
+  const now = d.clock.now();
+  for (const [i, x] of drafts.slice(0, 5).entries()) {
+    if (kept.some((k) => k.title === x.title)) continue;
+    await d.career.saveExperience({ id: `${itemId}:e${d.ids.next()}`, userId: u, itemId, ord: kept.length + i, ...x, edited: [], updatedAt: now });
+  }
+}
+
+async function ensureApplication(d: CareerDeps, u: UserId, postingId: ItemId) {
+  const apps = await d.career.listApplications(u);
+  if (!apps.some((a) => a.postingId === postingId)) await d.career.saveApplication({ postingId, userId: u, stage: 'interested', dates: { interested: today(d) }, memo: '', updatedAt: d.clock.now() });
+}
+
+// ---------- 러너(Claude) 작업 ----------
+export interface CareerTask { system: string; prompt: string; tier: 'fast' | 'smart' }
+
+/** 러너가 빌려 갈 때: 서버가 프롬프트를 만든다 (러너는 claude -p만 부른다) */
+export async function buildCareerTask(d: CareerDeps, job: Job, locale: Locale): Promise<CareerTask | null> {
+  const u = job.userId;
+  if (job.kind === 'career_ai' && job.itemId) {
+    const [item, doc] = await Promise.all([d.items.get(u, job.itemId), d.career.getDoc(u, job.itemId)]);
+    if (!item || !doc) return null;
+    const chunks = await d.chunks.listByItem(u, item.id);
+    const text = chunks.map((c) => c.text).join('\n');
+    const comps = (await ensureCompetencies(d, u)).map((c) => (locale === 'en' ? c.nameEn ?? c.name : c.name));
+    const p = doc.purpose === 'posting'
+      ? buildPostingPrompt({ locale, title: item.title || item.fileName, today: today(d), text, competencies: comps })
+      : buildExperiencePrompt({ locale, title: item.title || item.fileName, text, competencies: comps });
+    return { ...p, tier: 'fast' };
+  }
+  const postingId = String(job.payload.postingId ?? '') as ItemId;
+  if (job.kind === 'career_gap') {
+    const ctx = await gapContext(d, u, postingId);
+    if (!ctx || ctx.fingerprint !== job.payload.fingerprint) return null;
+    const p = buildGapPrompt({ locale, role: ctx.posting.role, cards: ctx.cardLabels.map((c) => ({ label: c.label, text: experienceText(c.x) })), reqs: ctx.reqLabels.map((r) => ({ label: r.label, text: r.x.text, kind: r.x.kind, candidates: ctx.candidates.get(r.x.id) ?? [] })) });
+    return { ...p, tier: 'smart' };
+  }
+  if (job.kind === 'career_interview') {
+    const ctx = await gapContext(d, u, postingId);
+    if (!ctx) return null;
+    const p = buildInterviewPrompt({ locale, company: ctx.posting.company, role: ctx.posting.role, reqs: ctx.reqLabels.map((r) => ({ label: r.label, text: r.x.text })), cards: ctx.cardLabels.map((c) => ({ label: c.label, text: experienceText(c.x) })) });
+    return { ...p, tier: 'smart' };
+  }
+  return null;
+}
+
+/** Claude 결과 반영. 검증에 실패하면 규칙 결과를 그대로 둔다 (false) */
+export async function completeCareerTask(d: CareerDeps, job: Job, text: string, meta: { inputTokens: number; outputTokens: number; model: string; ms: number }): Promise<boolean> {
+  const u = job.userId;
+  await d.usage.record({ userId: u, provider: 'runner', model: meta.model, purpose: 'career', inputTokens: meta.inputTokens, outputTokens: meta.outputTokens, neurons: 0, ms: meta.ms, at: d.clock.now() });
+  if (job.kind === 'career_ai' && job.itemId) {
+    const [item, doc] = await Promise.all([d.items.get(u, job.itemId), d.career.getDoc(u, job.itemId)]);
+    if (!item || !doc) return false;
+    const chunks = await d.chunks.listByItem(u, item.id);
+    const list = await ensureCompetencies(d, u);
+    if (doc.purpose === 'posting') {
+      const p = parsePostingOutput(text, chunks);
+      if (!p || !p.requirements.length) return false;
+      const reqs: Requirement[] = [];
+      for (const [i, r] of p.requirements.entries()) reqs.push({ id: `${item.id}:r${i}`, userId: u, postingId: item.id, ord: i, text: r.text, kind: r.kind, competencyId: (await competencyId(d, u, list, r.competency)) ?? competencyOfText(r.text), chunkId: r.chunkId, quote: r.quote });
+      const old = await d.career.getPosting(u, item.id);
+      await d.career.savePosting({ itemId: item.id, userId: u, company: p.company || old?.company || '', role: p.role || old?.role || '', employment: p.employment || old?.employment || '', deadline: p.deadline ?? old?.deadline ?? null, stages: p.stages.length ? p.stages : old?.stages ?? [], duties: p.duties.length ? p.duties : old?.duties ?? [], updatedAt: d.clock.now() }, reqs);
+    } else {
+      const xs = parseExperienceOutput(text, chunks);
+      if (!xs || !xs.length) return false;
+      const drafts: CardDraft[] = [];
+      for (const x of xs) {
+        const ids: string[] = [];
+        for (const name of [...x.competencies, ...tagCompetencies(experienceText(x))]) { const id = await competencyId(d, u, list, name); if (id && !ids.includes(id)) ids.push(id); }
+        drafts.push({ title: x.title, period: x.period, role: x.role, star: x.star, skills: x.skills, competencyIds: ids.slice(0, 6), evidence: x.evidence });
+      }
+      await replaceItemCards(d, u, item.id, drafts);
+    }
+    await d.career.setDoc({ ...doc, status: 'done', by: 'claude', updatedAt: d.clock.now() });
+    return true;
+  }
+  const postingId = String(job.payload.postingId ?? '') as ItemId;
+  const ctx = await gapContext(d, u, postingId);
+  if (!ctx) return false;
+  if (job.kind === 'career_gap') {
+    if (ctx.fingerprint !== job.payload.fingerprint) return false;
+    const g = parseGapOutput(text);
+    if (!g) return false;
+    const reqBy = new Map(ctx.reqLabels.map((r) => [r.label, r.x]));
+    const expBy = new Map(ctx.cardLabels.map((c) => [c.label, c.x.id]));
+    const valid = new Set(ctx.exps.map((e) => e.id));
+    const keepMine = new Set(ctx.matches.filter((m) => m.by === 'me').map((m) => m.requirementId));
+    const ms: Match[] = [];
+    for (const m of g.matches) {
+      const r = reqBy.get(m.req);
+      if (!r || keepMine.has(r.id)) continue;
+      // 후보 밖 경험을 고르면 버린다 (토큰 아끼려 후보만 보여 줬다)
+      const eid = m.exp ? expBy.get(m.exp) ?? null : null;
+      const allowed = eid && (ctx.candidates.get(r.id) ?? []).includes(m.exp!) ? eid : null;
+      ms.push(enforceEvidence({ requirementId: r.id, userId: u, experienceId: allowed, verdict: m.verdict, reason: m.reason, by: 'claude' as DecidedBy, updatedAt: d.clock.now() }, valid));
+    }
+    if (!ms.length) return false;
+    await d.career.saveMatches(u, ms);
+    await d.career.saveGapMeta({ postingId, userId: u, nextSteps: g.nextSteps.length ? g.nextSteps : ctx.meta?.nextSteps ?? [], by: 'claude', fingerprint: ctx.fingerprint, updatedAt: d.clock.now() });
+    return true;
+  }
+  if (job.kind === 'career_interview') {
+    const qs = parseInterviewOutput(text);
+    if (!qs || qs.length < 3) return false;
+    const reqBy = new Map(ctx.reqLabels.map((r) => [r.label, r.x.id]));
+    const expBy = new Map(ctx.cardLabels.map((c) => [c.label, c.x.id]));
+    const old = await d.career.listQuestions(u, postingId);
+    if (old.some((q) => q.answer.trim())) return false; // 이미 답을 쓰기 시작했으면 질문을 바꾸지 않는다
+    const now = d.clock.now();
+    await d.career.replaceQuestions(u, postingId, qs.map((q, i): InterviewQuestion => ({ id: `${postingId}:q${i}:${now}`, userId: u, postingId, ord: i, text: q.text, kind: q.kind, source: { requirementId: (q.req && reqBy.get(q.req)) || undefined, experienceId: (q.exp && expBy.get(q.exp)) || undefined }, answer: '', feedback: [], by: 'claude', updatedAt: now })));
+    return true;
+  }
+  return false;
+}
+
+// ---------- 갭 분석 ----------
+interface GapCtx {
+  posting: Posting; reqs: Requirement[]; exps: Experience[]; matches: Match[]; meta: Awaited<ReturnType<CareerRepository['getGapMeta']>>;
+  fingerprint: string; reqLabels: { label: string; x: Requirement }[]; cardLabels: { label: string; x: Experience }[];
+  /** 요구 항목 id → 후보 카드 이름표 */
+  candidates: Map<string, string[]>;
+  candidateIds: Map<string, ReturnType<typeof pickCandidates>>;
+}
+async function gapContext(d: CareerDeps, u: UserId, postingId: ItemId): Promise<GapCtx | null> {
+  const posting = await d.career.getPosting(u, postingId);
+  if (!posting) return null;
+  const [reqs, exps, matches, meta] = await Promise.all([d.career.listRequirements(u, postingId), d.career.listExperiences(u), d.career.listMatches(u, postingId), d.career.getGapMeta(u, postingId)]);
+  const sortedReqs = [...reqs].sort((a, b) => a.ord - b.ord);
+  const sortedExps = [...exps].sort((a, b) => a.id.localeCompare(b.id));
+  const fingerprint = gapFingerprint(sortedReqs, sortedExps);
+  const reqLabels = labels(sortedReqs, 'R');
+  const cardLabels = labels(sortedExps, 'E');
+  // 임베딩: 요구 항목과 카드 요약 (컨테이너 안 e5, 비용 0)
+  const texts = [...sortedReqs.map((r) => r.text), ...sortedExps.map((e) => experienceText(e))];
+  const vecs = texts.length ? (await d.embedder.embed(texts, 'document')).vectors : [];
+  const expVecs = new Map(sortedExps.map((e, i) => [e.id, vecs[sortedReqs.length + i]!]));
+  const labelOf = new Map(cardLabels.map((c) => [c.x.id, c.label]));
+  const candidates = new Map<string, string[]>();
+  const candidateIds = new Map<string, ReturnType<typeof pickCandidates>>();
+  sortedReqs.forEach((r, i) => {
+    const cs = pickCandidates(r, vecs[i] ?? null, sortedExps, expVecs);
+    candidateIds.set(r.id, cs);
+    candidates.set(r.id, cs.map((c) => labelOf.get(c.experienceId)!).filter(Boolean));
+  });
+  return { posting, reqs: sortedReqs, exps: sortedExps, matches, meta, fingerprint, reqLabels, cardLabels, candidates, candidateIds };
+}
+
+export interface GapRow { requirement: Requirement; match: Match | null; experience: Pick<Experience, 'id' | 'title'> | null }
+export interface GapView { posting: Posting; rows: GapRow[]; readiness: Readiness; nextSteps: string[]; by: DecidedBy; refining: boolean; dDay: number | null }
+
+/** 갭 분석 보기: 바뀐 게 있으면 규칙으로 바로 다시 계산(내 판정은 유지)하고, Claude가 켜져 있으면 다듬기를 건다 */
+export async function analyzeGap(d: CareerDeps, user: User, postingId: ItemId): Promise<Result<GapView>> {
+  const ctx = await gapContext(d, user.id, postingId);
+  if (!ctx) return err('not_found');
+  const comps = new Map((await ensureCompetencies(d, user.id)).map((c) => [c.id, c]));
+  let { matches, meta } = ctx;
+  if (!meta || meta.fingerprint !== ctx.fingerprint) {
+    const mine = new Map(matches.filter((m) => m.by === 'me' && ctx.reqs.some((r) => r.id === m.requirementId)).map((m) => [m.requirementId, m]));
+    const expMap = new Map(ctx.exps.map((e) => [e.id, e]));
+    const now = d.clock.now();
+    const name = (id: string) => (user.locale === 'en' ? comps.get(id)?.nameEn : undefined) ?? comps.get(id)?.name ?? id;
+    const fresh = ctx.reqs.map((r): Match => mine.get(r.id) ?? { ...judgeRules(r, ctx.candidateIds.get(r.id) ?? [], expMap, name, user.locale), userId: user.id, updatedAt: now });
+    await d.career.saveMatches(user.id, fresh);
+    const verdicts = new Map(fresh.map((m) => [m.requirementId, m.verdict]));
+    const kindOf = (cid: string | null) => {
+      const c = cid ? comps.get(cid) : undefined;
+      if (cid === 'english') return 'english' as const;
+      if (cid === 'certificate_it') return 'cert' as const;
+      return c?.kind === 'common' ? 'common' as const : 'job' as const;
+    };
+    meta = { postingId, userId: user.id, nextSteps: nextStepsRules(ctx.reqs, verdicts, kindOf, user.locale), by: 'rules', fingerprint: ctx.fingerprint, updatedAt: now };
+    await d.career.saveGapMeta(meta);
+    matches = fresh;
+    if (ctx.reqs.length && ctx.exps.length && await claudeOn(d, user.id)) await enqueue(d, { id: `${postingId}:career_gap:${ctx.fingerprint}`, userId: user.id, itemId: postingId, kind: 'career_gap', payload: { postingId, fingerprint: ctx.fingerprint } });
+  }
+  const pending = (await d.jobs.get(asJobId(`${postingId}:career_gap:${ctx.fingerprint}`)));
+  const byReq = new Map(matches.map((m) => [m.requirementId, m]));
+  const expBy = new Map(ctx.exps.map((e) => [e.id, e]));
+  const rows = ctx.reqs.map((r): GapRow => {
+    const m = byReq.get(r.id) ?? null;
+    const e = m?.experienceId ? expBy.get(m.experienceId) : undefined;
+    return { requirement: r, match: m, experience: e ? { id: e.id, title: e.title } : null };
+  });
+  return ok({ posting: ctx.posting, rows, readiness: readiness(ctx.reqs, matches), nextSteps: meta.nextSteps, by: meta.by, refining: !!pending && (pending.status === 'queued' || pending.status === 'leased'), dDay: dDay(ctx.posting.deadline, today(d)) });
+}
+
+/** 내 판정: AI가 다시 덮지 않는다 (by: me). 경험 없이 "충족"은 받지 않는다 */
+export async function setMatch(d: CareerDeps, user: User, requirementId: string, verdict: Verdict, experienceId: string | null): Promise<Result<Match>> {
+  const exps = await d.career.listExperiences(user.id);
+  if (experienceId && !exps.some((e) => e.id === experienceId)) return err('not_found');
+  if (verdict === 'met' && !experienceId) return err('VALIDATION', { field: 'experienceId' });
+  const postingId = requirementId.split(':r')[0] as ItemId;
+  const reqs = await d.career.listRequirements(user.id, postingId);
+  if (!reqs.some((r) => r.id === requirementId)) return err('not_found');
+  const m: Match = { requirementId, userId: user.id, experienceId, verdict, reason: '', by: 'me', updatedAt: d.clock.now() };
+  await d.career.saveMatches(user.id, [m]);
+  return ok(m);
+}
+
+// ---------- 면접 ----------
+export async function prepareInterview(d: CareerDeps, user: User, postingId: ItemId): Promise<Result<{ questions: InterviewQuestion[]; refining: boolean }>> {
+  const have = await d.career.listQuestions(user.id, postingId);
+  const jobId = asJobId(`${postingId}:career_interview:0`);
+  if (have.length) {
+    const j = await d.jobs.get(jobId);
+    return ok({ questions: have, refining: !!j && (j.status === 'queued' || j.status === 'leased') });
+  }
+  const gap = await analyzeGap(d, user, postingId);
+  if (!gap.ok) return gap;
+  const exps = new Map((await d.career.listExperiences(user.id)).map((e) => [e.id, e]));
+  const verdicts = new Map(gap.value.rows.map((r) => [r.requirement.id, { verdict: r.match?.verdict ?? 'missing' as Verdict, experienceId: r.match?.experienceId ?? null }]));
+  const now = d.clock.now();
+  const qs = interviewQuestionsRules({ reqs: gap.value.rows.map((r) => r.requirement), verdicts, exps, company: gap.value.posting.company, role: gap.value.posting.role, locale: user.locale })
+    .map((q, i): InterviewQuestion => ({ id: `${postingId}:q${i}:${now}`, userId: user.id, postingId, ord: i, ...q, answer: '', feedback: [], by: 'rules', updatedAt: now }));
+  await d.career.replaceQuestions(user.id, postingId, qs);
+  let refining = false;
+  if (await claudeOn(d, user.id)) { await enqueue(d, { id: jobId, userId: user.id, itemId: postingId, kind: 'career_interview', payload: { postingId } }); refining = true; }
+  return ok({ questions: qs, refining });
+}
+
+export async function answerQuestion(d: CareerDeps, user: User, postingId: ItemId, questionId: string, answer: string): Promise<Result<InterviewQuestion>> {
+  const qs = await d.career.listQuestions(user.id, postingId);
+  const q = qs.find((x) => x.id === questionId);
+  if (!q) return err('not_found');
+  const req = q.source.requirementId ? (await d.career.listRequirements(user.id, postingId)).find((r) => r.id === q.source.requirementId) : undefined;
+  const next: InterviewQuestion = { ...q, answer: answer.slice(0, 3000), feedback: answer.trim() ? reviewAnswerRules(answer, { locale: user.locale, requirement: req?.text }) : [], updatedAt: d.clock.now() };
+  await d.career.saveQuestion(next);
+  return ok(next);
+}
+
+// ---------- 보드 · 목록 ----------
+export interface PostingCard { posting: Posting; application: Application; readiness: Readiness; dDay: number | null; requirementCount: number }
+export async function listPostingCards(d: CareerDeps, user: User): Promise<PostingCard[]> {
+  const [postings, apps] = await Promise.all([d.career.listPostings(user.id), d.career.listApplications(user.id)]);
+  const appBy = new Map(apps.map((a) => [a.postingId, a]));
+  const t = today(d);
+  const out: PostingCard[] = [];
+  for (const p of postings) {
+    const [reqs, ms] = await Promise.all([d.career.listRequirements(user.id, p.itemId), d.career.listMatches(user.id, p.itemId)]);
+    out.push({ posting: p, application: appBy.get(p.itemId) ?? { postingId: p.itemId, userId: user.id, stage: 'interested', dates: {}, memo: '', updatedAt: 0 }, readiness: readiness(reqs, ms), dDay: dDay(p.deadline, t), requirementCount: reqs.length });
+  }
+  // 마감이 가까운 순 (지난 것·없는 것은 뒤로)
+  return out.sort((a, b) => (a.dDay === null || a.dDay < 0 ? 1e9 : a.dDay) - (b.dDay === null || b.dDay < 0 ? 1e9 : b.dDay));
+}
+
+export async function moveApplication(d: CareerDeps, user: User, postingId: ItemId, stage: Stage, memo?: string): Promise<Result<Application>> {
+  if (!(await d.career.getPosting(user.id, postingId))) return err('not_found');
+  const cur = (await d.career.listApplications(user.id)).find((a) => a.postingId === postingId) ?? { postingId, userId: user.id, stage: 'interested' as Stage, dates: {}, memo: '', updatedAt: 0 };
+  const moved = moveStage(cur, stage, today(d));
+  const next: Application = { ...cur, ...moved, memo: memo === undefined ? cur.memo : memo.slice(0, 1000), updatedAt: d.clock.now() };
+  await d.career.saveApplication(next);
+  return ok(next);
+}
+
+// ---------- 경험 카드 편집 ----------
+const EDITABLE = ['title', 'period', 'role', 's', 't', 'a', 'r', 'skills', 'competencyIds'] as const;
+export type ExperiencePatch = Partial<{ title: string; period: string; role: string; s: string; t: string; a: string; r: string; skills: string[]; competencyIds: string[] }>;
+export async function patchExperience(d: CareerDeps, user: User, id: string, patch: ExperiencePatch): Promise<Result<Experience>> {
+  const e = await d.career.getExperience(user.id, id);
+  if (!e) return err('not_found');
+  const star: StarStory = { s: patch.s ?? e.star.s, t: patch.t ?? e.star.t, a: patch.a ?? e.star.a, r: patch.r ?? e.star.r };
+  const changed = EDITABLE.filter((k) => patch[k] !== undefined);
+  const next: Experience = { ...e, title: patch.title ?? e.title, period: patch.period ?? e.period, role: patch.role ?? e.role, star, skills: patch.skills ?? e.skills, competencyIds: patch.competencyIds ?? e.competencyIds, edited: [...new Set([...e.edited, ...changed])], updatedAt: d.clock.now() };
+  await d.career.saveExperience(next);
+  return ok(next);
+}
+/** 직접 쓰는 경험 카드 (자료가 없는 경험) */
+export async function createExperience(d: CareerDeps, user: User, patch: ExperiencePatch & { title: string }): Promise<Experience> {
+  const now = d.clock.now();
+  const star: StarStory = { s: patch.s ?? '', t: patch.t ?? '', a: patch.a ?? '', r: patch.r ?? '' };
+  const text = experienceText({ title: patch.title, role: patch.role ?? '', star, skills: patch.skills ?? [] });
+  await ensureCompetencies(d, user.id);
+  const e: Experience = { id: `manual:${d.ids.next()}`, userId: user.id, itemId: null, ord: 0, title: patch.title.slice(0, 80), period: patch.period ?? '', role: patch.role ?? '', star, skills: patch.skills ?? [], competencyIds: patch.competencyIds ?? tagCompetencies(text), evidence: [], edited: [...EDITABLE], updatedAt: now };
+  await d.career.saveExperience(e);
+  return e;
+}
+
+// ---------- 역량 지도 · 직무 트렌드 ----------
+export interface MapNode { competency: Competency; experiences: Pick<Experience, 'id' | 'title'>[]; required: 'must' | 'pref' | null; demand: number }
+/** 역량 지도: 역량마다 내 경험(행성)과, 고른 공고가 요구하는지(밝기), 모든 공고에서 몇 번 나왔는지 */
+export async function careerMap(d: CareerDeps, user: User, postingId?: ItemId): Promise<MapNode[]> {
+  const [comps, exps, all] = await Promise.all([ensureCompetencies(d, user.id), d.career.listExperiences(user.id), d.career.allRequirements(user.id)]);
+  const req = postingId ? all.filter((r) => r.postingId === postingId) : [];
+  return comps.map((c) => {
+    const mine = req.filter((r) => r.competencyId === c.id);
+    return {
+      competency: c,
+      experiences: exps.filter((e) => e.competencyIds.includes(c.id)).map((e) => ({ id: e.id, title: e.title })),
+      required: (mine.some((r) => r.kind === 'must') ? 'must' : mine.length ? 'pref' : null) as MapNode['required'],
+      demand: all.filter((r) => r.competencyId === c.id).length,
+    };
+  }).filter((n) => n.experiences.length || n.required || n.demand || n.competency.kind === 'common');
+}
+
+/** 직무 트렌드 (JR-10): 같은 직무 공고들에서 자주 나오는 역량 (LLM 0번) */
+export async function roleTrends(d: CareerDeps, user: User, role?: string): Promise<{ competencyId: string; name: string; count: number; postings: number }[]> {
+  const [postings, reqs, comps] = await Promise.all([d.career.listPostings(user.id), d.career.allRequirements(user.id), ensureCompetencies(d, user.id)]);
+  const r = (role ?? '').trim().toLowerCase();
+  const ids = new Set(postings.filter((p) => !r || p.role.toLowerCase().includes(r)).map((p) => p.itemId));
+  const name = new Map(comps.map((c) => [c.id, user.locale === 'en' ? c.nameEn ?? c.name : c.name]));
+  const count = new Map<string, Set<string>>();
+  for (const q of reqs) if (q.competencyId && ids.has(q.postingId)) (count.get(q.competencyId) ?? count.set(q.competencyId, new Set()).get(q.competencyId)!).add(q.postingId);
+  return [...count].map(([competencyId, ps]) => ({ competencyId, name: name.get(competencyId) ?? competencyId, count: ps.size, postings: ids.size })).sort((a, b) => b.count - a.count);
+}
+
+export { JOB_SEEDS };
+export type { JobId };

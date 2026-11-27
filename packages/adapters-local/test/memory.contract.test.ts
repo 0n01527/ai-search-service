@@ -20,3 +20,7 @@ shareRepositoryContract('memory', async () => memoryShares());
 answerStoreContract('memory', async () => memoryAnswers());
 inboxRepositoryContract('memory', async () => memoryInbox());
 commentRepositoryContract('memory', async () => memoryComments());
+
+import { careerRepositoryContract } from '@dmi/contracts';
+import { memoryCareer } from '@dmi/adapters-local';
+careerRepositoryContract('memory', async () => memoryCareer());

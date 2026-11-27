@@ -106,7 +106,7 @@ export interface Category {
 }
 
 /** fetch = 링크 받기(클라우드), extract = 브라우저가 못 읽은 파일(러너) */
-export type JobKind = 'embed' | 'classify' | 'extract' | 'fetch' | 'answer' | 'reclassify' | 'purge';
+export type JobKind = 'embed' | 'classify' | 'extract' | 'fetch' | 'answer' | 'reclassify' | 'purge' | 'career' | 'career_ai' | 'career_gap' | 'career_interview';
 export type JobStatus = 'queued' | 'leased' | 'done' | 'failed' | 'deferred';
 
 export interface Job {
@@ -125,7 +125,7 @@ export interface Job {
   createdAt: number;
 }
 
-export type UsagePurpose = 'classify' | 'answer' | 'embed' | 'search';
+export type UsagePurpose = 'classify' | 'answer' | 'embed' | 'search' | 'career';
 
 export interface UsageRecord {
   userId: UserId;

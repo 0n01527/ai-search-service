@@ -1,0 +1,295 @@
+/** 취업 준비 도메인 (설계서 6·10장): 규칙 해석·판정·준비도·면접·보드, 그리고 Claude 출력 검증 */
+import {
+  analyzeGap, answerQuestion, asChunkId, asItemId, asJobId, asUserId, buildCareerTask, careerMap, completeCareerTask, createExperience,
+  dDay, enforceEvidence, experienceText, extractExperienceRules, findDates, findSkills, guessPurpose, hasBannedClaim, interviewQuestionsRules,
+  listPostingCards, locateQuote, moveApplication, parseExperienceOutput, parseGapOutput, parsePostingOutput, parsePostingRules, patchExperience,
+  prepareInterview, readiness, registerCareerDoc, reviewAnswerRules, roleTrends, runCareerJob, setMatch, setPurpose, tagCompetencies,
+} from '@dmi/core';
+import type { CareerDeps, Chunk, Experience, Job, Requirement } from '@dmi/core';
+import { aChunk, anItem, aUser, fixedClock, hashEmbedder, sequentialIds } from '@dmi/core/testing';
+import { memoryCareer, memoryChunks, memoryItems, memoryJobs, memorySettings, memoryUsage } from '@dmi/adapters-local';
+
+const U = asUserId('me');
+const user = aUser({ id: U, role: 'owner', locale: 'ko' });
+const POSTING = [
+  '(주)호서테크 2027 신입 백엔드 개발자 채용',
+  '모집 부문: 백엔드 개발 (신입, 정규직)',
+  '[주요업무]',
+  '- 사내 학사 관리 서비스의 API 개발과 운영',
+  '- 데이터베이스 설계와 쿼리 성능 개선',
+  '[자격요건]',
+  '- Java 또는 Python으로 웹 API를 만들어 본 경험',
+  '- SQL로 데이터를 다룰 수 있는 분',
+  '- 팀 프로젝트에서 협업해 본 경험',
+  '[우대사항]',
+  '- Docker 등 컨테이너로 배포해 본 경험',
+  '- 정보처리기사 보유자',
+  '[전형절차]',
+  '서류 전형 → 코딩 테스트 → 실무 면접 → 임원 면접',
+  '접수 기간: 2026.11.20 ~ 2026.12.05 18:00',
+].join('\n');
+const PROJECT = [
+  '데이터베이스 팀 프로젝트 결과 보고서 (2025.03 ~ 2025.06)',
+  '역할: 백엔드와 DB 설계 담당',
+  '기존 카페 주문 관리가 엑셀로 되어 있어 주문 누락이 잦았다.',
+  '목표는 주문·재고를 한 곳에서 관리하는 웹 서비스를 만드는 것이었다.',
+  '저는 MySQL 스키마를 설계하고 Spring으로 주문 API를 구현했다.',
+  '팀원과 매주 코드 리뷰를 하며 Git으로 협업했다.',
+  '결과적으로 주문 조회 시간이 3초에서 0.4초로 단축되었고, 학과 발표에서 우수상을 받았다.',
+].join('\n');
+
+function deps(): CareerDeps & { clock: ReturnType<typeof fixedClock> } {
+  const items = memoryItems();
+  return { career: memoryCareer(), items, chunks: memoryChunks(), jobs: memoryJobs(), embedder: hashEmbedder(256), clock: fixedClock(Date.UTC(2026, 10, 27)), ids: sequentialIds('x'), settings: memorySettings(), usage: memoryUsage() };
+}
+async function addItem(d: CareerDeps, id: string, title: string, text: string) {
+  await d.items.create(anItem({ id: asItemId(id), userId: U, title, fileName: `${title}.txt`, status: 'ready' }));
+  const chunks: Chunk[] = text.split('\n\n').map((t, i) => aChunk({ id: asChunkId(`${id}:${i}`), itemId: asItemId(id), userId: U, ord: i, text: t }));
+  await d.chunks.insertMany(chunks);
+  return chunks;
+}
+async function runAll(d: CareerDeps) {
+  const jobs = await d.jobs.lease({ kinds: ['career'], now: d.clock.now(), leaseMs: 60_000, by: 't', limit: 20 });
+  for (const j of jobs) await runCareerJob(d, j);
+}
+
+describe('역량 사전과 용도 추정', () => {
+  it('별칭으로 역량을 찾고, 짧은 영문 별칭은 단어 경계로만 (mail에 ai가 걸리지 않음)', () => {
+    expect(tagCompetencies('MySQL과 Spring Boot, 팀워크')).toEqual(expect.arrayContaining(['sql', 'java', 'interpersonal']));
+    expect(tagCompetencies('send mail')).not.toContain('ai_data');
+    expect(findSkills('MySQL과 Spring, docker')).toEqual(expect.arrayContaining(['MySQL', 'Spring', 'Docker']));
+  });
+  it('공고에만 나오는 말이 2개 이상이면 공고, 아니면 경험', () => {
+    expect(guessPurpose(POSTING)).toBe('posting');
+    expect(guessPurpose(PROJECT)).toBe('experience');
+  });
+  it('날짜: 해가 있으면 그대로, 없으면 오늘 이후로', () => {
+    expect(findDates('접수 2026.11.20 ~ 2026.12.05', '2026-11-27')).toEqual(['2026-11-20', '2026-12-05']);
+    expect(findDates('1월 10일까지', '2026-11-27')).toEqual(['2027-01-10']);
+    expect(findDates('12/5 마감', '2026-11-27')).toEqual(['2026-12-05']);
+  });
+});
+
+describe('공고 해석 (규칙)', () => {
+  const chunks = [{ id: asChunkId('p:0'), text: POSTING }];
+  const p = parsePostingRules(chunks, { title: '호서테크 공고', today: '2026-11-27' });
+  it('필수·우대 요구 항목, 하는 일, 전형, 마감일, 회사·직무', () => {
+    expect(p.requirements.filter((r) => r.kind === 'must').map((r) => r.text)).toEqual(['Java 또는 Python으로 웹 API를 만들어 본 경험', 'SQL로 데이터를 다룰 수 있는 분', '팀 프로젝트에서 협업해 본 경험']);
+    expect(p.requirements.filter((r) => r.kind === 'pref')).toHaveLength(2);
+    expect(p.duties).toHaveLength(2);
+    expect(p.stages).toEqual(['서류 전형', '코딩 테스트', '실무 면접', '임원 면접']);
+    expect(p.deadline).toBe('2026-12-05');
+    expect(p.company).toBe('호서테크');
+    expect(p.role).toMatch(/백엔드/u);
+    expect(p.employment).toMatch(/신입/u);
+  });
+  it('모든 요구 항목은 원문 조각과 문장을 근거로 갖는다', () => {
+    for (const r of p.requirements) { expect(r.chunkId).toBe('p:0'); expect(POSTING).toContain(r.quote); }
+  });
+  it('머리글이 없는 공고도 "~가능자 / ~우대" 줄을 모은다', () => {
+    const q = parsePostingRules([{ id: asChunkId('q'), text: '웹 개발자 모집\nReact 개발 가능자\nTypeScript 능숙\nAWS 경험 우대' }], { title: 't', today: '2026-11-27' });
+    expect(q.requirements.map((r) => [r.kind, r.text])).toEqual([['must', 'React 개발 가능자'], ['must', 'TypeScript 능숙'], ['pref', 'AWS 경험 우대']]);
+  });
+});
+
+describe('경험 카드 (규칙)', () => {
+  const e = extractExperienceRules([{ id: asChunkId('e:0'), text: PROJECT }], { title: 'DB 팀 프로젝트' });
+  it('STAR를 원문 문장으로 채우고, 기간·역할·기술·역량을 뽑는다', () => {
+    expect(e.star.r).toMatch(/0\.4초/u);
+    expect(e.star.a).toMatch(/구현/u);
+    expect(e.star.s).toMatch(/엑셀|누락/u);
+    expect(e.period).toMatch(/2025\.03/u);
+    expect(e.role).toBe('백엔드와 DB 설계 담당');
+    expect(e.skills).toEqual(expect.arrayContaining(['MySQL', 'Spring', 'Git']));
+    expect(e.competencyKeys).toEqual(expect.arrayContaining(['sql', 'java', 'interpersonal']));
+    expect(e.evidence).toEqual(['e:0']);
+    for (const v of Object.values(e.star)) if (v) expect(PROJECT.replace(/\n/gu, ' ')).toContain(v.split(' ')[0]!);
+  });
+});
+
+describe('준비도와 근거 규칙', () => {
+  const R = (id: string, kind: Requirement['kind']) => ({ id, kind });
+  it('필수 2점·우대 1점, 충족 1·부분 0.5 (합격 예측이 아니라 채운 비율)', () => {
+    const r = readiness([R('a', 'must'), R('b', 'must'), R('c', 'pref')], [{ requirementId: 'a', verdict: 'met' }, { requirementId: 'b', verdict: 'partial' }]);
+    expect(r).toEqual({ score: 0.6, must: { total: 2, met: 1, partial: 1 }, pref: { total: 1, met: 0, partial: 0 } });
+    expect(readiness([], []).score).toBe(0);
+  });
+  it('근거 없는 "충족"은 "부분"으로, 없는 경험 id는 지운다', () => {
+    expect(enforceEvidence({ verdict: 'met', experienceId: null }, new Set())).toEqual({ verdict: 'partial', experienceId: null });
+    expect(enforceEvidence({ verdict: 'met', experienceId: 'ghost' }, new Set(['e1']))).toEqual({ verdict: 'partial', experienceId: null });
+    expect(enforceEvidence({ verdict: 'met', experienceId: 'e1' }, new Set(['e1']))).toEqual({ verdict: 'met', experienceId: 'e1' });
+  });
+  it('마감 D-day', () => {
+    expect(dDay('2026-12-05', '2026-11-27')).toBe(8);
+    expect(dDay('2026-11-27', '2026-11-27')).toBe(0);
+    expect(dDay(null, '2026-11-27')).toBeNull();
+  });
+});
+
+describe('면접 (규칙)', () => {
+  it('질문은 요구·경험에서만, 마지막은 태도 질문 3개', () => {
+    const reqs = [{ id: 'r0', userId: U, postingId: asItemId('p'), ord: 0, text: 'SQL', kind: 'must', competencyId: 'sql', chunkId: asChunkId('c'), quote: 'SQL' }] as Requirement[];
+    const e = { id: 'e1', title: 'DB 팀 프로젝트' } as Experience;
+    const qs = interviewQuestionsRules({ reqs, verdicts: new Map([['r0', { verdict: 'met', experienceId: 'e1' }]]), exps: new Map([['e1', e]]), company: '호서테크', role: '백엔드', locale: 'ko' });
+    expect(qs[0]).toMatchObject({ kind: 'job', source: { requirementId: 'r0', experienceId: 'e1' } });
+    expect(qs[0]!.text).toContain('DB 팀 프로젝트');
+    expect(qs.slice(-3).map((q) => q.kind)).toEqual(['attitude', 'attitude', 'attitude']);
+  });
+  it('답변 피드백: 짧음·결과 없음을 짚고, STAR가 다 있으면 칭찬 한 줄', () => {
+    expect(reviewAnswerRules('열심히 했습니다', { locale: 'ko' })).toEqual(expect.arrayContaining([expect.stringMatching(/짧아요/u), expect.stringMatching(/결과가 없어요/u)]));
+    const good = '당시 팀 프로젝트에서 주문 조회가 느린 문제가 있었습니다. 제가 인덱스를 설계하고 쿼리를 고쳐서 조회 시간이 3초에서 0.4초로 줄었습니다. 이 과정에서 팀원과 매주 리뷰를 하며 원인을 함께 확인했고, 결과를 발표 자료에 숫자로 정리해 공유했습니다. 이 경험으로 데이터베이스 성능을 측정하고 개선하는 방법을 배웠습니다.';
+    expect(reviewAnswerRules(good, { locale: 'ko' })).toEqual([expect.stringMatching(/모두 있어요/u)]);
+  });
+});
+
+describe('Claude 출력 검증 (환각·금지 표현 막기)', () => {
+  const chunks = [{ id: asChunkId('p:0'), text: POSTING }];
+  it('원문에서 찾을 수 없는 인용의 요구 항목은 버린다', () => {
+    const out = parsePostingOutput(JSON.stringify({ company: '호서테크', role: '백엔드', deadline: '2026-12-05', requirements: [
+      { text: 'SQL', kind: 'must', competency: 'SQL·데이터베이스', quote: 'SQL로 데이터를 다룰 수 있는 분' },
+      { text: 'Kubernetes 운영', kind: 'must', competency: 'k8s', quote: 'Kubernetes 클러스터 운영 경험' },
+    ] }), chunks);
+    expect(out!.requirements.map((r) => r.text)).toEqual(['SQL']);
+    expect(out!.requirements[0]!.chunkId).toBe('p:0');
+    expect(locateQuote('SQL로   데이터를\n다룰 수', chunks)).toBe('p:0');
+  });
+  it('"합격 확률" 같은 말은 받지 않는다', () => {
+    expect(hasBannedClaim('합격 확률은 80%입니다')).toBe(true);
+    expect(hasBannedClaim('chance of passing is high')).toBe(true);
+    const g = parseGapOutput(JSON.stringify({ matches: [{ req: 'R1', exp: 'E1', verdict: 'met', reason: '합격 가능성이 높아요' }, { req: 'R2', exp: null, verdict: 'missing', reason: '근거 없음' }], next_steps: ['합격률 올리기', '토이 프로젝트'] }));
+    expect(g!.matches.map((m) => m.req)).toEqual(['R2']);
+    expect(g!.nextSteps).toEqual(['토이 프로젝트']);
+  });
+  it('원문 인용이 하나도 없는 경험 카드는 지어낸 것으로 보고 버린다', () => {
+    const xs = parseExperienceOutput(JSON.stringify({ experiences: [
+      { title: 'DB 프로젝트', s: 's', a: 'a', r: '0.4초', quotes: ['주문 조회 시간이 3초에서 0.4초로 단축되었고'] },
+      { title: '해외 인턴', a: '...', quotes: ['실리콘밸리에서 인턴을 했다'] },
+    ] }), [{ id: asChunkId('e:0'), text: PROJECT }]);
+    expect(xs!.map((x) => x.title)).toEqual(['DB 프로젝트']);
+  });
+});
+
+describe('유스케이스: 공고·경험 → 갭 분석 → 면접 → 보드', () => {
+  async function seeded() {
+    const d = deps();
+    await d.settings.set(`ai_mode:${U}`, 'workers-ai'); // Claude 없음: 규칙만
+    await addItem(d, 'post', '호서테크 백엔드 공고', POSTING);
+    await addItem(d, 'proj', 'DB 팀 프로젝트', PROJECT);
+    await registerCareerDoc(d, user, asItemId('post'), undefined, POSTING);
+    await registerCareerDoc(d, user, asItemId('proj'), undefined, PROJECT);
+    await runAll(d);
+    return d;
+  }
+  it('저장 → 작업 루프: 공고는 요구 항목, 경험은 카드 (용도는 본문으로 추정)', async () => {
+    const d = await seeded();
+    expect((await d.career.getDoc(U, asItemId('post')))).toMatchObject({ purpose: 'posting', status: 'done', by: 'rules' });
+    expect(await d.career.listRequirements(U, asItemId('post'))).toHaveLength(5);
+    const cards = await d.career.listExperiences(U);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.competencyIds).toEqual(expect.arrayContaining(['sql', 'java']));
+    // 공고는 지원 현황 "관심"에 들어간다
+    expect((await listPostingCards(d, user))[0]).toMatchObject({ application: { stage: 'interested' }, dDay: 8, requirementCount: 5 });
+  });
+  it('갭 분석: 근거 카드와 판정, 준비도, 다음에 할 일 (Claude가 없으면 다듬기 작업은 없다)', async () => {
+    const d = await seeded();
+    const g = await analyzeGap(d, user, asItemId('post'));
+    expect(g.ok).toBe(true);
+    if (!g.ok) return;
+    const byText = Object.fromEntries(g.value.rows.map((r) => [r.requirement.text, r.match?.verdict]));
+    expect(byText['SQL로 데이터를 다룰 수 있는 분']).toBe('met');
+    expect(byText['정보처리기사 보유자']).toBe('missing');
+    for (const r of g.value.rows) if (r.match?.verdict === 'met') expect(r.experience?.title).toBe('DB 팀 프로젝트');
+    expect(g.value.readiness.must.total).toBe(3);
+    expect(g.value.nextSteps.length).toBeGreaterThan(0);
+    expect(g.value.refining).toBe(false);
+    expect(g.value.dDay).toBe(8);
+  });
+  it('내 판정은 다시 계산해도 남고, 경험 없이 "충족"은 받지 않는다', async () => {
+    const d = await seeded();
+    const g = await analyzeGap(d, user, asItemId('post'));
+    if (!g.ok) throw new Error();
+    const cert = g.value.rows.find((r) => r.requirement.text === '정보처리기사 보유자')!.requirement;
+    expect((await setMatch(d, user, cert.id, 'met', null)).ok).toBe(false);
+    const card = (await d.career.listExperiences(U))[0]!;
+    expect((await setMatch(d, user, cert.id, 'partial', card.id)).ok).toBe(true);
+    // 경험을 고치면 지문이 바뀌어 다시 계산되지만, 내 판정은 그대로
+    await patchExperience(d, user, card.id, { r: '응답 0.4초, 우수상' });
+    const again = await analyzeGap(d, user, asItemId('post'));
+    if (!again.ok) throw new Error();
+    expect(again.value.rows.find((r) => r.requirement.id === cert.id)!.match).toMatchObject({ verdict: 'partial', by: 'me' });
+  });
+  it('Claude가 켜져 있으면 다듬기 작업을 걸고, 결과는 검증해서 반영한다 (후보 밖·근거 없는 판정은 낮춘다)', async () => {
+    const d = await seeded();
+    const g = await analyzeGap(d, user, asItemId('post'));
+    if (!g.ok) throw new Error();
+    expect(g.value.refining).toBe(false);
+    await d.settings.set(`ai_mode:${U}`, 'auto');
+    // 지문이 같으면 다시 계산하지 않는다 → 경험을 하나 더해 지문을 바꾼다
+    await createExperience(d, user, { title: '알바 리더 경험', a: '신입 알바 교육을 맡았다', r: '실수가 절반으로 줄었다' });
+    const g2 = await analyzeGap(d, user, asItemId('post'));
+    if (!g2.ok) throw new Error();
+    expect(g2.value.refining).toBe(true);
+    const job = (await d.jobs.lease({ kinds: ['career_gap'], now: d.clock.now(), leaseMs: 60_000, by: 'runner', limit: 5 }))[0]!;
+    const task = await buildCareerTask(d, job, 'ko');
+    expect(task!.tier).toBe('smart');
+    expect(task!.prompt).toMatch(/<req id="R1"/u);
+    expect(task!.prompt).not.toMatch(/proj|post:r/u); // 원래 id는 보내지 않는다
+    const out = JSON.stringify({ matches: [{ req: 'R1', exp: 'E9', verdict: 'met', reason: '없는 카드' }, { req: 'R2', exp: 'E1', verdict: 'met', reason: 'DB 프로젝트에서 SQL' }], next_steps: ['Docker로 팀 프로젝트 배포해 보기'] });
+    expect(await completeCareerTask(d, job, out, { inputTokens: 900, outputTokens: 120, model: 'sonnet', ms: 3000 })).toBe(true);
+    const after = await analyzeGap(d, user, asItemId('post'));
+    if (!after.ok) throw new Error();
+    expect(after.value.by).toBe('claude');
+    expect(after.value.nextSteps).toEqual(['Docker로 팀 프로젝트 배포해 보기']);
+    const r1 = after.value.rows[0]!.match!;
+    expect(r1.experienceId).toBeNull(); // 없는 카드 E9 → 근거 없음
+    expect(r1.verdict).not.toBe('met');
+    expect((await d.usage.range(U, '2026-11-01', '2026-12-31')).find((x) => x.purpose === 'career')).toMatchObject({ calls: 1, inputTokens: 900 });
+  });
+  it('Claude 공고 해석 결과로 요구 항목을 바꾸고, 경험 카드는 내가 고친 것을 지킨다', async () => {
+    const d = await seeded();
+    const ai = (kind: Job['kind'], itemId: string): Job => ({ id: asJobId(`${itemId}:${kind}:1`), userId: U, itemId: asItemId(itemId), kind, status: 'leased', attempts: 0, runAfter: 0, leaseUntil: null, leasedBy: 'r', payload: {}, error: null, version: 1, createdAt: 0 });
+    const t = await buildCareerTask(d, ai('career_ai', 'post'), 'ko');
+    expect(t).toMatchObject({ tier: 'fast' });
+    expect(t!.prompt).toContain('<document>');
+    await completeCareerTask(d, ai('career_ai', 'post'), JSON.stringify({ company: '호서테크', role: '백엔드 개발자', employment: '신입 정규직', deadline: '2026-12-05', stages: ['서류'], duties: ['API 개발'], requirements: [{ text: 'SQL 활용', kind: 'must', competency: 'SQL·데이터베이스', quote: 'SQL로 데이터를 다룰 수 있는 분' }] }), { inputTokens: 1, outputTokens: 1, model: 'haiku', ms: 1 });
+    expect((await d.career.listRequirements(U, asItemId('post'))).map((r) => [r.text, r.competencyId])).toEqual([['SQL 활용', 'sql']]);
+    const card = (await d.career.listExperiences(U))[0]!;
+    await patchExperience(d, user, card.id, { title: '카페 주문 서비스 (내가 고친 제목)' });
+    await completeCareerTask(d, ai('career_ai', 'proj'), JSON.stringify({ experiences: [{ title: 'AI가 만든 카드', a: '구현', r: '0.4초', quotes: ['Spring으로 주문 API를 구현했다'] }] }), { inputTokens: 1, outputTokens: 1, model: 'haiku', ms: 1 });
+    expect((await d.career.listExperiences(U)).map((e) => e.title).sort()).toEqual(['AI가 만든 카드', '카페 주문 서비스 (내가 고친 제목)']);
+  });
+  it('면접 질문 → 답 → 피드백, 보드 이동은 날짜를 남긴다', async () => {
+    const d = await seeded();
+    const p = await prepareInterview(d, user, asItemId('post'));
+    if (!p.ok) throw new Error();
+    expect(p.value.questions.length).toBeGreaterThanOrEqual(5);
+    const q = p.value.questions[0]!;
+    const a = await answerQuestion(d, user, asItemId('post'), q.id, '열심히 했어요');
+    expect(a.ok && a.value.feedback.length).toBeTruthy();
+    expect((await prepareInterview(d, user, asItemId('post'))).ok).toBe(true); // 이미 있으면 그대로
+    const m = await moveApplication(d, user, asItemId('post'), 'applied', '자소서 제출');
+    expect(m.ok && m.value).toMatchObject({ stage: 'applied', dates: { applied: '2026-11-27' }, memo: '자소서 제출' });
+    expect((await moveApplication(d, user, asItemId('nope'), 'applied')).ok).toBe(false);
+  });
+  it('용도를 바꾸면 그 자료의 해석을 지우고 다시 한다', async () => {
+    const d = await seeded();
+    await setPurpose(d, user, asItemId('proj'), 'posting');
+    expect(await d.career.listExperiences(U)).toEqual([]);
+    await runAll(d);
+    expect((await d.career.getDoc(U, asItemId('proj')))).toMatchObject({ purpose: 'posting', status: 'done' });
+  });
+  it('역량 지도와 직무 트렌드 (LLM 0번)', async () => {
+    const d = await seeded();
+    const map = await careerMap(d, user, asItemId('post'));
+    const sql = map.find((n) => n.competency.id === 'sql')!;
+    expect(sql.required).toBe('must');
+    expect(sql.experiences.map((e) => e.title)).toEqual(['DB 팀 프로젝트']);
+    expect(map.find((n) => n.competency.id === 'certificate_it')?.experiences).toEqual([]);
+    const t = await roleTrends(d, user, '백엔드');
+    expect(t[0]).toMatchObject({ postings: 1 });
+    expect(t.map((x) => x.competencyId)).toEqual(expect.arrayContaining(['sql']));
+  });
+  it('카드 요약 문장', () => {
+    expect(experienceText({ title: 'T', role: 'R', star: { s: 'S', t: '', a: 'A', r: 'X' }, skills: ['SQL'] })).toBe('T / R / S / A / X / SQL');
+  });
+});

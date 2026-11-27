@@ -82,3 +82,7 @@ describe('e5 임베더', () => {
     expect(e.space.dimensions).toBe(384);
   });
 });
+
+import { careerRepositoryContract } from '@dmi/contracts';
+import { d1Career } from '@dmi/adapters-cloudflare';
+careerRepositoryContract('sqlite', async () => d1Career(fresh()));
