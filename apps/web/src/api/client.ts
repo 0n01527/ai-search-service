@@ -1,3 +1,4 @@
+import type { ApplicationDto, CareerDocDto, CompetencyDto, ExperienceBody, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, PurposeDto, QuestionDto, RequirementDto, StageDto, TrendDto, VerdictDto } from '@dmi/api-contract';
 import type { CommentDto, InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, RestoreMetaDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
@@ -13,7 +14,7 @@ export interface ApiClient {
   deleteAccount(b: { password: string; email: string }): Promise<{ finished: boolean }>;
   items: {
     precheck(a: { sha256: string; size: number; storeOriginal: boolean }): Promise<{ duplicate: ItemDto | null; error: { code: string; params?: Record<string, string | number | boolean> } | null }>;
-    create(a: { meta: ItemMetaDto; chunks: ChunkInputDto[]; storeOriginal: boolean; restore?: RestoreMetaDto }): Promise<{ item: ItemDto; duplicate: boolean; needsFile: boolean }>;
+    create(a: { meta: ItemMetaDto; chunks: ChunkInputDto[]; storeOriginal: boolean; restore?: RestoreMetaDto; purpose?: PurposeDto }): Promise<{ item: ItemDto; duplicate: boolean; needsFile: boolean }>;
     appendChunks(id: string, start: number, chunks: ChunkInputDto[], total?: number): Promise<void>;
     uploadFile(id: string, file: Blob): Promise<void>;
     list(q?: { limit?: number; cursor?: string | null }): Promise<{ items: ItemDto[]; nextCursor: string | null }>;
@@ -76,6 +77,8 @@ export interface ApiClient {
   setAiMode(mode: AiModeDto): Promise<AiModeDto>;
   jobs(): Promise<JobDto[]>;
   retryJob(id: string): Promise<void>;
+  /** 취업 준비 (설계서 8장) */
+  career: CareerApi;
   admin: {
     invites(): Promise<InviteDto[]>;
     createInvite(): Promise<InviteDto>;
@@ -84,6 +87,29 @@ export interface ApiClient {
     settings(): Promise<AdminSettingsDto>;
     patchSettings(p: Partial<AdminSettingsDto>): Promise<AdminSettingsDto>;
   };
+}
+
+export interface CareerApi {
+  postings(): Promise<PostingCardDto[]>;
+  posting(id: string): Promise<PostingDetailDto>;
+  patchPosting(id: string, p: Partial<Pick<PostingDto, 'company' | 'role' | 'employment' | 'deadline'>>): Promise<PostingDto>;
+  patchRequirement(id: string, p: Partial<Pick<RequirementDto, 'kind' | 'competencyId' | 'text'>>): Promise<RequirementDto>;
+  gap(postingId: string): Promise<GapDto>;
+  setMatch(requirementId: string, verdict: VerdictDto, experienceId: string | null): Promise<MatchDto>;
+  interview(postingId: string): Promise<InterviewDto>;
+  answer(questionId: string, answer: string): Promise<QuestionDto>;
+  move(postingId: string, stage: StageDto, memo?: string): Promise<ApplicationDto>;
+  experiences(): Promise<ExperienceDto[]>;
+  experience(id: string): Promise<ExperienceDto>;
+  createExperience(b: ExperienceBody & { title: string }): Promise<ExperienceDto>;
+  patchExperience(id: string, b: ExperienceBody): Promise<ExperienceDto>;
+  deleteExperience(id: string): Promise<void>;
+  competencies(): Promise<CompetencyDto[]>;
+  map(postingId?: string): Promise<MapNodeDto[]>;
+  trends(role?: string): Promise<TrendDto[]>;
+  /** 자료의 용도 (공고·경험·기타). 취업 준비에 안 쓰는 자료면 null */
+  doc(itemId: string): Promise<CareerDocDto | null>;
+  setPurpose(itemId: string, purpose: PurposeDto): Promise<CareerDocDto>;
 }
 
 export class ApiError extends Error {

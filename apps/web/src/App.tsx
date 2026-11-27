@@ -17,6 +17,13 @@ import { TrashPage } from './features/item/TrashPage';
 import { LibraryPage } from './features/library/LibraryPage';
 import { UniversePage } from './features/universe/UniversePage';
 import { SharedPage } from './features/pwa/SharedPage';
+import { PostingsPage } from './features/career/PostingsPage';
+import { PostingPage } from './features/career/PostingPage';
+import { ExperiencesPage } from './features/career/ExperiencesPage';
+import { ExperiencePage } from './features/career/ExperiencePage';
+import { InterviewPage } from './features/career/InterviewPage';
+import { BoardPage } from './features/career/BoardPage';
+import { MapPage } from './features/career/MapPage';
 import { useMe } from './features/auth/session';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -41,6 +48,13 @@ export const routes: RouteObject[] = [
       { path: 'trash', element: <TrashPage /> },
       { path: 'library', element: <LibraryPage /> },
       { path: 'universe', element: <UniversePage /> },
+      { path: 'postings', element: <PostingsPage /> },
+      { path: 'postings/:id', element: <PostingPage /> },
+      { path: 'experiences', element: <ExperiencesPage /> },
+      { path: 'experiences/:id', element: <ExperiencePage /> },
+      { path: 'interview/:postingId', element: <InterviewPage /> },
+      { path: 'board', element: <BoardPage /> },
+      { path: 'map', element: <MapPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'share', element: <SharedPage /> },
       { path: '*', element: <Soon titleId="errors.not_found" /> },

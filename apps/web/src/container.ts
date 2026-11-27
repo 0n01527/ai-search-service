@@ -10,6 +10,16 @@ import { inlineLayoutRunner, workerLayoutRunner } from './features/universe/rela
 import type { LayoutRunner } from './features/universe/relayout';
 import type { SceneRenderer } from './features/universe/scene/types';
 import type { SharedInbox } from './features/pwa/shared';
+import { hashEmbedder, memoryCareer, memoryChunks, memoryItems, memoryJobs, memorySettings, memoryUsage } from '@dmi/adapters-local';
+import type { CareerDeps } from '@dmi/core';
+
+/** 가짜 API의 취업 준비 저장소: 서버와 같은 core 규칙을 메모리로 (Claude 다듬기는 없음) */
+export function mockCareerDeps(owner = 'u_owner', now: () => number = () => Date.now()): CareerDeps {
+  let n = 0;
+  const settings = memorySettings();
+  void settings.set(`ai_mode:${owner}`, 'workers-ai');
+  return { career: memoryCareer(), items: memoryItems(), chunks: memoryChunks(), jobs: memoryJobs(), embedder: hashEmbedder(256), clock: { now }, ids: { next: () => `m${++n}` }, settings, usage: memoryUsage() };
+}
 
 export interface Container {
   api: ApiClient;
@@ -32,7 +42,7 @@ export const defaultExtractors = () =>
 
 export function createContainer(): Container {
   const mock = import.meta.env.VITE_API === 'mock' || new URLSearchParams(location.search).has('mock');
-  const api = mock ? mockApiClient({ delayMs: 250 }) : httpApiClient();
+  const api = mock ? mockApiClient({ delayMs: 250, career: mockCareerDeps() }) : httpApiClient();
   if (mock) (window as unknown as { __dmiMock: unknown }).__dmiMock = api;
   return { api, extractors: defaultExtractors(), ocr: browserOcr(), layout: defaultLayoutRunner() };
 }

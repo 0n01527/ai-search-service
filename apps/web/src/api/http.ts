@@ -1,6 +1,9 @@
+import type { ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto, TrendDto } from '@dmi/api-contract';
 import type { CommentDto, InboxItemDto, AnswerDto, AnswerJobDto, OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
+
+const e = encodeURIComponent;
 
 export function httpApiClient(base = ''): ApiClient {
   async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -100,6 +103,30 @@ export function httpApiClient(base = ''): ApiClient {
     setAiMode: async (mode) => (await call<{ mode: AiModeDto }>('/api/me/ai-mode', { method: 'PUT', body: JSON.stringify({ mode }) })).mode,
     jobs: async () => (await call<{ jobs: JobDto[] }>('/api/jobs')).jobs,
     retryJob: async (id) => { await call<void>(`/api/jobs/${encodeURIComponent(id)}/retry`, { method: 'POST' }); },
+    career: {
+      postings: async () => (await call<{ postings: PostingCardDto[] }>('/api/career/postings')).postings,
+      posting: (id) => call<PostingDetailDto>(`/api/career/postings/${e(id)}`),
+      patchPosting: async (id, p) => (await call<{ posting: PostingDto }>(`/api/career/postings/${e(id)}`, { method: 'PATCH', body: JSON.stringify(p) })).posting,
+      patchRequirement: async (id, p) => (await call<{ requirement: RequirementDto }>(`/api/career/requirements/${e(id)}`, { method: 'PATCH', body: JSON.stringify(p) })).requirement,
+      gap: (id) => call<GapDto>(`/api/career/postings/${e(id)}/gap`),
+      setMatch: async (rid, verdict, experienceId) => (await call<{ match: MatchDto }>(`/api/career/matches/${e(rid)}`, { method: 'PUT', body: JSON.stringify({ verdict, experienceId }) })).match,
+      interview: (id) => call<InterviewDto>(`/api/career/postings/${e(id)}/interview`, { method: 'POST' }),
+      answer: async (qid, answer) => (await call<{ question: QuestionDto }>(`/api/career/questions/${e(qid)}/answer`, { method: 'PUT', body: JSON.stringify({ answer }) })).question,
+      move: async (id, stage, memo) => (await call<{ application: ApplicationDto }>(`/api/career/applications/${e(id)}`, { method: 'PUT', body: JSON.stringify({ stage, memo }) })).application,
+      experiences: async () => (await call<{ experiences: ExperienceDto[] }>('/api/career/experiences')).experiences,
+      experience: async (id) => (await call<{ experience: ExperienceDto }>(`/api/career/experiences/${e(id)}`)).experience,
+      createExperience: async (b) => (await call<{ experience: ExperienceDto }>('/api/career/experiences', { method: 'POST', body: JSON.stringify(b) })).experience,
+      patchExperience: async (id, b) => (await call<{ experience: ExperienceDto }>(`/api/career/experiences/${e(id)}`, { method: 'PATCH', body: JSON.stringify(b) })).experience,
+      deleteExperience: async (id) => { await call<void>(`/api/career/experiences/${e(id)}`, { method: 'DELETE' }); },
+      competencies: async () => (await call<{ competencies: CompetencyDto[] }>('/api/career/competencies')).competencies,
+      map: async (id) => (await call<{ nodes: MapNodeDto[] }>(`/api/career/map${id ? `?posting=${e(id)}` : ''}`)).nodes,
+      trends: async (role) => (await call<{ trends: TrendDto[] }>(`/api/career/trends${role ? `?role=${e(role)}` : ''}`)).trends,
+      async doc(id) {
+        try { return (await call<{ doc: CareerDocDto }>(`/api/career/docs/${e(id)}`)).doc; }
+        catch (x) { if (x instanceof ApiError && x.code === 'not_found') return null; throw x; }
+      },
+      setPurpose: async (id, purpose) => (await call<{ doc: CareerDocDto }>(`/api/career/docs/${e(id)}/purpose`, { method: 'PUT', body: JSON.stringify({ purpose }) })).doc,
+    },
     admin: {
       invites: async () => (await call<{ invites: InviteDto[] }>('/api/admin/invites')).invites,
       createInvite: async () => (await call<{ invite: InviteDto }>('/api/admin/invites', { method: 'POST' })).invite,

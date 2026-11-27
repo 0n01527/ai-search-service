@@ -25,7 +25,7 @@ export function IngestProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const toast = useToast();
   const intl = useIntl();
-  const queue = useMemo(() => new IngestQueue(api, extractors, () => void qc.invalidateQueries({ queryKey: ['items'] }), ocr ?? null), [api, extractors, qc, ocr]);
+  const queue = useMemo(() => new IngestQueue(api, extractors, () => { void qc.invalidateQueries({ queryKey: ['items'] }); void qc.invalidateQueries({ queryKey: ['career'] }); }, ocr ?? null), [api, extractors, qc, ocr]);
   const [over, setOver] = useState(false);
 
   useEffect(() => {

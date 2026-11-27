@@ -9,6 +9,7 @@ import { useErrorText } from '../../i18n/errors';
 import { ChunkText } from '../../ui/ChunkText';
 import { PdfViewer } from './PdfViewer';
 import { MetaEditor } from './MetaEditor';
+import { PurposeSwitch } from '../career/common';
 
 type Tab = 'orig' | 'text';
 /** 원본을 화면에 그릴 수 있는 종류 (공유 화면도 같이 쓴다) */
@@ -63,6 +64,7 @@ export function ItemPage() {
           </div>
           <h1 style={{ marginTop: 8, overflowWrap: 'anywhere' }}>{it.title}</h1>
           {it.summaryShort && <p className="muted" style={{ margin: '8px 0 0', maxWidth: '70ch' }}>{it.summaryShort}</p>}
+          <PurposeSwitch itemId={it.id} />
           <div className="tabs" role="tablist" style={{ marginTop: 18 }}>
             <button role="tab" aria-selected={tab === 'orig'} disabled={!canPreview} onClick={() => setTab('orig')}><FormattedMessage id="item.tab.orig" /></button>
             <button role="tab" aria-selected={tab === 'text'} onClick={() => setTab('text')}><FormattedMessage id="item.tab.text" /></button>

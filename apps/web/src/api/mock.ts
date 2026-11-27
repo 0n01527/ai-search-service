@@ -4,9 +4,12 @@ import type { CategoryId, DailyField, ItemId, Layout, UniverseDeps, UsageDeps, U
 import type { ApiClient } from './client';
 import { readBytes } from '../features/ingest/extract';
 import { ApiError } from './client';
+import type { CareerApi } from './client';
+import { mockCareer } from './mock-career';
+import type { CareerDeps, User } from '@dmi/core';
 
 /** 화면 테스트와 서버 없는 시연용 가짜 API. 실제 API와 같은 오류 코드를 낸다 */
-export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; processMs?: number } = {}): ApiClient & { users: (PublicUserDto & { password: string })[]; _items: unknown[]; seedUniverse(n: number): void } {
+export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; processMs?: number; career?: CareerDeps } = {}): ApiClient & { users: (PublicUserDto & { password: string })[]; _items: unknown[]; seedUniverse(n: number): void } {
   const users: (PublicUserDto & { password: string })[] = [
     { id: 'u_owner', email: 'doyun@hoseo.ac.kr', displayName: '오도윤', role: 'owner', locale: 'ko', createdAt: Date.UTC(2026, 10, 1), password: 'password1' },
   ];
@@ -29,6 +32,8 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
   };
   const owner = () => { const u = users.find((x) => x.id === current); if (!u) throw new ApiError('UNAUTHENTICATED', {}, 401); if (u.role !== 'owner') throw new ApiError('FORBIDDEN', {}, 403); };
   let current: string | null = opts.signedIn ? 'u_owner' : null;
+  // 취업 준비: 저장소를 받으면 서버와 같은 core 규칙으로, 없으면 빈 화면
+  const career = opts.career ? mockCareer(opts.career, () => { const u = users.find((x) => x.id === me())!; return { ...u, status: 'active' } as unknown as User; }) : null;
   const wait = () => new Promise((r) => setTimeout(r, opts.delayMs ?? 0));
   // ── 지식 우주 가짜 데이터: 글자 3개 해시 벡터로 실제와 같은 core 배치 규칙을 돌린다 ──
   const comments: { id: string; itemId: string; authorKind: CommentDto['authorKind']; authorName: string; authorId: string | null; body: string; createdAt: number }[] = [];
@@ -211,12 +216,13 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         items.push(it);
         if (a.restore?.category.length) await api.items.update(it.id, { newCategory: a.restore.category.slice(0, 2).join('/') });
         bump(u, { uploads: 1 });
+        await career?.added({ id: it.id, title: it.title, fileName: it.fileName, createdAt: it.createdAt, chunks: it.chunks.map((c) => c.text), purpose: a.purpose });
         const own = users.find((x) => x.id === u)?.role === 'owner' && aiMode !== 'workers-ai';
         if (aiMode !== 'off') logAi(u, own ? 'runner' : 'workers-ai', 'classify', 900, 120, own ? 0 : 33.4);
         logAi(u, 'workers-ai', 'embed', 40 * Math.max(1, a.chunks.length), 0, 0.1);
         return { item: view(it), duplicate: false, needsFile: a.storeOriginal };
       },
-      async appendChunks(id, _start, cs) { await wait(); me(); items.find((i) => i.id === id)?.chunks.push(...cs.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } }))); },
+      async appendChunks(id, _start, cs) { await wait(); me(); items.find((i) => i.id === id)?.chunks.push(...cs.map((c) => ({ text: c.text, locator: { ...(c.locator ?? {}) } }))); await career?.appended(id, cs.map((c) => c.text)); },
       async uploadFile(id, file) { await wait(); me(); const it = items.find((i) => i.id === id); if (it) it.file = file; },
       async list(q = {}) { await wait(); const u = me(); return { items: items.filter((i) => i.owner === u && !i.trashedAt && i.status !== 'inbox').sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit ?? 30).map(view), nextCursor: null }; },
       async comments(id) { await wait(); const u = me(); if (!items.some((i) => i.id === id && i.owner === u)) throw new ApiError('not_found', {}, 404); return comments.filter((c) => c.itemId === id).map((c) => commentView(c, u)); },
@@ -260,9 +266,9 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
         }
         return view(i);
       },
-      async trash(id) { await wait(); const i = items.find((x) => x.id === id && x.owner === me()); if (i) i.trashedAt = Date.now(); },
-      async restore(id) { await wait(); const i = items.find((x) => x.id === id && x.owner === me()); if (i) i.trashedAt = null; },
-      async purge(id) { await wait(); const k = items.findIndex((x) => x.id === id && x.owner === me()); if (k >= 0) items.splice(k, 1); },
+      async trash(id) { await wait(); const i = items.find((x) => x.id === id && x.owner === me()); if (i) { i.trashedAt = Date.now(); await career?.trashed(id, i.trashedAt); } },
+      async restore(id) { await wait(); const i = items.find((x) => x.id === id && x.owner === me()); if (i) { i.trashedAt = null; await career?.trashed(id, null); } },
+      async purge(id) { await wait(); const k = items.findIndex((x) => x.id === id && x.owner === me()); if (k >= 0) { items.splice(k, 1); await career?.purged(id); } },
       async listTrash() { await wait(); const u = me(); return items.filter((i) => i.owner === u && i.trashedAt).map(view); },
       fileUrl(id) { const f = items.find((x) => x.id === id)?.file; return f ? URL.createObjectURL(f) : ''; },
       async fileBytes(id) {
@@ -557,6 +563,7 @@ export function mockApiClient(opts: { signedIn?: boolean; delayMs?: number; proc
     async setAiMode(m) { await wait(); me(); aiMode = m; return m; },
     async jobs(): Promise<JobDto[]> { await wait(); const u = me(); return items.filter((i) => i.owner === u).slice(-10).reverse().map((i) => ({ id: `${i.id}:classify:0`, kind: 'classify', status: view(i).status === 'ready' ? 'done' : 'queued', attempts: 1, error: null, itemId: i.id, itemTitle: i.title, createdAt: i.createdAt, runAfter: i.createdAt })); },
     async retryJob() { await wait(); me(); },
+    career: career?.api ?? emptyCareer,
     admin: {
       async invites() { await wait(); owner(); return inviteRows.map((r) => ({ ...r })); },
       async createInvite() {
@@ -605,3 +612,11 @@ function mockVector(text: string): Float32Array {
   const n = Math.hypot(...v) || 1;
   return v.map((x) => x / n);
 }
+
+const none = async () => { throw new ApiError('not_found', {}, 404); };
+/** 취업 저장소 없이 만든 가짜 API: 목록은 비어 있고 하나를 열면 없다 */
+const emptyCareer: CareerApi = {
+  postings: async () => [], posting: none, patchPosting: none, patchRequirement: none, gap: none, setMatch: none, interview: none, answer: none, move: none,
+  experiences: async () => [], experience: none, createExperience: none, patchExperience: none, deleteExperience: none,
+  competencies: async () => [], map: async () => [], trends: async () => [], doc: async () => null, setPurpose: none,
+};

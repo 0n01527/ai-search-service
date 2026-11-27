@@ -103,7 +103,7 @@ export async function runCareerJob(d: CareerDeps, job: Job): Promise<'done' | 'd
   const chunks = await d.chunks.listByItem(u, item.id);
   if (job.payload.guess === true && doc.by === null) doc.purpose = guessPurpose(chunks.slice(0, 20).map((c) => c.text).join('\n'));
   if (doc.purpose === 'posting') await applyPostingRules(d, u, item.id, item.title || item.fileName, chunks);
-  else if (doc.purpose === 'experience') await applyExperienceRules(d, u, item.id, item.title || item.fileName, chunks);
+  else if (doc.purpose === 'experience') await applyExperienceRules(d, u, item.id, (item.title || item.fileName).replace(/\.[a-z0-9]{2,5}$/iu, ''), chunks);
   await d.career.setDoc({ ...doc, status: 'done', by: 'rules', updatedAt: d.clock.now() });
   if (doc.purpose !== 'other' && await claudeOn(d, u)) await enqueue(d, { id: `${item.id}:career_ai:${doc.updatedAt}`, userId: u, itemId: item.id, kind: 'career_ai' });
   await d.jobs.complete(job.id, job.version);

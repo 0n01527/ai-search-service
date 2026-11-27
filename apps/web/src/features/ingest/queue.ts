@@ -7,6 +7,7 @@ import { readBytes, sha256Hex } from './extract';
 import { isUrl, kindOf, looksLikeKakao } from './kinds';
 import { kakaoResult } from '@dmi/extractors';
 import type { Locator } from '@dmi/core';
+import type { PurposeDto } from '@dmi/api-contract';
 
 /** 처리 단계: 브라우저에서 읽기 → 서버가 분류 → 검색용 변환 → 우주 배치 → 완료 */
 export type Stage = 'waiting' | 'read' | 'ocr' | 'classify' | 'embed' | 'layout' | 'done' | 'error' | 'awaiting';
@@ -19,7 +20,8 @@ export interface Task {
   duplicate?: boolean;
   error?: ApiError;
 }
-export type Source = { type: 'file'; file: File } | { type: 'text'; text: string; title?: string } | { type: 'url'; url: string };
+/** purpose: 공고·경험 화면에서 넣으면 용도가 정해진다 (홈에서 넣으면 서버가 본문으로 추정) */
+export type Source = ({ type: 'file'; file: File } | { type: 'text'; text: string; title?: string } | { type: 'url'; url: string }) & { purpose?: PurposeDto };
 
 export const MAX_WAITING = 50;
 const CONCURRENCY = 2;
@@ -87,7 +89,7 @@ export class IngestQueue {
       }
       if (pre.error) throw new ApiError(pre.error.code, pre.error.params ?? {});
       const first = prepared.chunks.slice(0, LIMITS.chunksPerRequest);
-      const r = await this.api.items.create({ meta: { ...prepared.meta, chunkCount: prepared.chunks.length }, chunks: first, storeOriginal: prepared.storeOriginal });
+      const r = await this.api.items.create({ meta: { ...prepared.meta, chunkCount: prepared.chunks.length }, chunks: first, storeOriginal: prepared.storeOriginal, purpose: src.purpose });
       for (let start = first.length; start < prepared.chunks.length; start += LIMITS.chunksPerRequest) {
         await this.api.items.appendChunks(r.item.id, start, prepared.chunks.slice(start, start + LIMITS.chunksPerRequest), prepared.chunks.length);
       }

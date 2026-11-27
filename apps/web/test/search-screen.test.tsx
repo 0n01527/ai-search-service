@@ -17,7 +17,7 @@ async function seeded() {
 describe('검색 결과 화면 (FR-13·16·18)', () => {
   it('홈에서 검색하면 해석 칩·형광펜·근거 위치가 보인다', async () => {
     render(<App container={tc(await seeded())} memory={['/']} locale="ko" />);
-    await userEvent.type(await screen.findByLabelText('예: 지난주에 받은 소켓 자료'), '소켓 찾아줘{enter}');
+    await userEvent.type(await screen.findByLabelText('예: 협업 경험 정리한 자료'), '소켓 찾아줘{enter}');
     const card = await screen.findByRole('article', { name: 'udp.pdf' });
     expect(within(card).getByText('소켓', { selector: 'mark' })).toBeInTheDocument();
     expect(within(card).getByText('근거 위치: udp.pdf · p.7')).toBeInTheDocument();

@@ -8,6 +8,7 @@ import { useIngest, useTasks } from '../ingest/IngestProvider';
 import { ItemRow, TaskRow, WaitingRow } from '../ingest/ItemRow';
 import { Modal } from '../../ui/Modal';
 import { PasteModal } from '../ingest/PasteModal';
+import { CareerStrip } from '../career/CareerStrip';
 
 const EXAMPLES = ['home.example.1', 'home.example.2', 'home.example.3', 'home.example.4'];
 
@@ -71,6 +72,8 @@ export function HomePage() {
       <div className="examples">
         {EXAMPLES.map((id) => <button key={id} type="button" onClick={() => search(intl.formatMessage({ id }))}><FormattedMessage id={id} /></button>)}
       </div>
+
+      <CareerStrip />
 
       <div className="section-h"><h2><FormattedMessage id="home.recent" /></h2><a href="/library" onClick={(e) => { e.preventDefault(); nav('/library'); }}><FormattedMessage id="home.seeAll" /></a></div>
       <div className="list" aria-live="polite">

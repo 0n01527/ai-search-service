@@ -1,18 +1,25 @@
 import { NavLink, Outlet, Navigate, useNavigate } from 'react-router';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useAuthActions, useMe } from '../auth/session';
-import { BrandMark, IconLibrary, IconLogout, IconPlus, IconSearch, IconSettings, IconUniverse } from '../../ui/icons';
+import { BrandMark, IconBoard, IconCard, IconLibrary, IconLogout, IconMap, IconPlus, IconPosting, IconSearch, IconSettings, IconUniverse } from '../../ui/icons';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { IngestProvider } from '../ingest/IngestProvider';
 import { QuotaGauge } from './QuotaGauge';
 
+/** 취업 준비 흐름 순서: 공고 → 경험 → 지원 현황 → 역량 지도. 자료함·우주는 넣은 자료 전체를 볼 때 */
 const NAV = [
   { to: '/', id: 'nav.home', Icon: IconSearch, end: true },
+  { to: '/postings', id: 'nav.postings', Icon: IconPosting },
+  { to: '/experiences', id: 'nav.experiences', Icon: IconCard },
+  { to: '/board', id: 'nav.board', Icon: IconBoard },
+  { to: '/map', id: 'nav.map', Icon: IconMap },
   { to: '/library', id: 'nav.library', Icon: IconLibrary },
   { to: '/universe', id: 'nav.universe', Icon: IconUniverse },
   { to: '/settings', id: 'nav.settings', Icon: IconSettings },
 ] as const;
+/** 모바일 하단 탭: 가운데 추가 버튼 양옆에 둘씩 */
+const TABS = ['/', '/postings', '/experiences', '/board'];
 
 /** 앱 골격: 데스크톱 레일, 태블릿 아이콘 레일, 모바일 하단 탭 (10장) */
 export function Shell() {
@@ -61,11 +68,11 @@ export function Shell() {
         <Outlet />
       </main>
       <nav className="tabbar" aria-label={label('nav.main')}>
-        {NAV.slice(0, 2).map(({ to, id, Icon, ...rest }) => (
+        {NAV.filter((n) => TABS.slice(0, 2).includes(n.to)).map(({ to, id, Icon, ...rest }) => (
           <NavLink key={to} to={to} end={'end' in rest}><Icon /><span className="tl">{label(id)}</span></NavLink>
         ))}
         <button className="add" type="button" onClick={() => nav('/?add=1')}><i><IconPlus /></i><span className="tl" style={{ color: 'var(--ink-3)' }}>{label('nav.add')}</span></button>
-        {NAV.slice(2).map(({ to, id, Icon }) => (
+        {NAV.filter((n) => TABS.slice(2).includes(n.to)).map(({ to, id, Icon }) => (
           <NavLink key={to} to={to}><Icon /><span className="tl">{label(id)}</span></NavLink>
         ))}
       </nav>
