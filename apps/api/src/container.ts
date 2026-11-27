@@ -50,7 +50,7 @@ export function pickVectorIndex(env: WorkerEnv): VectorIndex {
 
 export function buildDeps(raw: Record<string, unknown>): Deps {
   // 호출마다 D1 질의를 센다: 무료 플랜 50번을 넘기 전에 남은 일은 Cron으로 (Day 58)
-  const m = (raw as WorkerEnv).DB ? meterD1((raw as WorkerEnv).DB) : null;
+  const m = (raw as WorkerEnv).DB && raw.D1_METER !== 'off' ? meterD1((raw as WorkerEnv).DB) : null;
   const env = (m ? { ...raw, DB: m.db } : raw) as WorkerEnv;
   return {
     d1: m?.meter,

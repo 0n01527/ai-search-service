@@ -13,6 +13,9 @@
       "@dmi/adapters-local": [
         "packages/adapters-local/src/index.ts"
       ],
+      "@dmi/adapters-node": [
+        "packages/adapters-node/src/index.ts"
+      ],
       "@dmi/adapters-cloudflare": [
         "packages/adapters-cloudflare/src/index.ts"
       ],
@@ -31,7 +34,7 @@
       "node"
     ]
   },
-  "exclude": ["packages/adapters-cloudflare"],
+  "exclude": ["packages/adapters-cloudflare", "packages/adapters-node/test"],
   "include": [
     "packages/*/src",
     "packages/*/test",
