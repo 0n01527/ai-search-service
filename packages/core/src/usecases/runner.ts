@@ -15,6 +15,12 @@ import { chunkBlocks } from '../search/chunker';
 import { LIMITS } from '../policy/limits';
 import { applyClassification, classifyInput, getAiMode, recordLlmUsage } from './classify';
 import { completeAnswerJob } from './answer';
+import { buildCareerTask, completeCareerTask } from '../career/usecases';
+import type { CareerRepository } from '../career/ports';
+import type { Embedder } from '../ports/ai';
+
+const CAREER_KINDS = ['career_ai', 'career_gap', 'career_interview'] as const;
+const isCareer = (k: Job['kind']) => (CAREER_KINDS as readonly string[]).includes(k);
 
 export interface RunnerDeps {
   answers: AnswerStore;
@@ -31,6 +37,8 @@ export interface RunnerDeps {
   presence: RunnerPresence;
   ids: IdGenerator;
   clock: Clock;
+  career: CareerRepository;
+  embedder: Embedder;
 }
 
 /** 러너에게 넘기는 일감: 러너는 D1·KV를 모르고 이것만 보고 일한다 */
@@ -38,7 +46,9 @@ export type RunnerTask =
   | { jobId: JobId; version: number; kind: 'classify'; system: string; prompt: string; locale: User['locale'] }
   | { jobId: JobId; version: number; kind: 'extract'; fileName: string; mime: string; size: number }
   /** 요약 답변 (FR-20): 근거는 프롬프트 안에 이미 들어 있다 */
-  | { jobId: JobId; version: number; kind: 'answer'; system: string; prompt: string; locale: User['locale'] };
+  | { jobId: JobId; version: number; kind: 'answer'; system: string; prompt: string; locale: User['locale'] }
+  /** 취업 준비 다듬기 (공고 해석·경험 카드·갭 분석·면접 질문). smart면 답변 모델로 */
+  | { jobId: JobId; version: number; kind: 'career'; system: string; prompt: string; tier: 'fast' | 'smart'; locale: User['locale'] };
 
 /** 소유자 작업만 임대한다 (D-28: 회원 자료는 러너가 가져가지 못함) */
 export async function leaseRunnerTasks(d: RunnerDeps, a: { runnerId: string; limit: number }): Promise<RunnerTask[]> {
@@ -53,6 +63,7 @@ export async function leaseRunnerTasks(d: RunnerDeps, a: { runnerId: string; lim
   const jobs = [
     // 사람이 기다리는 답변을 먼저
     ...(autoOwners.length ? await d.jobs.lease({ kinds: ['answer'], userIds: autoOwners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit }) : []),
+    ...(autoOwners.length ? await d.jobs.lease({ kinds: [...CAREER_KINDS], userIds: autoOwners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit }) : []),
     ...await d.jobs.lease({ kinds: ['extract'], userIds: owners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit }),
     ...(autoOwners.length ? await d.jobs.lease({ kinds: ['classify', 'reclassify'], userIds: autoOwners, now, leaseMs: LIMITS.leaseMs, by: a.runnerId, limit }) : []),
   ].slice(0, limit * 2);
@@ -62,6 +73,14 @@ export async function leaseRunnerTasks(d: RunnerDeps, a: { runnerId: string; lim
       const user = await d.users.findById(j.userId);
       if (!user) { await d.jobs.complete(j.id, j.version); continue; }
       tasks.push({ jobId: j.id, version: j.version, kind: 'answer', system: String(j.payload.system), prompt: String(j.payload.prompt), locale: user.locale });
+      continue;
+    }
+    if (isCareer(j.kind)) {
+      const user = await d.users.findById(j.userId);
+      const t = user ? await buildCareerTask(d, j, user.locale) : null;
+      // 그사이 공고·경험이 바뀌었거나 지워졌다: 낡은 작업은 끝낸다
+      if (!user || !t) { await d.jobs.complete(j.id, j.version); continue; }
+      tasks.push({ jobId: j.id, version: j.version, kind: 'career', system: t.system, prompt: t.prompt, tier: t.tier, locale: user.locale });
       continue;
     }
     const item = j.itemId ? await d.items.get(j.userId, j.itemId) : null;
@@ -91,7 +110,16 @@ interface LlmText { text: string; inputTokens?: number; outputTokens?: number; m
 export type RunnerResult =
   | ({ kind: 'classify' } & LlmText)
   | ({ kind: 'answer' } & LlmText)
+  | ({ kind: 'career' } & LlmText)
   | { kind: 'extract'; title?: string; blocks: { text: string; locator: Locator }[] };
+
+/** 취업 작업은 공고 단위라 항목이 없을 수 있다: 소유자 것·임대한 러너인지만 본다 */
+async function leasedCareer(d: RunnerDeps, jobId: JobId, version: number, runnerId: string): Promise<Job | null> {
+  const job = await d.jobs.get(jobId);
+  if (!job || !isCareer(job.kind) || job.status !== 'leased' || job.version !== version || job.leasedBy !== runnerId) return null;
+  const user = await d.users.findById(job.userId);
+  return user?.role === 'owner' ? job : null;
+}
 
 async function ownedLeased(d: RunnerDeps, jobId: JobId, version: number, runnerId: string): Promise<{ job: Job; item: Item; user: User } | null> {
   const job = await d.jobs.get(jobId);
@@ -111,6 +139,15 @@ export async function completeRunnerTask(d: RunnerDeps, a: { jobId: JobId; versi
     if (good) { if (!(await d.jobs.complete(job.id, job.version))) return err('JOB_CONFLICT'); }
     else await d.jobs.fail(job.id, job.version, 'bad_answer_output', null);
     return ok({ applied: good ? 'runner' : 'failed' });
+  }
+  if (a.result.kind === 'career') {
+    const job = await leasedCareer(d, a.jobId, a.version, a.runnerId);
+    if (!job) return err('JOB_CONFLICT');
+    const r = a.result;
+    const good = await completeCareerTask(d, job, r.text, { inputTokens: r.inputTokens ?? 0, outputTokens: r.outputTokens ?? 0, model: r.model ?? 'claude', ms: r.ms ?? 0 });
+    // 검증에 걸리면 규칙 결과를 그대로 두고 끝낸다 (다시 해도 같은 답일 가능성이 커서)
+    if (!(await d.jobs.complete(job.id, job.version))) return err('JOB_CONFLICT');
+    return ok({ applied: good ? 'runner' : 'rules' });
   }
   const ctx = await ownedLeased(d, a.jobId, a.version, a.runnerId);
   if (!ctx) return err('JOB_CONFLICT');
@@ -147,6 +184,13 @@ export async function completeRunnerTask(d: RunnerDeps, a: { jobId: JobId; versi
 
 /** 러너의 실패 보고: 3번까지 다시 시도, 그 뒤엔 실패로 두고 분류는 규칙으로라도 정리 */
 export async function failRunnerTask(d: RunnerDeps, a: { jobId: JobId; version: number; runnerId: string; error: string }): Promise<Result<{ retry: boolean }>> {
+  const cj = await leasedCareer(d, a.jobId, a.version, a.runnerId);
+  if (cj) {
+    // 규칙 결과가 이미 화면에 있으니, 다 실패해도 그대로 두면 된다
+    const retry = cj.attempts < LIMITS.jobAttempts;
+    await d.jobs.fail(cj.id, cj.version, a.error.slice(0, 300), retry ? d.clock.now() + 2 ** cj.attempts * MS.minute : null);
+    return ok({ retry });
+  }
   const ctx = await ownedLeased(d, a.jobId, a.version, a.runnerId);
   if (!ctx) return err('JOB_CONFLICT');
   const { job, item, user } = ctx;

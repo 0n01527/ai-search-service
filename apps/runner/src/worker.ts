@@ -35,6 +35,11 @@ export async function handleTask(d: RunnerDepsLocal, t: RunnerTask): Promise<'do
       const r = await d.claude({ system: t.system, prompt: t.prompt, model: d.answerModel });
       await d.api.complete(t, { kind: 'answer', text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens, model: r.model, ms: r.ms });
       d.log(`답변 완료 ${t.jobId} (${r.inputTokens}+${r.outputTokens} 토큰, ${r.ms}ms)`);
+    } else if (t.kind === 'career') {
+      // 갭 분석·면접 질문은 판단이 들어가 답변 모델로, 공고·경험 해석은 기본 모델로
+      const r = await d.claude({ system: t.system, prompt: t.prompt, model: t.tier === 'smart' ? d.answerModel : undefined });
+      await d.api.complete(t, { kind: 'career', text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens, model: r.model, ms: r.ms });
+      d.log(`취업 준비 완료 ${t.jobId} (${r.inputTokens}+${r.outputTokens} 토큰, ${r.ms}ms)`);
     } else {
       const bytes = await d.api.blob(t.jobId);
       const ex = await nodeExtractors.extract(bytes, t.fileName, t.mime);

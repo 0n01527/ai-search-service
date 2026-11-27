@@ -8,6 +8,7 @@ import type { ItemLinks, KeywordIndex, VectorIndex } from '../ports/search';
 import { LIMITS } from '../policy/limits';
 import { matchCategory } from '../policy/category-matcher';
 import { categoryColor } from './classify';
+import type { CareerRepository } from '../career/ports';
 
 export interface EditDeps {
   items: ItemRepository;
@@ -18,6 +19,8 @@ export interface EditDeps {
   links: ItemLinks;
   /** 없으면 댓글은 건너뛴다 (테스트 편의) */
   comments?: CommentRepository;
+  /** 없으면 취업 준비 데이터는 건너뛴다 */
+  career?: CareerRepository;
   blobs: BlobStorage;
   ids: IdGenerator;
   clock: Clock;
@@ -101,6 +104,7 @@ export async function deleteItemForever(d: EditDeps, item: Item): Promise<void> 
   await d.keywordIndex.remove(item.userId, item.id);
   await d.links.removeItem(item.userId, item.id);
   await d.comments?.removeByItem(item.userId, item.id);
+  await d.career?.removeItem(item.userId, item.id);
   await d.chunks.deleteByItem(item.userId, item.id);
   if (item.blobKey) await d.blobs.delete(item.blobKey);
   await d.items.delete(item.userId, item.id);

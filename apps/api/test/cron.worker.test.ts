@@ -40,7 +40,7 @@ describe('분류 파이프라인 통합 (로컬 규칙 모델 + D1 작업 큐)',
     const row = await until(() => e.DB.prepare('SELECT status, ai_provider, category_id, doc_date FROM items WHERE id = ?').bind(r.json.item!.id).first<Record<string, unknown>>(), (x) => x?.status === 'ready');
     expect(row).toMatchObject({ status: 'ready', ai_provider: 'rules', doc_date: '2026-11-03' });
     expect(row?.category_id).toBeTruthy();
-    const jobs = await e.DB.prepare('SELECT kind, status FROM jobs WHERE item_id = ? ORDER BY kind').bind(r.json.item!.id).all();
+    const jobs = await e.DB.prepare('SELECT kind, status FROM jobs WHERE item_id = ? AND kind != \'career\' ORDER BY kind').bind(r.json.item!.id).all();
     expect(jobs.results).toEqual([{ kind: 'classify', status: 'done' }, { kind: 'embed', status: 'done' }]);
   });
   it('소유자 자료는 러너가 꺼져 있으면 "AI 정리 대기", Cron은 소유자 분류를 건드리지 않는다', async () => {

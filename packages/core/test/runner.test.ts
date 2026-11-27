@@ -1,14 +1,14 @@
-import { asChunkId, asItemId, asJobId, asUserId, completeRunnerTask, failRunnerTask, leaseRunnerTasks, runnerBlob, LIMITS } from '@dmi/core';
+import { asChunkId, asItemId, asJobId, asUserId, completeRunnerTask, failRunnerTask, leaseRunnerTasks, runnerBlob, LIMITS, utcDay } from '@dmi/core';
 import type { Job, RunnerDeps } from '@dmi/core';
 import { aChunk, anItem, aUser, fixedClock, sequentialIds } from '@dmi/core/testing';
-import { memorySettings, memoryBlobs, memoryCategories, memoryChunks, memoryDailyCounters, memoryItems, memoryJobs, memoryKeywordIndex, memoryPresence, memoryUsage, memoryUsers, memoryAnswers } from '@dmi/adapters-local';
+import { memorySettings, memoryBlobs, memoryCategories, memoryChunks, memoryDailyCounters, memoryItems, memoryJobs, memoryKeywordIndex, memoryPresence, memoryUsage, memoryUsers, memoryAnswers, memoryCareer, hashEmbedder } from '@dmi/adapters-local';
 
 const O = asUserId('owner'), M = asUserId('member');
 const job = (id: string, user: typeof O, kind: Job['kind']): Job => ({ id: asJobId(`${id}:${kind}:0`), userId: user, itemId: asItemId(id), kind, status: 'queued', attempts: 0, runAfter: 0, leaseUntil: null, leasedBy: null, payload: {}, error: null, version: 0, createdAt: 0 });
 
 async function setup() {
   const items = memoryItems();
-  const d: RunnerDeps = { answers: memoryAnswers(), items, chunks: memoryChunks(), users: memoryUsers(), categories: memoryCategories(items), keywordIndex: memoryKeywordIndex(), blobs: memoryBlobs(), jobs: memoryJobs(), usage: memoryUsage(), counters: memoryDailyCounters(), presence: memoryPresence(), settings: memorySettings(), ids: sequentialIds('c'), clock: fixedClock() };
+  const d: RunnerDeps = { answers: memoryAnswers(), items, chunks: memoryChunks(), users: memoryUsers(), categories: memoryCategories(items), keywordIndex: memoryKeywordIndex(), blobs: memoryBlobs(), jobs: memoryJobs(), usage: memoryUsage(), counters: memoryDailyCounters(), presence: memoryPresence(), settings: memorySettings(), ids: sequentialIds('c'), clock: fixedClock(), career: memoryCareer(), embedder: hashEmbedder(64) };
   await d.users.create(aUser({ id: O, role: 'owner', email: 'o@x.com' }));
   await d.users.create(aUser({ id: M, role: 'member', email: 'm@x.com' }));
   await items.create(anItem({ id: asItemId('o1'), userId: O, fileName: '소켓.pdf', status: 'awaiting_ai' }));
@@ -82,5 +82,42 @@ describe('러너와 처리 방식', () => {
     const d = await setup();
     await d.settings.set(`ai_mode:${O}`, 'workers-ai');
     expect((await leaseRunnerTasks(d, { runnerId: 'laptop', limit: 10 })).map((t) => t.kind)).toEqual(['extract']);
+  });
+});
+
+describe('러너와 취업 준비 작업', () => {
+  const careerJob = (id: string, kind: Job['kind'], payload: Record<string, unknown> = {}): Job => ({ ...job(id, O, kind), id: asJobId(`${id}:${kind}:1`), payload });
+  it('공고 해석 다듬기를 빌려 주고, 검증에 걸리는 출력이면 규칙 결과를 그대로 둔다', async () => {
+    const d = await setup();
+    await d.career.setDoc({ itemId: asItemId('o1'), userId: O, purpose: 'posting', status: 'done', by: 'rules', updatedAt: 0 });
+    await d.jobs.enqueue(careerJob('o1', 'career_ai'));
+    const t = (await leaseRunnerTasks(d, { runnerId: 'laptop', limit: 10 })).find((x) => x.kind === 'career');
+    expect(t).toMatchObject({ kind: 'career', tier: 'fast' });
+    const r = await completeRunnerTask(d, { jobId: t!.jobId, version: t!.version, runnerId: 'laptop', result: { kind: 'career', text: '모르겠어요' } });
+    expect(r).toEqual({ ok: true, value: { applied: 'rules' } });
+    expect((await d.jobs.get(t!.jobId))?.status).toBe('done');
+    // 실패한 출력이어도 쓴 토큰은 기록한다
+    expect((await d.usage.daily(utcDay(d.clock.now()), O)).calls).toBe(1);
+  });
+  it('그사이 바뀐 갭 분석 작업은 빌려 주지 않고 끝낸다', async () => {
+    const d = await setup();
+    await d.jobs.enqueue(careerJob('o1', 'career_gap', { postingId: 'o1', fingerprint: 'old' }));
+    expect((await leaseRunnerTasks(d, { runnerId: 'laptop', limit: 10 })).some((x) => x.kind === 'career')).toBe(false);
+    expect((await d.jobs.get(asJobId('o1:career_gap:1')))?.status).toBe('done');
+  });
+  it('실패는 다시 시도하고, 다른 러너가 보고하면 거절', async () => {
+    const d = await setup();
+    await d.career.setDoc({ itemId: asItemId('o1'), userId: O, purpose: 'experience', status: 'done', by: 'rules', updatedAt: 0 });
+    await d.jobs.enqueue(careerJob('o1', 'career_ai'));
+    const t = (await leaseRunnerTasks(d, { runnerId: 'laptop', limit: 10 })).find((x) => x.kind === 'career')!;
+    expect((await failRunnerTask(d, { jobId: t.jobId, version: t.version, runnerId: 'other', error: 'x' })).ok).toBe(false);
+    expect(await failRunnerTask(d, { jobId: t.jobId, version: t.version, runnerId: 'laptop', error: 'timeout' })).toEqual({ ok: true, value: { retry: true } });
+    expect((await d.jobs.get(t.jobId))?.status).toBe('queued');
+  });
+  it('Workers AI를 고르면 취업 다듬기도 가져가지 않는다', async () => {
+    const d = await setup();
+    await d.settings.set(`ai_mode:${O}`, 'workers-ai');
+    await d.jobs.enqueue(careerJob('o1', 'career_ai'));
+    expect((await leaseRunnerTasks(d, { runnerId: 'laptop', limit: 10 })).some((x) => x.kind === 'career')).toBe(false);
   });
 });

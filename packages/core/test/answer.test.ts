@@ -1,7 +1,7 @@
 import { asChunkId, asItemId, asJobId, asUserId, askQuestion, completeRunnerTask, createQuotaPolicy, getAnswerJob, leaseRunnerTasks, locatorLabel, LIMITS, utcDay } from '@dmi/core';
 import type { AnswerDeps, RunnerDeps } from '@dmi/core';
 import { aChunk, anItem, aUser, fakeHasher, fakeModel, fixedClock, hashEmbedder, sequentialIds } from '@dmi/core/testing';
-import { memoryAnswers, memoryBlobs, memoryCategories, memoryChunks, memoryDailyCounters, memoryItems, memoryJobs, memoryKeywordIndex, memoryPresence, memorySettings, memoryUsage, memoryUsers, memoryVectorIndex } from '@dmi/adapters-local';
+import { memoryAnswers, memoryBlobs, memoryCategories, memoryChunks, memoryDailyCounters, memoryItems, memoryJobs, memoryKeywordIndex, memoryPresence, memorySettings, memoryUsage, memoryUsers, memoryVectorIndex, memoryCareer } from '@dmi/adapters-local';
 
 const NOW = Date.UTC(2026, 10, 23, 3);
 const owner = aUser({ id: asUserId('u_o'), role: 'owner', locale: 'ko' });
@@ -16,7 +16,7 @@ async function setup() {
     items, chunks: memoryChunks(), categories: memoryCategories(items), keywordIndex: memoryKeywordIndex(), vectors: memoryVectorIndex(), embedder: hashEmbedder(256),
     counters: memoryDailyCounters(), quota: createQuotaPolicy(), clock, minVectorScore: 0.05,
     users: memoryUsers(), jobs: memoryJobs(), usage: memoryUsage(), settings: memorySettings(), presence: memoryPresence(), memberModel: model, ids: sequentialIds('x'),
-    answers: memoryAnswers(), hasher: fakeHasher(), blobs: memoryBlobs(),
+    answers: memoryAnswers(), hasher: fakeHasher(), blobs: memoryBlobs(), career: memoryCareer(),
   };
   for (const u of [owner, member]) {
     await d.users.create(u);

@@ -11,6 +11,7 @@ import { usageRoutes } from './routes/usage';
 import { exportRoutes } from './routes/export';
 import { universeRoutes } from './routes/universe';
 import { answerRoutes } from './routes/answer';
+import { careerRoutes } from './routes/career';
 
 export type { AppEnv } from './env';
 
@@ -39,6 +40,7 @@ export function createApp(makeDeps: (env: Record<string, unknown>) => Deps) {
   app.route('/', exportRoutes);
   app.route('/', universeRoutes);
   app.route('/', answerRoutes);
+  app.route('/', careerRoutes);
   app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404));
   app.onError((e, c) => {
     console.error(e);

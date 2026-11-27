@@ -1,0 +1,49 @@
+/** 취업 준비 API 계약 (설계서 8장). 요청 본문은 zod로 검사하고, 응답은 화면이 쓰는 모양 그대로 */
+import { z } from 'zod';
+
+export const stage = z.enum(['interested', 'applied', 'document_passed', 'aptitude', 'interview', 'final']);
+export const verdict = z.enum(['met', 'partial', 'missing']);
+export const reqKind = z.enum(['must', 'pref']);
+
+const short = (n: number) => z.string().trim().max(n);
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+
+export const purposeBody = z.object({ purpose: z.enum(['posting', 'experience', 'other']) });
+export const patchPostingBody = z.object({ company: short(80), role: short(80), employment: short(40), deadline: ymd.nullable() }).partial();
+export const patchRequirementBody = z.object({ kind: reqKind, competencyId: z.string().max(80).nullable(), text: short(300).min(1) }).partial();
+export const matchBody = z.object({ verdict, experienceId: z.string().max(200).nullable().default(null) });
+export const answerQuestionBody = z.object({ answer: z.string().max(3000) });
+export const applicationBody = z.object({ stage, memo: z.string().max(1000).optional() });
+const starText = short(1500);
+export const experienceBody = z.object({
+  title: short(80).min(1), period: short(40), role: short(80), s: starText, t: starText, a: starText, r: starText,
+  skills: z.array(short(40).min(1)).max(20), competencyIds: z.array(z.string().max(80)).max(10),
+}).partial();
+export const createExperienceBody = experienceBody.required({ title: true });
+
+export type StageDto = z.infer<typeof stage>;
+export type VerdictDto = z.infer<typeof verdict>;
+export type ReqKindDto = z.infer<typeof reqKind>;
+export type PurposeDto = z.infer<typeof purposeBody>['purpose'];
+export type DecidedByDto = 'rules' | 'claude' | 'me';
+export type ExperienceBody = z.infer<typeof experienceBody>;
+
+export interface CompetencyDto { id: string; name: string; nameEn?: string; kind: 'common' | 'job'; aliases: string[] }
+export interface ReadinessDto { score: number; must: { total: number; met: number; partial: number }; pref: { total: number; met: number; partial: number } }
+export interface PostingDto { itemId: string; title: string; company: string; role: string; employment: string; deadline: string | null; stages: string[]; duties: string[]; updatedAt: number }
+export interface RequirementDto { id: string; postingId: string; ord: number; text: string; kind: ReqKindDto; competencyId: string | null; chunkId: string; quote: string }
+export interface ApplicationDto { postingId: string; stage: StageDto; dates: Partial<Record<StageDto, string>>; memo: string; updatedAt: number }
+export interface PostingCardDto { posting: PostingDto; application: ApplicationDto; readiness: ReadinessDto; dDay: number | null; requirementCount: number }
+export interface PostingDetailDto { posting: PostingDto; requirements: RequirementDto[]; application: ApplicationDto | null; doc: CareerDocDto | null }
+export interface CareerDocDto { itemId: string; purpose: PurposeDto; status: 'pending' | 'done' | 'failed'; by: DecidedByDto | null }
+export interface MatchDto { requirementId: string; experienceId: string | null; verdict: VerdictDto; reason: string; by: DecidedByDto; updatedAt: number }
+export interface GapRowDto { requirement: RequirementDto; match: MatchDto | null; experience: { id: string; title: string } | null }
+export interface GapDto { posting: PostingDto; rows: GapRowDto[]; readiness: ReadinessDto; nextSteps: string[]; by: DecidedByDto; refining: boolean; dDay: number | null }
+export interface ExperienceDto {
+  id: string; itemId: string | null; itemTitle: string | null; ord: number; title: string; period: string; role: string;
+  star: { s: string; t: string; a: string; r: string }; skills: string[]; competencyIds: string[]; evidence: string[]; edited: string[]; updatedAt: number;
+}
+export interface QuestionDto { id: string; postingId: string; ord: number; text: string; kind: 'job' | 'experience' | 'attitude'; source: { requirementId?: string; experienceId?: string }; answer: string; feedback: string[]; by: DecidedByDto; updatedAt: number }
+export interface InterviewDto { questions: QuestionDto[]; refining: boolean }
+export interface MapNodeDto { competency: CompetencyDto; experiences: { id: string; title: string }[]; required: 'must' | 'pref' | null; demand: number }
+export interface TrendDto { competencyId: string; name: string; count: number; postings: number }

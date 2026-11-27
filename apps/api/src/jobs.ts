@@ -1,4 +1,4 @@
-import { allAiModes, asJobId, LIMITS, processUrlJob, purgeOldTrash, runClassifyJob, runEmbedJob, runPurgeJob } from '@dmi/core';
+import { allAiModes, asJobId, LIMITS, processUrlJob, purgeOldTrash, runCareerJob, runClassifyJob, runEmbedJob, runPurgeJob } from '@dmi/core';
 import type { ItemId, Job, JobKind, UserId } from '@dmi/core';
 import type { Deps } from './deps';
 
@@ -9,6 +9,8 @@ async function dispatch(d: Deps, job: Job): Promise<string> {
     case 'classify':
     case 'reclassify': return runClassifyJob(d, job);
     case 'purge': return runPurgeJob(d, job);
+    // 공고·경험 해석(규칙). Claude 다듬기(career_ai·gap·interview)는 러너 몫
+    case 'career': return runCareerJob(d, job);
     default:
       // extract(HWP 등)·answer는 러너·다른 경로 몫: 되돌려 둔다
       await d.jobs.defer(job.id, job.version, d.clock.now());
@@ -23,7 +25,7 @@ async function dispatch(d: Deps, job: Job): Promise<string> {
 /** 작업 하나에 드는 D1 질의 상한 어림 (Day 58 리허설: 임베딩 ~12, 분류 ~18, 링크 받기 ~15) */
 export const JOB_QUERY_RESERVE = 22;
 
-export async function kickItemJobs(d: Deps, itemId: ItemId, kinds: JobKind[] = ['fetch', 'embed', 'classify']): Promise<void> {
+export async function kickItemJobs(d: Deps, itemId: ItemId, kinds: JobKind[] = ['fetch', 'embed', 'classify', 'career']): Promise<void> {
   for (const kind of kinds) {
     // 무료 플랜 50번 안에서: 남은 질의가 모자라면 Cron이 이어 받는다
     if (d.d1 && d.d1.left() < JOB_QUERY_RESERVE) return;
@@ -46,7 +48,7 @@ export async function runCloudJobs(d: Deps, opts: { max?: number } = {}): Promis
     if (u.status !== 'active') continue;
     if (u.role === 'member' || (modes.get(u.id) ?? 'auto') !== 'auto') members.push(u.id);
   }
-  const batches: { kinds: JobKind[]; userIds?: UserId[] }[] = [{ kinds: ['purge'] }, { kinds: ['fetch', 'embed'] }, { kinds: ['classify', 'reclassify'], userIds: members }];
+  const batches: { kinds: JobKind[]; userIds?: UserId[] }[] = [{ kinds: ['purge'] }, { kinds: ['fetch', 'embed'] }, { kinds: ['classify', 'reclassify'], userIds: members }, { kinds: ['career'] }];
   let left = opts.max ?? 8;
   for (const b of batches) {
     if (left <= 0) break;

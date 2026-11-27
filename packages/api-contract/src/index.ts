@@ -87,7 +87,9 @@ export const restoreMeta = z.object({
   userEdited: z.record(z.string(), z.boolean()), aiProvider: z.string().max(20).nullable(), createdAt: z.number().int().min(0),
 });
 export type RestoreMetaDto = z.infer<typeof restoreMeta>;
-export const createItemBody = z.object({ meta: itemMeta, chunks: z.array(chunkInput).max(200), storeOriginal: z.boolean().default(true), restore: restoreMeta.optional() });
+/** 취업 준비: 자료의 용도. 주지 않으면 본문으로 추정 */
+export const purpose = z.enum(['posting', 'experience', 'other']);
+export const createItemBody = z.object({ meta: itemMeta, chunks: z.array(chunkInput).max(200), storeOriginal: z.boolean().default(true), restore: restoreMeta.optional(), purpose: purpose.optional() });
 export const appendChunksBody = z.object({ start: z.number().int().min(0), chunks: z.array(chunkInput).max(200), total: z.number().int().min(0).optional() });
 export const itemStatus = z.enum(['processing', 'awaiting_extract', 'awaiting_ai', 'ready', 'failed', 'inbox']);
 export const itemDto = z.object({
@@ -138,6 +140,7 @@ export const runnerCompleteBody = z.object({
   result: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('classify'), text: z.string().max(20_000), inputTokens: z.number().int().min(0).optional(), outputTokens: z.number().int().min(0).optional(), model: z.string().max(80).optional(), ms: z.number().int().min(0).optional() }),
     z.object({ kind: z.literal('answer'), text: z.string().max(20_000), inputTokens: z.number().int().min(0).optional(), outputTokens: z.number().int().min(0).optional(), model: z.string().max(80).optional(), ms: z.number().int().min(0).optional() }),
+    z.object({ kind: z.literal('career'), text: z.string().max(20_000), inputTokens: z.number().int().min(0).optional(), outputTokens: z.number().int().min(0).optional(), model: z.string().max(80).optional(), ms: z.number().int().min(0).optional() }),
     z.object({ kind: z.literal('extract'), title: z.string().max(300).optional(), blocks: z.array(z.object({ text: z.string().max(20_000), locator: locator.default({}) })).max(5000) }),
   ]),
 });
@@ -303,3 +306,4 @@ export const exportFileEntryDto = z.object({ path: z.string(), kind: z.enum(['or
 export const exportZipManifestDto = exportManifestDto.extend({ files: z.record(z.string(), exportFileEntryDto) });
 export type ExportFileEntryDto = z.infer<typeof exportFileEntryDto>;
 export type ExportZipManifestDto = z.infer<typeof exportZipManifestDto>;
+export * from './career';

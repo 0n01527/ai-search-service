@@ -73,7 +73,8 @@ async function competencyId(d: Pick<CareerDeps, 'career' | 'ids'>, u: UserId, li
 export async function registerCareerDoc(d: CareerDeps, user: User, itemId: ItemId, purpose?: Purpose, firstText = ''): Promise<CareerDoc> {
   const doc: CareerDoc = { itemId, userId: user.id, purpose: purpose ?? guessPurpose(firstText), status: 'pending', by: null, updatedAt: d.clock.now() };
   await d.career.setDoc(doc);
-  await enqueue(d, { id: `${itemId}:career:0`, userId: user.id, itemId, kind: 'career' });
+  // 용도를 주지 않았으면 본문이 다 온 뒤(링크 받기·러너 추출 뒤) 한 번 더 추정한다
+  await enqueue(d, { id: `${itemId}:career:0`, userId: user.id, itemId, kind: 'career', payload: purpose ? {} : { guess: true } });
   return doc;
 }
 
@@ -100,6 +101,7 @@ export async function runCareerJob(d: CareerDeps, job: Job): Promise<'done' | 'd
     return 'deferred';
   }
   const chunks = await d.chunks.listByItem(u, item.id);
+  if (job.payload.guess === true && doc.by === null) doc.purpose = guessPurpose(chunks.slice(0, 20).map((c) => c.text).join('\n'));
   if (doc.purpose === 'posting') await applyPostingRules(d, u, item.id, item.title || item.fileName, chunks);
   else if (doc.purpose === 'experience') await applyExperienceRules(d, u, item.id, item.title || item.fileName, chunks);
   await d.career.setDoc({ ...doc, status: 'done', by: 'rules', updatedAt: d.clock.now() });

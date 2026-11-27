@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { appendChunks, asItemId, attachFile, createItem, restoreFromExport, getItemChunks, getRelatedItems, LIMITS, precheck, purgeItem, reclassifyItems, restoreItem, trashItem, updateItemMeta } from '@dmi/core';
+import { appendChunks, asItemId, attachFile, createItem, restoreFromExport, getItemChunks, getRelatedItems, LIMITS, precheck, purgeItem, registerCareerDoc, reclassifyItems, restoreItem, trashItem, updateItemMeta } from '@dmi/core';
 import { kickItemJobs } from '../jobs';
 import type { Item } from '@dmi/core';
 import { reclassifyBody, appendChunksBody, createItemBody, itemKind, patchItemBody, precheckBody } from '@dmi/api-contract';
@@ -32,13 +32,19 @@ export const itemRoutes = new Hono<AppEnv>()
   .post('/items', async (c) => {
     const b = await body(c, createItemBody);
     if (!b.ok) return b.res;
-    const { restore, ...rest } = b.data;
+    const { restore, purpose, ...rest } = b.data;
     const r = restore ? await restoreFromExport(c.get('deps'), c.get('user')!, { ...rest, restore }) : await createItem(c.get('deps'), c.get('user')!, rest);
     if (!r.ok) return fail(c, r.error);
     const it = r.value.item;
     // 링크 받기·임베딩은 응답을 보낸 뒤 바로 (놓치면 Cron이 다시 잡는다)
     if (!r.value.duplicate) {
-      const run = kickItemJobs(c.get('deps'), it.id).catch((e) => console.error('[jobs]', e));
+      const d = c.get('deps'), user = c.get('user')!;
+      const run = (async () => {
+        await kickItemJobs(d, it.id, ['fetch', 'embed', 'classify']);
+        // 취업 준비: 공고인지 경험인지 정하고 해석 작업을 건다 (본문은 첫 조각으로 추정). 질의가 모자라면 Cron이 해석한다
+        await registerCareerDoc(d, user, it.id, purpose, rest.chunks.slice(0, 3).map((x) => x.text).join('\n'));
+        await kickItemJobs(d, it.id, ['career']);
+      })().catch((e) => console.error('[jobs]', e));
       try { c.executionCtx.waitUntil(run); } catch { await run; }
     }
     return c.json({ item: toItemDto(it), duplicate: r.value.duplicate, needsFile: r.value.needsFile }, r.value.duplicate ? 200 : 202);
