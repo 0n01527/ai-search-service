@@ -163,6 +163,12 @@ with sync_playwright() as p:
                 pg.locator('.node.have').first.click()
                 pg.wait_for_selector('.map-panel a', timeout=10000)
                 pg.screenshot(path=f'{out}/map-{tag}.png', full_page=True)
+                # 5b. 추천: 공고 맞춤 추천(비슷한 공고·메울 자료)과 홈의 오늘 할 일
+                nav(pg, '/')
+                step = 'today'
+                # 추천이 없을 수도 있다 (급한 일 없음): 칸과 안내만 확인
+                pg.wait_for_selector('.today .today-item, .today p.muted:not(:has-text("…"))', timeout=15000)
+                report[f'today-{tag}'] = pg.locator('.today-item h3').all_inner_texts() or pg.locator('.today p.muted').all_inner_texts()
                 # 6. 지식 우주
                 step = 'universe'
                 nav(pg, '/universe')

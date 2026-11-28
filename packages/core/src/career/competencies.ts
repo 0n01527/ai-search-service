@@ -5,9 +5,9 @@
 export interface CompetencySeed { key: string; name: string; nameEn: string; kind: 'common' | 'job'; aliases: string[] }
 
 export const NCS_COMMON: CompetencySeed[] = [
-  { key: 'communication', name: '의사소통능력', nameEn: 'Communication', kind: 'common', aliases: ['의사소통', '커뮤니케이션', '소통', '발표', '보고서 작성', '문서 작성', 'communication', 'presentation', 'writing'] },
+  { key: 'communication', name: '의사소통능력', nameEn: 'Communication', kind: 'common', aliases: ['의사소통', '커뮤니케이션', '소통', '발표', '설명해', '설명한', '전달', '보고서 작성', '문서 작성', 'communication', 'presentation', 'writing'] },
   { key: 'numeracy', name: '수리능력', nameEn: 'Numeracy', kind: 'common', aliases: ['수리', '통계', '데이터 해석', '계산', 'statistics', 'numeracy'] },
-  { key: 'problem_solving', name: '문제해결능력', nameEn: 'Problem solving', kind: 'common', aliases: ['문제해결', '문제 해결', '분석적 사고', '논리적 사고', '트러블슈팅', 'problem solving', 'troubleshooting', 'analytical'] },
+  { key: 'problem_solving', name: '문제해결능력', nameEn: 'Problem solving', kind: 'common', aliases: ['문제해결', '문제 해결', '해결해', '해결한', '개선안', '분석적 사고', '논리적 사고', '트러블슈팅', 'problem solving', 'troubleshooting', 'analytical'] },
   { key: 'self_development', name: '자기개발능력', nameEn: 'Self-development', kind: 'common', aliases: ['자기개발', '자기주도', '학습 능력', '성장', 'self-motivated', 'learning'] },
   { key: 'resource_management', name: '자원관리능력', nameEn: 'Resource management', kind: 'common', aliases: ['자원관리', '일정 관리', '예산', '시간 관리', 'resource', 'budget', 'scheduling'] },
   { key: 'interpersonal', name: '대인관계능력', nameEn: 'Interpersonal skills', kind: 'common', aliases: ['대인관계', '협업', '팀워크', '협력', '갈등', '리더십', '고객 응대', 'teamwork', 'collaboration', 'leadership', 'customer'] },

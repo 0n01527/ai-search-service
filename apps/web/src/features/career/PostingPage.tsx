@@ -8,6 +8,7 @@ import { Modal } from '../../ui/Modal';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { ApiError } from '../../api/client';
+import { RecommendBox } from './RecommendBox';
 import { ByTag, DDay, ReadinessBar, STAGE_LIST, careerKey } from './common';
 
 const VERDICTS: VerdictDto[] = ['met', 'partial', 'missing'];
@@ -100,6 +101,7 @@ export function PostingPage() {
           </>
         )}
       </section>
+      <RecommendBox postingId={id} />
       <PostingEditor open={editing} posting={p} onClose={() => setEditing(false)} onSaved={refresh} />
     </div>
   );

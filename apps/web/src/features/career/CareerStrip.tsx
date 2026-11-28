@@ -3,6 +3,7 @@ import { FormattedMessage } from 'react-intl';
 import { Link } from 'react-router';
 import { useContainer } from '../../providers';
 import { DDay, careerKey } from './common';
+import { TodayPanel } from './TodayPanel';
 
 /** 홈의 취업 요약: 다가오는 마감 3개, 경험 카드 수, 지원 중인 곳 */
 export function CareerStrip() {
@@ -14,6 +15,7 @@ export function CareerStrip() {
   const active = cards.filter((c) => c.application.stage !== 'interested').length;
   return (
     <>
+      <TodayPanel />
       <div className="section-h"><h2><FormattedMessage id="home.career.title" /></h2><Link to="/board"><FormattedMessage id="home.career.board" /></Link></div>
       <div className="career-strip">
         <div className="stat">

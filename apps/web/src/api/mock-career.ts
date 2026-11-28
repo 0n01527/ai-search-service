@@ -4,7 +4,7 @@
  */
 import {
   analyzeGap, answerQuestion, asChunkId, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, moveApplication,
-  mergeCompetencies, patchExperience, prepareInterview, registerCareerDoc, roleTrends, runCareerJob, setMatch, setPurpose, suggestForEssay,
+  mergeCompetencies, patchExperience, recommendForPosting, todayActions, prepareInterview, registerCareerDoc, roleTrends, runCareerJob, setMatch, setPurpose, suggestForEssay,
 } from '@dmi/core';
 import type { AppError, Application, CareerDeps, CareerDoc, Competency, Experience, InterviewQuestion, Item, Match, Posting, Purpose, Requirement, Result, User } from '@dmi/core';
 import type { ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, MatchDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
@@ -131,6 +131,15 @@ export function mockCareer(d: CareerDeps, user: () => User): MockCareer {
     async map(id) { await pump(); return (await careerMap(d, user(), id ? asItemId(id) : undefined)).map((n) => ({ ...n, competency: compDto(n.competency) })); },
     async trends(role) { await pump(); return roleTrends(d, user(), role); },
     async doc(id) { await pump(); const x = await d.career.getDoc(user().id, asItemId(id)); return x ? docDto(x) : null; },
+    async today() { await pump(); return todayActions(d, user()); },
+    async recommend(id) {
+      await postingOf(id);
+      const r = await recommendForPosting(d, user(), asItemId(id));
+      if (!r) throw new ApiError('not_found', {}, 404);
+      const alive: typeof r.similar = [];
+      for (const x of r.similar) if (await live(x.postingId)) alive.push(x);
+      return { ...r, similar: alive };
+    },
     async essay(b) {
       if (!b.question.trim()) throw new ApiError('VALIDATION', { field: 'question' }, 400);
       await pump();

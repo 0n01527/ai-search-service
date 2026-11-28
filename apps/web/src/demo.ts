@@ -13,7 +13,7 @@ export async function seedDemo(api: ApiClient) {
     k++;
     await api.items.create({
       meta: { fileName, mime: fileName.endsWith('.md') ? 'text/markdown' : 'text/plain', size: text.length, sha256: k.toString(16).padStart(64, '0'), kind: 'text', textLength: text.length },
-      chunks: [{ text }], storeOriginal: false, purpose: fileName.startsWith('공고') ? 'posting' : 'experience',
+      chunks: [{ text }], storeOriginal: false, purpose: fileName.startsWith('공고') ? 'posting' : fileName.startsWith('메모') ? 'other' : 'experience',
     });
   }
   // 지원 현황이 비어 보이지 않게: 한 곳은 지원, 한 곳은 서류 합격으로

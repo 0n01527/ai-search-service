@@ -1,7 +1,7 @@
 /** 취업 준비 API (설계서 8장): 공고 · 경험 카드 · 갭 분석 · 면접 · 지원 현황 · 역량 지도 */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, mergeCompetencies, moveApplication, patchExperience, prepareInterview, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
+import { analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, mergeCompetencies, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
 import type { Application, CareerDoc, Experience, GapView, InterviewQuestion, Item, ItemId, Match, Posting, Requirement, User } from '@dmi/core';
 import { answerQuestionBody, applicationBody, createExperienceBody, essayBody, experienceBody, matchBody, mergeBody, patchPostingBody, patchRequirementBody, purposeBody } from '@dmi/api-contract';
 import type { ApplicationDto, CareerDocDto, ExperienceDto, GapDto, MatchDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
@@ -118,6 +118,18 @@ export const careerRoutes = new Hono<AppEnv>()
     if (!b.ok) return b.res;
     const r = await setMatch(deps(c), me(c), c.req.param('requirementId'), b.data.verdict, b.data.experienceId);
     return r.ok ? c.json({ match: matchDto(r.value) }) : fail(c, r.error);
+  })
+
+  // ---------- 추천 (LLM 0번, 이유와 함께) ----------
+  .get('/career/today', async (c) => c.json({ actions: await todayActions(deps(c), me(c)) }))
+  .get('/career/postings/:id/recommend', async (c) => {
+    const p = await postingOf(c);
+    if (!p) return fail(c, { code: 'not_found' });
+    const r = await recommendForPosting(deps(c), me(c), p.posting.itemId);
+    if (!r) return fail(c, { code: 'not_found' });
+    // 휴지통에 있는 공고는 추천하지 않는다
+    const alive = await liveItems(deps(c), me(c), r.similar.map((x) => x.postingId));
+    return c.json({ ...r, similar: r.similar.filter((x) => alive.has(x.postingId)) });
   })
 
   // ---------- 면접 준비 ----------

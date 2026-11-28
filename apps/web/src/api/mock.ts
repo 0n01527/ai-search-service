@@ -618,5 +618,5 @@ const none = async () => { throw new ApiError('not_found', {}, 404); };
 const emptyCareer: CareerApi = {
   postings: async () => [], posting: none, patchPosting: none, patchRequirement: none, gap: none, setMatch: none, interview: none, answer: none, move: none,
   experiences: async () => [], experience: none, createExperience: none, patchExperience: none, deleteExperience: none,
-  competencies: async () => [], map: async () => [], trends: async () => [], doc: async () => null, setPurpose: none, essay: none, mergeCompetency: none,
+  competencies: async () => [], map: async () => [], trends: async () => [], doc: async () => null, setPurpose: none, essay: none, mergeCompetency: none, today: async () => [], recommend: none,
 };

@@ -172,3 +172,16 @@ describe('자소서 도우미 · 역량 합치기 API', () => {
     expect((await call('/api/career/competencies/nope/merge', 'POST', { into: 'sql' })).status).toBe(404);
   });
 });
+
+describe('추천 API', () => {
+  it('오늘 할 일과 공고 맞춤 추천 (이유 값과 함께)', async () => {
+    const t = await call('/api/career/today');
+    expect(t.status).toBe(200);
+    expect(Array.isArray(t.json.actions)).toBe(true);
+    for (const a of t.json.actions) { expect(typeof a.kind).toBe('string'); expect(a.params).toBeTypeOf('object'); }
+    const r = await call(`/api/career/postings/${postingId}/recommend`);
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ similar: expect.any(Array), materials: expect.any(Array) });
+    expect((await call('/api/career/postings/nope/recommend')).status).toBe(404);
+  });
+});

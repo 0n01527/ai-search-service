@@ -185,3 +185,20 @@
 .merge-row .row{margin-top:6px;flex-wrap:wrap}
 .merge-row select{border:1px solid var(--line);border-radius:7px;padding:6px 8px;min-height:36px;max-width:100%}
 @media (max-width:900px){.essay-layout{grid-template-columns:1fr}}
+
+/* 추천: 오늘 할 일 · 공고 맞춤 */
+.today{margin-top:8px}
+.small-note{font-size:12.5px}
+.today-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.today-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;background:var(--sheet);border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:var(--r-m)}
+.today-item.k-apply_deadline,.today-item.k-fill_gap{border-left-color:var(--warn)}
+.today-item.k-strengthen_card{border-left-color:var(--line-strong)}
+.today-text h3{font-size:15.5px;margin:0}
+.today-text p{margin:3px 0 0;font-size:13.5px;color:var(--ink-2)}
+.today-acts{flex:none;gap:6px}
+.recommend{margin-top:26px}
+.rec-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.rec-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.rec-list p{margin:4px 0 6px;font-size:13.5px;color:var(--ink-2)}
+.rec-list .tags{margin-top:6px}
+@media (max-width:560px){.today-item{flex-direction:column;align-items:flex-start}}

@@ -36,8 +36,10 @@ FILES = [
 career = os.path.join(data, 'career')
 POSTINGS = sorted(os.path.join(career, f) for f in os.listdir(career) if f.startswith('공고'))
 EXPERIENCES = sorted(os.path.join(career, f) for f in os.listdir(career) if f.startswith('경험'))
+# 경험 카드로 만들지 않은 메모: 홈의 "오늘 할 일"이 카드로 만들라고 추천하는 재료
+NOTES = sorted(os.path.join(career, f) for f in os.listdir(career) if f.startswith('메모'))
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.heic', '.bmp')
-assert not any(f.lower().endswith(IMAGE_EXT) for f in FILES + POSTINGS + EXPERIENCES), '시연 자료에 사진은 넣지 않는다'
+assert not any(f.lower().endswith(IMAGE_EXT) for f in FILES + POSTINGS + EXPERIENCES + NOTES), '시연 자료에 사진은 넣지 않는다'
 
 def items(req):
     return req.get(f'{base}/api/items?limit=100').json()['items']
@@ -91,6 +93,18 @@ with sync_playwright() as p:
         t0 = time.time()
         while len(items(pg.request)) < before + len(files) and time.time() - t0 < 120:
             pg.wait_for_timeout(1000)
+    # 메모는 홈에 넣고 용도를 "기타"로: 카드로 만들지 않은 자료라 "오늘 할 일"이 카드로 만들라고 추천한다
+    if NOTES:
+        before = len(items(pg.request))
+        pg.goto(f'{base}/')
+        pg.wait_for_selector('[data-testid=file-input]', state='attached')
+        pg.set_input_files('[data-testid=file-input]', NOTES)
+        t0 = time.time()
+        while len(items(pg.request)) < before + len(NOTES) and time.time() - t0 < 120:
+            pg.wait_for_timeout(1000)
+        for it in items(pg.request):
+            if it['fileName'].startswith('메모'):
+                pg.request.put(f"{base}/api/career/docs/{it['id']}/purpose", headers=H, data={'purpose': 'other'})
     got = wait_ready(pg, len(items(pg.request)), 600)
     # 취업 준비 해석(규칙)은 작업 루프가 바로 한다
     t0 = time.time()

@@ -50,4 +50,10 @@ export interface QuestionDto { id: string; postingId: string; ord: number; text:
 export interface InterviewDto { questions: QuestionDto[]; refining: boolean }
 export interface MapNodeDto { competency: CompetencyDto; experiences: { id: string; title: string }[]; required: 'must' | 'pref' | null; demand: number }
 export interface EssayDto { suggestions: { experience: { id: string; title: string; star: { s: string; t: string; a: string; r: string } }; score: number; competencyIds: string[]; forPosting: boolean }[]; feedback: string[] }
+export type TodayKindDto = 'add_posting' | 'add_experience' | 'apply_deadline' | 'make_card' | 'fill_gap' | 'strengthen_card' | 'practice_interview';
+export interface TodayActionDto { id: string; kind: TodayKindDto; score: number; target: { postingId?: string; experienceId?: string; itemId?: string }; params: Record<string, string | number> }
+export interface RecommendDto {
+  similar: { postingId: string; company: string; role: string; shared: string[]; score: number; dDay: number | null; readiness: number }[];
+  materials: { itemId: string; title: string; competencyId: string; requirementId: string; requirement: string }[];
+}
 export interface TrendDto { competencyId: string; name: string; count: number; postings: number }

@@ -179,3 +179,28 @@ describe('자소서 도우미 · 역량 합치기', () => {
     expect(await screen.findByText(/합쳤어요/u)).toBeInTheDocument();
   });
 });
+
+describe('추천: 오늘 할 일 · 맞춤 추천', () => {
+  it('홈의 오늘 할 일: 경험이 없으면 경험 넣기와 공고의 부족한 필수 항목을 이유와 함께', async () => {
+    const { api } = await seeded(false);
+    render(<App container={tc(api)} memory={['/']} locale="ko" />);
+    const box = await screen.findByRole('region', { name: '오늘 할 일' });
+    expect(await within(box).findByText('경험 자료를 넣어 보세요')).toBeInTheDocument();
+    expect(within(box).getByText('호서테크 부족한 필수 항목 보완')).toBeInTheDocument();
+    expect(within(box).getByText(/에 맞는 경험이 아직 없어요 · 준비도 0%/u)).toBeInTheDocument();
+  });
+  it('공고 화면의 맞춤 추천: 부족한 역량을 메울 내 메모를 카드로 만들고, 비슷한 공고를 보여 준다', async () => {
+    const { api } = await seeded();
+    const add = (s: string, fileName: string, text: string, purpose: 'posting' | 'other') =>
+      api.items.create({ meta: { fileName, mime: 'text/plain', size: text.length, sha256: s.repeat(64), kind: 'text', textLength: text.length }, chunks: [{ text }], storeOriginal: false, purpose });
+    await add('c', '누리 공고.txt', '(주)누리소프트 신입 채용\n[자격요건]\n- SQL 기본 문법\n- Git으로 협업해 본 분\n접수 기간: 2026.11.20 ~ 2099.12.20', 'posting');
+    await add('d', 'Docker 메모.txt', '개인 공부 메모. Docker 컨테이너로 블로그를 배포해 봤다.', 'other');
+    render(<App container={tc(api)} memory={['/postings/it_1']} locale="ko" />);
+    const box = await screen.findByRole('region', { name: '맞춤 추천' });
+    expect(within(box).getByRole('link', { name: /누리소프트/u })).toBeInTheDocument();
+    expect(within(box).getByText(/요구 역량 \d+% 겹침/u)).toBeInTheDocument();
+    expect(within(box).getByRole('link', { name: 'Docker 메모' })).toBeInTheDocument();
+    await userEvent.click(within(box).getByRole('button', { name: '카드로 만들기' }));
+    expect(await screen.findByText(/경험 카드로 만들었어요/u)).toBeInTheDocument();
+  });
+});

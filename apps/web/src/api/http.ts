@@ -1,4 +1,4 @@
-import type { EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto, TrendDto } from '@dmi/api-contract';
+import type { RecommendDto, TodayActionDto, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto, TrendDto } from '@dmi/api-contract';
 import type { CommentDto, InboxItemDto, AnswerDto, AnswerJobDto, OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
@@ -125,6 +125,8 @@ export function httpApiClient(base = ''): ApiClient {
         try { return (await call<{ doc: CareerDocDto }>(`/api/career/docs/${e(id)}`)).doc; }
         catch (x) { if (x instanceof ApiError && x.code === 'not_found') return null; throw x; }
       },
+      today: async () => (await call<{ actions: TodayActionDto[] }>('/api/career/today')).actions,
+      recommend: (id) => call<RecommendDto>(`/api/career/postings/${e(id)}/recommend`),
       essay: (b) => call<EssayDto>('/api/career/essay', { method: 'POST', body: JSON.stringify(b) }),
       mergeCompetency: async (id, into) => (await call<{ competencies: CompetencyDto[] }>(`/api/career/competencies/${e(id)}/merge`, { method: 'POST', body: JSON.stringify({ into }) })).competencies,
       setPurpose: async (id, purpose) => (await call<{ doc: CareerDocDto }>(`/api/career/docs/${e(id)}/purpose`, { method: 'PUT', body: JSON.stringify({ purpose }) })).doc,
