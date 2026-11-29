@@ -1,0 +1,45 @@
+{
+  // 설계서 14장. 리소스 ID는 노트북에서 `wrangler d1 create` 등으로 만든 뒤 채운다.
+  "name": "dropmyinfo",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/share-target"]
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "dropmyinfo", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "kv_namespaces": [{ "binding": "BLOBS", "id": "00000000000000000000000000000000" }],
+  "vectorize": [{ "binding": "VECTORS", "index_name": "chunks-eg2-256" }],
+  "ai": { "binding": "AI" },
+  "triggers": { "crons": ["*/2 * * * *"] },
+  "vars": {
+    "EMBEDDER": "workers-ai:@cf/google/embeddinggemma-2:256",
+    "VECTOR_INDEX": "vectorize",
+    "BLOB_STORE": "kv",
+    "OWNER_LLM": "runner",
+    "MEMBER_LLM": "workers-ai:@cf/qwen/qwen3-30b-a3b-fp8",
+    "DAILY_NEURON_BUDGET": "9000",
+    "MEMBER_DAILY_AI": "30"
+  }
+,
+  // 로컬 개발·E2E 프로필(설계서 6장): 원격 바인딩(AI·Vectorize) 없이 로컬 어댑터로 돈다
+  "env": {
+    "local": {
+      "d1_databases": [{ "binding": "DB", "database_name": "dropmyinfo-local", "database_id": "local", "migrations_dir": "migrations" }],
+      "kv_namespaces": [{ "binding": "BLOBS", "id": "local" }],
+      "vars": {
+        "EMBEDDER": "hash:256",
+        "VECTOR_INDEX": "d1-brute",
+        "BLOB_STORE": "kv",
+        "OWNER_LLM": "fake",
+        "MEMBER_LLM": "fake",
+        "DAILY_NEURON_BUDGET": "9000",
+        "MEMBER_DAILY_AI": "30",
+        // 로컬 전용 러너 토큰 (운영은 `wrangler secret put RUNNER_TOKEN`)
+        "RUNNER_TOKEN": "local-runner-token-0123456789abcdef0123"
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@dmi/core/testing": ["packages/core/src/testing/index.ts"],
+      "@dmi/core": [
+        "packages/core/src/index.ts"
+      ],
+      "@dmi/contracts": [
+        "packages/contracts/src/index.ts"
+      ],
+      "@dmi/adapters-local": [
+        "packages/adapters-local/src/index.ts"
+      ],
+      "@dmi/adapters-node": [
+        "packages/adapters-node/src/index.ts"
+      ],
+      "@dmi/adapters-cloudflare": [
+        "packages/adapters-cloudflare/src/index.ts"
+      ],
+      "@dmi/extractors": [
+        "packages/extractors/src/index.ts"
+      ],
+      "@dmi/i18n": [
+        "packages/i18n/src/index.ts"
+      ],
+      "@dmi/api-contract": [
+        "packages/api-contract/src/index.ts"
+      ]
+    },
+    "types": [
+      "vitest/globals",
+      "node"
+    ]
+  },
+  "exclude": ["packages/adapters-cloudflare", "packages/adapters-node/test"],
+  "include": [
+    "packages/*/src",
+    "packages/*/test",
+    "apps/runner/src",
+    "scripts/eval",
+    "apps/runner/test"
+  ]
+}

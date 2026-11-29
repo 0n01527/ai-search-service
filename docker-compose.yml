@@ -1,52 +1,22 @@
-name: dropmyinfo
-
+# DropMyInfo — 내 PC 전용. 켜기: docker compose up -d --build / 끄기: docker compose stop
+# 설정은 .env (.env.example을 복사). 토큰·비밀번호가 들어가므로 .env는 커밋하지 않는다.
 services:
-  db:
-    image: pgvector/pgvector:pg16
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-dropmyinfo}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dropmyinfo}
-      POSTGRES_DB: ${POSTGRES_DB:-dropmyinfo}
-    volumes:
-      - db-data:/var/lib/postgresql/data
-      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dropmyinfo}"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    restart: unless-stopped
-
-  web:
-    build: ./backend
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+  app:
+    build: .
+    image: dropmyinfo:latest
+    container_name: dropmyinfo
     env_file: .env
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-dropmyinfo}:${POSTGRES_PASSWORD:-dropmyinfo}@db:5432/${POSTGRES_DB:-dropmyinfo}
-      FILES_DIR: /data/files
-    volumes:
-      - files-data:/data/files
     ports:
-      - "127.0.0.1:8000:8000"   # 기본은 내 컴퓨터에서만 접속 (NFR-07)
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: unless-stopped
-
-  worker:
-    build: ./backend
-    command: python -m worker.worker
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-dropmyinfo}:${POSTGRES_PASSWORD:-dropmyinfo}@db:5432/${POSTGRES_DB:-dropmyinfo}
-      FILES_DIR: /data/files
+      - "127.0.0.1:8787:8787"     # 내 PC에서만 접속 (다른 기기·인터넷에서 안 열림)
     volumes:
-      - files-data:/data/files
-    depends_on:
-      db:
-        condition: service_healthy
+      - dmi-data:/data             # SQLite, 원본 파일, 백업. 컨테이너를 지워도 남는다
     restart: unless-stopped
+    read_only: true                # 쓰기는 /data와 /tmp만
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
 
 volumes:
-  db-data:
-  files-data:
+  dmi-data:

@@ -1,6 +1,5 @@
 @echo off
 chcp 65001 >nul
+rem DropMyInfo 끄기 (자료는 볼륨에 그대로 남습니다)
 cd /d "%~dp0"
-echo [DropMyInfo] 컨테이너를 멈춥니다 (데이터는 유지됩니다)...
-docker compose down
-pause
+docker compose stop

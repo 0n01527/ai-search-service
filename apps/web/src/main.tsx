@@ -1,0 +1,17 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './ui/tokens.css';
+import './ui/layout.css';
+import { App } from './App';
+import { createContainer } from './container';
+import { registerServiceWorker } from './features/pwa/shared';
+
+const container = createContainer();
+const start = () => createRoot(document.getElementById('root')!).render(<StrictMode><App container={container} /></StrictMode>);
+if (import.meta.env.VITE_DEMO === '1') {
+  // 시연판: 가상의 공고·경험을 넣은 뒤 그린다 (서비스 워커 없음)
+  void import('./demo').then(({ seedDemo }) => seedDemo(container.api)).finally(start);
+} else {
+  start();
+  registerServiceWorker();
+}

@@ -1,0 +1,39 @@
+{
+  "name": "dropmyinfo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit && tsc -p packages/adapters-cloudflare/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit && tsc -p apps/server/tsconfig.json --noEmit",
+    "test": "vitest run --project unit --project workers",
+    "deps": "depcruise packages apps --config .dependency-cruiser.cjs",
+    "check": "npm run lint && npm run typecheck && npm run deps && npm run test",
+    "dev": "npm run build -w @dmi/web && npm run dev -w @dmi/api",
+    "screens": "VITE_API=mock npm run build -w @dmi/web && python3 scripts/e2e/screens.py",
+    "eval": "vitest run --project eval",
+    "e2e": "bash scripts/e2e/stack.sh",
+    "backup": "node scripts/backup/d1-backup.mjs --remote",
+    "demo": "python3 scripts/demo/seed.py",
+    "build:server": "npm run build -w @dmi/web && npm run build -w @dmi/runner && npm run build -w @dmi/server",
+    "start:local": "DATA_DIR=.data DMI_LLM=fake node --no-warnings=ExperimentalWarning apps/server/dist/server.mjs",
+    "build:demo": "VITE_DEMO=1 npm run build -w @dmi/web -- --outDir dist-demo"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.9.0",
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.5",
+    "dependency-cruiser": "^16.10.4",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^4.1.0"
+  }
+}

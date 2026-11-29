@@ -1,30 +1,92 @@
-# DropMyInfo — 나만의 AI 검색엔진
+# DropMyInfo — 나만의 취업 준비 워크스페이스
 
-드롭하면 AI가 분류·저장하고, 말로 검색하면 원문(근거 위치 포함)이나 요약을 돌려주는 개인 검색엔진.
+채용 공고와 내 경험 자료(과제 보고서·동아리·알바·수상 기록)를 넣으면, 공고가 요구하는 역량을 **원문 문장과 함께** 뽑아
+내 경험 카드에 이어 주는 웹 서비스. 내 PC의 Docker 컨테이너 하나에서 돌고, 나 혼자 쓴다.
+생성형 AI와 서비스 개발 기말 프로젝트.
 
-## 실행
+- **추가 비용 0원**: AI는 내 Claude 구독(`claude setup-token`)만 쓴다. 종량제 API 키가 보이면 서버가 시작하지 않는다.
+- **합격을 예측하지 않는다**: 요구 항목마다 충족·부분·부족과 그 근거 경험을 보여 주고, 판정은 내가 바꿀 수 있다. 준비도는 겹침 비율일 뿐이다.
+- **글은 내가 쓴다**: 자소서를 대신 쓰지 않는다. 경험을 STAR로 정리하고, 면접 답을 점검만 한다.
+- **Claude가 없어도 돈다**: 모든 기능은 규칙으로 먼저 결과를 내고, Claude가 켜져 있으면 그 결과를 다듬는다.
 
-```
-copy .env.example .env
-docker compose up -d --build
-```
-
-- API 확인: http://localhost:8000/api/health
-- API 문서(직접 드롭 테스트): http://localhost:8000/docs
-
-## 구성
-
-| 컨테이너 | 역할 |
+| 화면 | 하는 일 |
 | --- | --- |
-| db | PostgreSQL 16 + pgvector (메타데이터·본문·벡터·작업 큐) |
-| web | FastAPI — 드롭, 조회, 검색 API |
-| worker | jobs 큐에서 작업을 가져와 추출·AI 분류·임베딩 처리 |
+| 홈 | 오늘 할 일 추천(이유와 함께), 다가오는 마감, 넣은 자료 안에서 말로 찾기 |
+| 공고 | 공고를 넣으면 필수·우대 요구 항목, 하는 일, 전형 절차, 마감을 뽑는다. 마감 순 목록 |
+| 공고 하나 (갭 분석) | 요구 항목마다 판정·근거 경험·원문 문장(형광펜), 준비도, 다음에 할 일, 맞춤 추천(비슷한 공고·메울 내 자료) |
+| 경험 | 자료에서 STAR 경험 카드를 만들고 고친다 (고친 칸은 AI가 다시 덮지 않음), 꼬리질문이 들어올 빈 디테일 점검 |
+| 자소서 도우미 | 문항에 맞는 경험 카드 3장, 공백 포함 글자 수·STAR 점검 (글은 내가 씀) |
+| 면접 준비 | 공고와 내 경험에서 나올 질문, 답을 쓰면 STAR·숫자·직무 연결 점검 |
+| 대화 연습 | 내 답에서 단어를 집어 파고드는 꼬리질문 훈련(디테일 7가지 점검), 시간을 재는 20분 모의 대화 |
+| 지원 현황 | 관심 → 지원 → 서류 합격 → 인적성·코테 → 면접 → 최종 보드, 단계마다 날짜 |
+| 역량 지도 | 직업기초능력(안쪽)·직무 역량(바깥) 지도, 공고를 고르면 요구 역량과 빈 곳, 직무 트렌드 |
+| 자료함 · 지식 우주 · 설정 | 넣은 자료 전체, 3D 자료 지도, 사용량·대기열·내보내기 |
 
-데이터는 Docker 볼륨 `db-data`, `files-data`에 저장됩니다.
+## 켜기 (Windows, Docker Desktop)
 
-## 진행 상황
+1. Docker Desktop을 켠다.
+2. Claude 구독 토큰을 만든다 (한 번, 1년 유효): 터미널에서 `claude setup-token` → 나온 `sk-ant-oat01-…`를 복사.
+3. `start.bat`을 두 번 누른다. 처음에는 `.env`가 열린다: 이메일·비밀번호·토큰을 채우고 저장한 뒤 다시 `start.bat`.
+4. 브라우저에서 http://localhost:8787 (내 PC에서만 열린다).
 
-- [x] 1주차: Docker 뼈대, 드롭 API, 중복 차단, 작업 큐, 텍스트 저장, 임시 검색
-- [ ] 2주차: 형식별 추출(PDF·DOCX·HWP·OCR·URL), AI 분류, 임베딩, 하이브리드 검색
-- [ ] 3주차: 지식 우주(Three.js), 화면
-- [ ] 4주차: 공유·대시보드·테스트
+끄기는 `stop.bat`. 자료는 Docker 볼륨 `dmi-data`에 남는다. 명령으로 하려면:
+
+```bash
+cp .env.example .env          # 채우기. .env는 커밋하지 않는다
+docker compose up -d --build  # 켜기
+docker compose logs -f app    # 로그
+docker compose stop           # 끄기
+```
+
+토큰을 비워 두면 Claude 없이 규칙만으로 돈다. 나중에 토큰을 넣고 다시 켜면 그때부터 Claude가 다듬는다.
+
+## 시연 자료 넣기
+
+사진·개인 자료가 없는 가상의 공고 3개, 경험 5개, 메모 1개가 `scripts/demo/data/career/`에 있다.
+
+```bash
+pip install playwright && python -m playwright install chromium
+python3 scripts/demo/seed.py http://localhost:8787 <이메일> <비밀번호>
+```
+
+서버 없이 화면만 보여 줄 때는 **시연판**: `npm run build:demo` → `apps/web/dist-demo/`를 아무 정적 서버로 연다.
+로그인된 가짜 API에 같은 시연 자료가 들어 있고, 서버와 같은 core 규칙으로 돈다 (Claude 다듬기·PDF·OCR만 빠짐, 새로고침하면 처음으로).
+
+## 구조 (경량 헥사고날)
+
+```
+apps/
+  server/     내 PC판 서버: Node http + Hono 앱, SQLite(node:sqlite), 작업 루프, 러너 자식 프로세스 (container.ts가 조립)
+  api/        HTTP 라우트(Hono)·작업 처리·마이그레이션 (서버가 그대로 쓴다)
+  runner/     claude -p 를 부르는 러너 (서버가 만든 프롬프트만 받는다)
+  web/        React 19 화면 (Vite). 글자 뽑기·OCR·zip·우주 배치는 브라우저에서
+packages/
+  core/       도메인·포트·유스케이스. career/ = 취업 준비 (외부 라이브러리 import 없음)
+  contracts/  포트 계약 테스트 — 메모리·SQLite 어댑터가 같은 테스트를 통과
+  adapters-node/  SQLite(D1 호환 층)·파일 저장소·e5 임베딩
+  adapters-cloudflare/ D1 SQL 어댑터 (SQLite 위에서 그대로 재사용)
+  adapters-local/ 메모리 어댑터 (테스트·가짜 API)
+  extractors/ PDF·DOCX·PPTX·XLSX·HWP(X)·카톡·메일·OCR
+  api-contract/ zod 스키마 (화면·API 공용)
+  i18n/       ko·en 문구
+```
+
+설계 원칙과 작업 규칙은 [`CLAUDE.md`](CLAUDE.md), 설계 요약은 [`docs/design.md`](docs/design.md)
+(원본: [설계서](https://claude.ai/artifact/T4UzUE2JUviPTdu5sSNUqn) · [SRS+PRD](https://claude.ai/artifact/3wZxT4cbovnVdwrajysRRg)).
+
+## 개발
+
+필요한 것: Node 22 이상. E2E는 Python 3.11+와 Playwright.
+
+```bash
+npm ci
+npm run check                 # 린트·타입·의존 규칙·단위·계약·API 테스트 (커밋 전에 반드시, CI도 같음)
+npm run build:server && DMI_OWNER_EMAIL=me@example.com DMI_OWNER_PASSWORD=password1 npm run start:local
+cd apps/web && VITE_API=mock npx vite   # 서버 없이 화면만 (가짜 API가 서버와 같은 core 규칙을 메모리로 돌림)
+npm run e2e                   # 서버 빌드 → 빈 데이터로 6개 조합(3크기 × ko·en) 전체 시나리오
+```
+
+## 문서
+
+- [설계 요약](docs/design.md) · [받아들이기 기준](docs/acceptance.md) · [운영(켜기·백업·문제 해결)](docs/operations.md)
+- [남은 일](docs/plan.md) · [내 PC에서 확인할 것](docs/laptop-todo.md) · [지난 판(Cloudflare) 문서](docs/archive/)

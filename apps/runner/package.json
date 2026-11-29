@@ -1,0 +1,10 @@
+{
+  "name": "@dmi/runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/runner.mjs --banner:js=\"import { createRequire as __dmiCreateRequire } from 'node:module'; const require = __dmiCreateRequire(import.meta.url);\"",
+    "start": "node dist/runner.mjs"
+  }
+}

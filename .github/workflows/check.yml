@@ -1,0 +1,30 @@
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - name: 비밀값이 커밋되지 않았는지 확인 (NFR-09)
+        run: "! git ls-files | grep -E '(^|/)(\\.env|\\.dev\\.vars)$'"
+  e2e:
+    # 전체 E2E: 내 PC판 서버(Node + SQLite, 가짜 LLM) + 빌드한 웹, 취업 흐름 포함 × 3크기 × ko·en
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm ci
+      - run: pip install 'playwright>=1.49' && python -m playwright install --with-deps chromium
+      - run: bash scripts/e2e/stack.sh e2e-shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-shots, path: e2e-shots, retention-days: 7 }

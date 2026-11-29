@@ -1,0 +1,39 @@
+/* 사용량 대시보드 (FR-29). 막대 색은 dataviz 검사기로 확인: 밝은 #0A8C80 / 어두운 #1FA89A (명도·채도·대비 통과) */
+.usage { --bar: #0A8C80; }
+:root[data-theme='dark'] .usage { --bar: #1FA89A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .usage { --bar: #1FA89A; } }
+
+.usage-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px 24px; align-items: start; }
+.usage-providers { grid-column: 1 / -1; }
+
+.usage-chart { margin: 0; }
+.usage-chart figcaption { font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+.usage-chart .uc-bars { list-style: none; margin: 0; padding: 0 0 22px; height: 150px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; border-bottom: 1px solid var(--line); position: relative; }
+.usage-chart .uc-bar { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; outline: none; border-radius: 4px; }
+.usage-chart .uc-bar .uc-fill { width: min(28px, 70%); background: var(--bar); border-radius: 4px 4px 0 0; min-height: 0; }
+.usage-chart .uc-bar .uc-fill[data-zero] { height: 2px !important; background: var(--line-strong); border-radius: 1px; }
+.usage-chart .uc-bar .uc-x { position: absolute; bottom: -20px; font-size: 11.5px; color: var(--ink-3); }
+.usage-chart .uc-bar:hover .uc-fill, .usage-chart .uc-bar:focus-visible .uc-fill { filter: brightness(1.12); }
+.usage-chart .uc-bar:focus-visible { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--teal); }
+.usage-chart .uc-tip {
+  position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 2; width: max-content; max-width: 220px;
+  background: var(--ink); color: var(--sheet); font-size: 12px; line-height: 1.45; padding: 6px 9px; border-radius: var(--r-s); pointer-events: none; display: none;
+}
+/* 가운데 막대는 왼쪽·오른쪽 끝에 맞춰 화면 밖으로 나가지 않게 */
+.usage-chart .uc-bar:nth-child(-n+3) .uc-tip { left: 0; transform: none; }
+.usage-chart .uc-bar:nth-child(n+4) .uc-tip { left: auto; right: 0; transform: none; }
+.usage-chart .uc-bar:first-child .uc-tip { left: 0; transform: none; }
+.usage-chart .uc-bar:last-child .uc-tip { left: auto; right: 0; transform: none; }
+.usage-chart .uc-bar:hover .uc-tip, .usage-chart .uc-bar:focus-visible .uc-tip { display: block; }
+.usage-chart .uc-axis { font-size: 11.5px; margin: 6px 0 0; }
+
+.usage table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.usage caption { text-align: left; font-size: 13px; color: var(--ink-2); padding-bottom: 6px; }
+.usage th, .usage td { padding: 6px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: top; }
+.usage td { text-align: right; font-variant-numeric: tabular-nums; }
+.usage thead th { color: var(--ink-3); font-size: 12.5px; }
+.usage thead th:not(:first-child) { text-align: right; }
+.usage-stats th { color: var(--ink-2); padding-right: 12px; }
+
+@media (max-width: 720px) { .usage-grid { grid-template-columns: 1fr; } }
+.usage tbody tr:last-child > * { border-bottom: 0; }
