@@ -185,3 +185,20 @@ describe('추천 API', () => {
     expect((await call('/api/career/postings/nope/recommend')).status).toBe(404);
   });
 });
+
+describe('대화 연습 API', () => {
+  it('꼬리질문: 빈 기록이면 첫 질문, 답을 보내면 다음 꼬리질문과 디테일 점검', async () => {
+    const s = await call('/api/career/drill', 'POST', { chain: [] });
+    expect(s.json.next).toBe(s.json.start);
+    const n = await call('/api/career/drill', 'POST', { chain: [{ q: s.json.start, a: '우리 팀이 만들었습니다.' }] });
+    expect(n.json.next).toMatch(/본인이 직접/u);
+    expect(n.json.profile.checks.self).toBe(false);
+    expect((await call('/api/career/drill', 'POST', { experienceId: 'nope', chain: [] })).status).toBe(404);
+    expect((await call('/api/career/drill', 'POST', { chain: Array.from({ length: 7 }, () => ({ q: 'q', a: 'a' })) })).json.error.code).toBe('VALIDATION');
+  });
+  it('20분 모의 대화 순서', async () => {
+    const r = await call(`/api/career/practice?posting=${postingId}`);
+    expect(r.json.segments.map((s: { minutes: number }) => s.minutes)).toEqual([4, 8, 5, 3]);
+    expect((await call('/api/career/practice?posting=nope')).status).toBe(404);
+  });
+});

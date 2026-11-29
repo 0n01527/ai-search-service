@@ -18,6 +18,7 @@ SRS+PRD v1.0의 JR 요구사항마다 통과한 자동 테스트가 어디 있�
 | JR-11 | 역량 합치기 (직업기초능력은 보호) | `career.test.ts`(mergeCompetencies), `career.worker.test.ts`, `career-screen.test.tsx` | — |
 | JR-12 | 오늘 할 일 추천: 마감·준비도·빈 칸·면접 단계로 고르고 이유를 함께 (LLM 0번) | `recommend.test.ts`, `career.worker.test.ts`(추천 API), `career-screen.test.tsx` | 홈의 오늘 할 일 칸 |
 | JR-13 | 공고 맞춤 추천: 비슷한 공고, 부족한 역량을 메울 내 자료 → 카드로 만들기 | `recommend.test.ts`, `career.worker.test.ts`, `career-screen.test.tsx` | — |
+| JR-14 | 대화 연습: 경험 카드 디테일 7가지 점검, 내 답에서 단어를 집는 꼬리질문(6단계·막힘 표시), 20분 모의 대화(구간 시계) | `drill.test.ts`, `career.worker.test.ts`(대화 연습 API), `career-screen.test.tsx` | — |
 | JR-10 | 직무 트렌드 (LLM 0번) | `career.test.ts`(roleTrends), `career.worker.test.ts` | 역량 지도 오른쪽 |
 | NFR | Claude 출력 검증: 스키마, 원문 인용, 후보 밖 경험 버림, 금지 표현 | `career.test.ts`(parse*Output·locateQuote·hasBannedClaim·completeCareerTask) | — |
 | NFR | 러너: 낡은 작업은 넘기지 않음, 실패 재시도, 규칙 결과 유지 | `packages/core/test/runner.test.ts`(러너와 취업 준비 작업) | — |

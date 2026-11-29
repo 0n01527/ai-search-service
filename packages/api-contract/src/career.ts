@@ -21,6 +21,8 @@ export const experienceBody = z.object({
 }).partial();
 export const createExperienceBody = experienceBody.required({ title: true });
 export const essayBody = z.object({ question: z.string().trim().min(1).max(1000), postingId: z.string().max(200).optional(), limit: z.number().int().min(50).max(5000).default(700), draft: z.string().max(10_000).optional() });
+export const drillBody = z.object({ experienceId: z.string().max(200).optional(), chain: z.array(z.object({ q: z.string().max(300), a: z.string().max(3000) })).max(6).default([]) });
+export type DrillBody = z.input<typeof drillBody>;
 export const mergeBody = z.object({ into: z.string().min(1).max(80) });
 export type EssayBody = z.input<typeof essayBody>;
 
@@ -56,4 +58,8 @@ export interface RecommendDto {
   similar: { postingId: string; company: string; role: string; shared: string[]; score: number; dDay: number | null; readiness: number }[];
   materials: { itemId: string; title: string; competencyId: string; requirementId: string; requirement: string }[];
 }
+export type DetailKeyDto = 'self' | 'number' | 'tool' | 'why' | 'obstacle' | 'alternative' | 'lesson';
+export interface DetailProfileDto { checks: Record<DetailKeyDto, boolean>; score: number; numbers: string[]; tools: string[] }
+export interface DrillDto { next: string | null; start: string; level: number; profile: DetailProfileDto; gained: number; stuck: number; missing: DetailKeyDto[]; experienceId: string | null; cardMissing: DetailKeyDto[] }
+export interface PracticeSegmentDto { key: 'life' | 'hardest' | 'role' | 'reverse'; minutes: number; question: string; experienceId?: string; requirementId?: string }
 export interface TrendDto { competencyId: string; name: string; count: number; postings: number }

@@ -1,9 +1,9 @@
 /** 취업 준비 API (설계서 8장): 공고 · 경험 카드 · 갭 분석 · 면접 · 지원 현황 · 역량 지도 */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, mergeCompetencies, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
+import { analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
 import type { Application, CareerDoc, Experience, GapView, InterviewQuestion, Item, ItemId, Match, Posting, Requirement, User } from '@dmi/core';
-import { answerQuestionBody, applicationBody, createExperienceBody, essayBody, experienceBody, matchBody, mergeBody, patchPostingBody, patchRequirementBody, purposeBody } from '@dmi/api-contract';
+import { drillBody, answerQuestionBody, applicationBody, createExperienceBody, essayBody, experienceBody, matchBody, mergeBody, patchPostingBody, patchRequirementBody, purposeBody } from '@dmi/api-contract';
 import type { ApplicationDto, CareerDocDto, ExperienceDto, GapDto, MatchDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
 import type { AppEnv } from '../env';
 import type { Deps } from '../deps';
@@ -130,6 +130,19 @@ export const careerRoutes = new Hono<AppEnv>()
     // 휴지통에 있는 공고는 추천하지 않는다
     const alive = await liveItems(deps(c), me(c), r.similar.map((x) => x.postingId));
     return c.json({ ...r, similar: r.similar.filter((x) => alive.has(x.postingId)) });
+  })
+
+  // ---------- 대화형 면접 연습: 꼬리질문 훈련, 20분 모의 대화 (LLM 0번, 기록은 저장하지 않음) ----------
+  .post('/career/drill', async (c) => {
+    const b = await body(c, drillBody);
+    if (!b.ok) return b.res;
+    const r = await drillTurn(deps(c), me(c), b.data);
+    return r.ok ? c.json(r.value) : fail(c, r.error);
+  })
+  .get('/career/practice', async (c) => {
+    const q = c.req.query('posting');
+    const r = await practiceFor(deps(c), me(c), q ? asItemId(q.slice(0, 200)) : undefined);
+    return r.ok ? c.json({ segments: r.value }) : fail(c, r.error);
   })
 
   // ---------- 면접 준비 ----------

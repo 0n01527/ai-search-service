@@ -1,4 +1,4 @@
-import type { RecommendDto, TodayActionDto, EssayBody, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceBody, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, PurposeDto, QuestionDto, RequirementDto, StageDto, TrendDto, VerdictDto } from '@dmi/api-contract';
+import type { DrillBody, DrillDto, PracticeSegmentDto, RecommendDto, TodayActionDto, EssayBody, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceBody, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, PurposeDto, QuestionDto, RequirementDto, StageDto, TrendDto, VerdictDto } from '@dmi/api-contract';
 import type { CommentDto, InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, RestoreMetaDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
@@ -117,6 +117,10 @@ export interface CareerApi {
   today(): Promise<TodayActionDto[]>;
   /** 공고 맞춤 추천: 비슷한 공고, 부족한 역량을 메울 내 자료 */
   recommend(postingId: string): Promise<RecommendDto>;
+  /** 꼬리질문 훈련: 지금까지 문답을 보내면 다음 꼬리질문과 디테일 점검 */
+  drill(b: DrillBody): Promise<DrillDto>;
+  /** 20분 모의 대화 순서 */
+  practice(postingId?: string): Promise<PracticeSegmentDto[]>;
 }
 
 export class ApiError extends Error {

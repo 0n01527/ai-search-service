@@ -204,3 +204,39 @@ describe('추천: 오늘 할 일 · 맞춤 추천', () => {
     expect(await screen.findByText(/경험 카드로 만들었어요/u)).toBeInTheDocument();
   });
 });
+
+describe('대화 연습: 꼬리질문 훈련 · 20분 모의 대화', () => {
+  it('카드를 고르면 그 카드로 시작하고, 팀 이야기만 하면 "본인이 직접 한 일"을 파고든다', async () => {
+    const { api } = await seeded();
+    const card = (await api.career.experiences())[0]!;
+    render(<App container={tc(api)} memory={[`/practice?card=${encodeURIComponent(card.id)}`]} locale="ko" />);
+    expect(await screen.findByText(/“데이터베이스 팀 프로젝트 결과 보고서”에서 가장 어려웠던 문제/u)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '꼬리질문이 들어올 곳' })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('내 답'), '우리 팀이 주문 시스템을 만들었습니다.');
+    await userEvent.click(screen.getByRole('button', { name: '답하고 다음 꼬리질문' }));
+    expect(await screen.findByText(/본인이 직접 한 일만 따로/u)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('내 답'), '잘 기억이 안 납니다.');
+    await userEvent.click(screen.getByRole('button', { name: '답하고 다음 꼬리질문' }));
+    expect(await screen.findByText(/이 단계에서 막혔어요/u)).toBeInTheDocument();
+  });
+  it('20분 모의 대화: 네 단계 계획을 보여 주고, 시작하면 시계와 질문, 마치면 계획 대비 시간', async () => {
+    const { api } = await seeded();
+    render(<App container={tc(api)} memory={['/practice?mode=mock&posting=it_1']} locale="ko" />);
+    expect(await screen.findByText('인생 이야기와 결정')).toBeInTheDocument();
+    expect(screen.getByText('가장 어려웠던 문제')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '20분 시작' }));
+    expect(await screen.findByText('4:00')).toBeInTheDocument();
+    for (let i = 0; i < 3; i++) await userEvent.click(screen.getByRole('button', { name: '다음 단계' }));
+    await userEvent.click(screen.getByRole('button', { name: '마치기' }));
+    expect(await screen.findByText(/모의 대화를 마쳤어요/u)).toBeInTheDocument();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+  it('경험 카드 화면에 꼬리질문 대비 점검이 있다', async () => {
+    const { api } = await seeded();
+    const card = (await api.career.experiences())[0]!;
+    render(<App container={tc(api)} memory={[`/experiences/${encodeURIComponent(card.id)}`]} locale="ko" />);
+    const box = await screen.findByRole('region', { name: '꼬리질문이 들어올 곳' });
+    expect(within(box).getByText('본인 역할')).toBeInTheDocument();
+    expect(within(box).getByRole('link', { name: '이 카드로 꼬리질문 훈련' })).toBeInTheDocument();
+  });
+});

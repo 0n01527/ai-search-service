@@ -8,6 +8,8 @@ import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { ApiError } from '../../api/client';
 import { careerKey } from './common';
+import { cardDepth } from '@dmi/core';
+import { DetailMeter } from './PracticePage';
 import { compName } from './ExperiencesPage';
 
 type Form = { title: string; period: string; role: string; s: string; t: string; a: string; r: string; skills: string; competencyIds: string[] };
@@ -85,6 +87,12 @@ export function ExperiencePage() {
             ))}
           </div>
         </fieldset>
+        <section className="map-panel depth-panel" aria-labelledby="depth-h">
+          <h3 id="depth-h"><FormattedMessage id="career.practice.cardHoles" /></h3>
+          <p className="muted"><FormattedMessage id="career.exp.depthNote" /></p>
+          <DetailMeter checks={cardDepth({ title: f.title, role: f.role, star: { s: f.s, t: f.t, a: f.a, r: f.r } }).checks} />
+          <Link className="btn" style={{ marginTop: 10 }} to={`/practice?mode=drill&card=${encodeURIComponent(e.id)}`}><FormattedMessage id="career.exp.drill" /></Link>
+        </section>
         <div className="row form-foot">
           {e.itemId && <Link className="btn ghost" to={`/items/${encodeURIComponent(e.itemId)}`}><FormattedMessage id="career.exp.source" values={{ t: e.itemTitle ?? '' }} /></Link>}
           <span className="spacer" />

@@ -24,6 +24,10 @@ export function InterviewPage() {
       <h1><FormattedMessage id="career.interview.title" /></h1>
       {p && <p className="lead">{[p.company, p.role].filter(Boolean).join(' · ')}</p>}
       <p className="note"><FormattedMessage id="career.interview.lead" /></p>
+      <p className="row" style={{ marginTop: 10 }}>
+        <Link className="btn" to="/practice?mode=drill"><FormattedMessage id="career.practice.drill" /></Link>
+        <Link className="btn" to={`/practice?mode=mock&posting=${encodeURIComponent(postingId)}`}><FormattedMessage id="career.practice.mock" /></Link>
+      </p>
       {qs.isError && <div className="empty" role="alert"><FormattedMessage id="career.posting.notFound" /></div>}
       {qs.data?.refining && <p className="refining" role="status"><FormattedMessage id="career.interview.refining" /></p>}
       <ol className="questions">
