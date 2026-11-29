@@ -17,6 +17,8 @@ RUN npm run build:server
 FROM node:${NODE_VERSION}-bookworm-slim AS deps
 WORKDIR /app
 ARG TRANSFORMERS_VERSION=3
+# onnxruntime-node가 기본으로 CUDA(GPU) 바이너리를 받으려다 404로 실패한다 → CPU판만 쓴다
+ENV npm_config_onnxruntime_node_install_cuda=skip
 RUN npm init -y >/dev/null \
  && npm install --omit=dev --no-audit --no-fund @huggingface/transformers@${TRANSFORMERS_VERSION}
 RUN node --input-type=module -e "import { env, pipeline } from '@huggingface/transformers'; env.cacheDir = '/opt/models'; const p = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small', { dtype: 'q8' }); const o = await p(['query: 테스트'], { pooling: 'mean', normalize: true }); console.log('e5 ok', o.dims);"
