@@ -39,7 +39,7 @@ describe('사용량 대시보드 (FR-29·34)', () => {
     // 공급자별: 소유자 분류 2번은 구독, 임베딩 2 + 답변 1은 Workers AI
     const prov = within(box).getByRole('table', { name: '어디서 처리했나' });
     const calls = (name: string) => within(prov).getByRole('rowheader', { name }).closest('tr')!.querySelectorAll('td')[0]!.textContent;
-    expect([calls('Claude 구독 (노트북)'), calls('Cloudflare 무료 AI')]).toEqual(['2', '3']);
+    expect([calls('Claude 구독 (내 PC)'), calls('규칙 (내 PC 안)')]).toEqual(['2', '3']);
 
     // 서버 계산과 화면이 같은 출처: 보고서 합계 = 기록 합계
     const r = await api.usageReport(7);

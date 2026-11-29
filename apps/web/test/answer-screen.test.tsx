@@ -41,7 +41,7 @@ describe('요약 답변 화면 (FR-20)', () => {
     await userEvent.click(screen.getByRole('button', { name: '찾은 자료로 요약해줘' }));
     const panel = await screen.findByRole('region', { name: '찾은 자료로 만든 요약' });
     // 회원은 무료 AI로 바로
-    expect(await within(panel).findByText(/Cloudflare 무료 AI/u)).toBeInTheDocument();
+    expect(await within(panel).findByText(/규칙 \(내 PC 안\)/u)).toBeInTheDocument();
     cleanup();
     render(<App container={tc(api)} memory={['/search?q=소켓']} locale="ko" />);
     await userEvent.click(await screen.findByRole('button', { name: '찾은 자료로 요약해줘' }));

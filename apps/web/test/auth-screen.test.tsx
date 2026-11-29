@@ -27,7 +27,7 @@ describe('로그인 화면 (MockApiClient) — 계정 하나, 가입 없음', ()
     await userEvent.type(screen.getByLabelText('비밀번호'), 'password1');
     await userEvent.click(screen.getByRole('button', { name: '로그인' }));
     expect(await screen.findByText('오도윤')).toBeInTheDocument();
-    expect(screen.getByText('관리자')).toBeInTheDocument();
+    expect(screen.getByText('내 계정')).toBeInTheDocument();
     await userEvent.click(screen.getAllByTitle('로그아웃')[0]!);
     expect(await screen.findByRole('button', { name: '로그인' })).toBeInTheDocument();
   });

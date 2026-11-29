@@ -34,21 +34,19 @@ export function UsageBox() {
                 <td>{r.corrections.classified ? <FormattedMessage id="usage.corrections.value" values={{ edited: r.corrections.edited, total: r.corrections.classified, pct: Math.round((r.corrections.edited / r.corrections.classified) * 100) }} /> : '—'}</td></tr>
               <tr><th scope="row"><FormattedMessage id="usage.totals" /></th>
                 <td><FormattedMessage id="usage.totals.value" values={{ calls: r.totals.calls, input: intl.formatNumber(r.totals.inputTokens), output: intl.formatNumber(r.totals.outputTokens) }} /></td></tr>
-              <tr><th scope="row"><FormattedMessage id="usage.neurons" /></th><td><FormattedNumber value={r.totals.neurons} maximumFractionDigits={1} /></td></tr>
               <tr><th scope="row"><FormattedMessage id="usage.cost" /></th><td><b><FormattedMessage id="ai.zero" /></b></td></tr>
             </tbody>
           </table>
           {r.providers.length > 0 && (
             <table className="usage-providers">
               <caption><FormattedMessage id="usage.byProvider" /></caption>
-              <thead><tr><th scope="col"><FormattedMessage id="usage.col.provider" /></th><th scope="col"><FormattedMessage id="usage.col.calls" /></th><th scope="col"><FormattedMessage id="usage.col.tokens" /></th><th scope="col"><FormattedMessage id="usage.col.neurons" /></th></tr></thead>
+              <thead><tr><th scope="col"><FormattedMessage id="usage.col.provider" /></th><th scope="col"><FormattedMessage id="usage.col.calls" /></th><th scope="col"><FormattedMessage id="usage.col.tokens" /></th></tr></thead>
               <tbody>
                 {r.providers.map((p) => (
                   <tr key={p.provider}>
                     <th scope="row">{PROVIDER[p.provider] ? intl.formatMessage({ id: PROVIDER[p.provider] }) : p.provider}</th>
                     <td><FormattedNumber value={p.calls} /></td>
                     <td><FormattedNumber value={p.inputTokens} /> / <FormattedNumber value={p.outputTokens} /></td>
-                    <td><FormattedNumber value={p.neurons} maximumFractionDigits={1} /></td>
                   </tr>
                 ))}
               </tbody>
