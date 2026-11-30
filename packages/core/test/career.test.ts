@@ -248,13 +248,15 @@ describe('유스케이스: 공고·경험 → 갭 분석 → 면접 → 보드',
     const card = cardsSorted[Number(cardLabel.slice(1)) - 1]!;
     const target = rows[Number(withCand[1]!.slice(1)) - 1]!;
     const out = JSON.stringify({ matches: rows.map((r) => (r === target
-      ? { req: `[${r.requirement.text}]`, exp: card.title as string | null, verdict: 'partial', reason: '알바 교육 경험' }
+      ? { req: `[${r.requirement.text}]`, exp: card.title as string | null, verdict: 'partial', reason: `${cardLabel}에서 비슷한 일을 했어요` }
       : { req: r.requirement.text, exp: null, verdict: 'missing', reason: '근거 카드 없음' })), next_steps: [] });
     expect(await completeCareerTask(d, job, out, { inputTokens: 1, outputTokens: 1, model: 'sonnet', ms: 1 })).toBe(true);
     const after = await analyzeGap(d, user, asItemId('post'));
     if (!after.ok) throw new Error();
     expect(after.value.by).toBe('claude');
     expect(after.value.rows.every((r) => r.match?.by === 'claude')).toBe(true);
+    // 사람이 읽는 이유 문장에 내부 이름표(E1·R2)가 남지 않는다 (실제 노트북: "E4에서 React로 …")
+    expect(after.value.rows.every((r) => !/\b[ER]\d+\b/u.test(r.match?.reason ?? ''))).toBe(true);
     // 카드 제목으로도 그 카드를 근거로 찾았다
     expect(after.value.rows.find((r) => r.requirement.id === target.requirement.id)!.match).toMatchObject({ experienceId: card.id, verdict: 'partial', by: 'claude' });
   });

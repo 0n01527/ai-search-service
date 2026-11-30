@@ -3,7 +3,7 @@
  * 그래서 화면 테스트·시연에서도 공고 해석·갭 분석·면접 질문이 실제와 같은 규칙으로 나온다.
  */
 import {
-  analyzeGap, answerQuestion, asChunkId, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, moveApplication,
+  knownValue, analyzeGap, answerQuestion, asChunkId, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, moveApplication,
   drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, mergeCompetencies, patchExperience, practiceFor, recommendForPosting, todayActions, prepareInterview, registerCareerDoc, roleTrends, runCareerJob, setMatch, setPurpose, suggestForEssay,
 } from '@dmi/core';
 import type { AppError, Application, CareerDeps, CareerDoc, Competency, Experience, InterviewQuestion, Item, Match, Posting, Purpose, Requirement, Result, User } from '@dmi/core';
@@ -16,7 +16,7 @@ const unwrap = <T>(r: Result<T>): T => {
   if (!r.ok) { const e = r.error as AppError; throw new ApiError(e.code, (e.params ?? {}) as Record<string, string | number | boolean>, STATUS[e.code] ?? 400); }
   return r.value;
 };
-const postingDto = (p: Posting, title: string): PostingDto => ({ itemId: p.itemId, title, company: p.company, role: p.role, employment: p.employment, deadline: p.deadline, stages: p.stages, duties: p.duties, updatedAt: p.updatedAt });
+const postingDto = (p: Posting, title: string): PostingDto => ({ itemId: p.itemId, title, company: knownValue(p.company), role: knownValue(p.role), employment: knownValue(p.employment), deadline: p.deadline, stages: p.stages, duties: p.duties, updatedAt: p.updatedAt });
 const reqDto = ({ userId: _u, ...r }: Requirement): RequirementDto => r;
 const appDto = ({ userId: _u, ...a }: Application): ApplicationDto => a;
 const matchDto = ({ userId: _u, ...m }: Match): MatchDto => m;

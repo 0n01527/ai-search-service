@@ -1,7 +1,7 @@
 /** 취업 준비 API (설계서 8장): 공고 · 경험 카드 · 갭 분석 · 면접 · 지원 현황 · 역량 지도 */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
+import { knownValue, analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
 import type { Application, CareerDoc, Experience, GapView, InterviewQuestion, Item, ItemId, Match, Posting, Requirement, User } from '@dmi/core';
 import { drillBody, practiceNoteBody, answerQuestionBody, applicationBody, createExperienceBody, essayBody, experienceBody, matchBody, mergeBody, patchPostingBody, patchRequirementBody, purposeBody } from '@dmi/api-contract';
 import type { ApplicationDto, CareerDocDto, ExperienceDto, GapDto, MatchDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
@@ -11,7 +11,7 @@ import { body, fail } from '../http';
 import { requireUser } from '../session';
 
 // ---------- DTO (userId는 화면에 보내지 않는다) ----------
-const postingDto = (p: Posting, title: string): PostingDto => ({ itemId: p.itemId, title, company: p.company, role: p.role, employment: p.employment, deadline: p.deadline, stages: p.stages, duties: p.duties, updatedAt: p.updatedAt });
+const postingDto = (p: Posting, title: string): PostingDto => ({ itemId: p.itemId, title, company: knownValue(p.company), role: knownValue(p.role), employment: knownValue(p.employment), deadline: p.deadline, stages: p.stages, duties: p.duties, updatedAt: p.updatedAt });
 const reqDto = (r: Requirement): RequirementDto => ({ id: r.id, postingId: r.postingId, ord: r.ord, text: r.text, kind: r.kind, competencyId: r.competencyId, chunkId: r.chunkId, quote: r.quote });
 const appDto = (a: Application): ApplicationDto => ({ postingId: a.postingId, stage: a.stage, dates: a.dates, memo: a.memo, updatedAt: a.updatedAt });
 const matchDto = (m: Match): MatchDto => ({ requirementId: m.requirementId, experienceId: m.experienceId, verdict: m.verdict, reason: m.reason, by: m.by, updatedAt: m.updatedAt });

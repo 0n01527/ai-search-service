@@ -53,7 +53,8 @@ export function locateQuote(quote: string, chunks: Pick<Chunk, 'id' | 'text'>[])
 
 /** "미기재"·"정보 없음"·"N/A" 처럼 모른다는 값은 빈칸으로 (화면에 그대로 나오지 않게) */
 const UNKNOWN = /^\s*(-|—|미기재|미정|없음|정보\s*없음|명시(되지)?\s*않|알\s*수\s*없|해당\s*없|not\s+(specified|stated|mentioned)|unknown|n\/a|none)/iu;
-const known = (s: string) => (UNKNOWN.test(s) ? '' : s);
+export const knownValue = (s: string) => (UNKNOWN.test(s) ? '' : s);
+const known = knownValue;
 export function parsePostingOutput(text: string, chunks: Pick<Chunk, 'id' | 'text'>[]): AiPosting | null {
   const o = extractJson(text) as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || !Array.isArray(o.requirements)) return null;

@@ -219,7 +219,7 @@ export async function completeCareerTask(d: CareerDeps, job: Job, text: string, 
     if (ctx.fingerprint !== job.payload.fingerprint) return 'stale';
     const g = parseGapOutput(text);
     if (!g) return 'bad_output';
-    const { reqOf, expOf, labelOfExp } = resolvers(ctx);
+    const { reqOf, expOf, labelOfExp, unlabel } = resolvers(ctx);
     const valid = new Set(ctx.exps.map((e) => e.id));
     const keepMine = new Set(ctx.matches.filter((m) => m.by === 'me').map((m) => m.requirementId));
     const ms: Match[] = [];
@@ -229,21 +229,21 @@ export async function completeCareerTask(d: CareerDeps, job: Job, text: string, 
       // 후보 밖 경험을 고르면 버린다 (토큰 아끼려 후보만 보여 줬다)
       const eid = m.exp ? expOf(m.exp) : null;
       const allowed = eid && (ctx.candidates.get(r.id) ?? []).includes(labelOfExp(eid) ?? '') ? eid : null;
-      ms.push(enforceEvidence({ requirementId: r.id, userId: u, experienceId: allowed, verdict: m.verdict, reason: m.reason, by: 'claude' as DecidedBy, updatedAt: d.clock.now() }, valid));
+      ms.push(enforceEvidence({ requirementId: r.id, userId: u, experienceId: allowed, verdict: m.verdict, reason: unlabel(m.reason), by: 'claude' as DecidedBy, updatedAt: d.clock.now() }, valid));
     }
     if (!ms.length) return 'no_matches';
     await d.career.saveMatches(u, ms);
-    await d.career.saveGapMeta({ postingId, userId: u, nextSteps: g.nextSteps.length ? g.nextSteps : ctx.meta?.nextSteps ?? [], by: 'claude', fingerprint: ctx.fingerprint, updatedAt: d.clock.now() });
+    await d.career.saveGapMeta({ postingId, userId: u, nextSteps: g.nextSteps.length ? g.nextSteps.map(unlabel) : ctx.meta?.nextSteps ?? [], by: 'claude', fingerprint: ctx.fingerprint, updatedAt: d.clock.now() });
     return true;
   }
   if (job.kind === 'career_interview') {
     const qs = parseInterviewOutput(text);
     if (!qs || qs.length < 3) return 'bad_output';
-    const { reqOf, expOf } = resolvers(ctx);
+    const { reqOf, expOf, unlabel } = resolvers(ctx);
     const old = await d.career.listQuestions(u, postingId);
     if (old.some((q) => q.answer.trim())) return 'answered'; // 이미 답을 쓰기 시작했으면 질문을 바꾸지 않는다
     const now = d.clock.now();
-    await d.career.replaceQuestions(u, postingId, qs.map((q, i): InterviewQuestion => ({ id: `${postingId}:q${i}:${now}`, userId: u, postingId, ord: i, text: q.text, kind: q.kind, source: { requirementId: (q.req && reqOf(q.req)?.id) || undefined, experienceId: (q.exp && expOf(q.exp)) || undefined }, answer: '', feedback: [], by: 'claude', updatedAt: now })));
+    await d.career.replaceQuestions(u, postingId, qs.map((q, i): InterviewQuestion => ({ id: `${postingId}:q${i}:${now}`, userId: u, postingId, ord: i, text: unlabel(q.text), kind: q.kind, source: { requirementId: (q.req && reqOf(q.req)?.id) || undefined, experienceId: (q.exp && expOf(q.exp)) || undefined }, answer: '', feedback: [], by: 'claude', updatedAt: now })));
     return true;
   }
   return 'missing';
@@ -273,7 +273,11 @@ function resolvers(ctx: Pick<GapCtx, 'reqLabels' | 'cardLabels'>) {
     return ctx.cardLabels.find((c) => norm(c.x.title) === n)?.x.id ?? ctx.cardLabels.find((c) => { const t = norm(c.x.title); return t.length >= 4 && (n.includes(t) || t.includes(n)); })?.x.id ?? null;
   };
   const labelOfExp = (id: string) => ctx.cardLabels.find((c) => c.x.id === id)?.label;
-  return { reqOf, expOf, labelOfExp };
+  // 사람이 읽는 문장 속 이름표를 이름으로: "E4에서" → "“학과 축제 주점 주문 웹앱”에서"
+  const unlabel = (t: string) => t
+    .replace(/\b([Ee]\d+)\b/gu, (m) => { const c = expBy.get(m.toLowerCase()); const x = c ? ctx.cardLabels.find((y) => y.x.id === c)?.x.title : undefined; return x ? `“${x}”` : m; })
+    .replace(/\b([Rr]\d+)\b/gu, (m) => { const r = reqBy.get(m.toLowerCase()); return r ? `“${r.text.slice(0, 30)}”` : m; });
+  return { reqOf, expOf, labelOfExp, unlabel };
 }
 
 // ---------- 갭 분석 ----------
