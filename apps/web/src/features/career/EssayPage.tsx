@@ -86,7 +86,7 @@ export function EssayPage() {
                   {s.forPosting && <span className="by by-claude"><FormattedMessage id="career.essay.forPosting" /></span>}
                   <p>{s.experience.star.a || s.experience.star.s}</p>
                   {s.experience.star.r && <p className="muted">→ {s.experience.star.r}</p>}
-                  <div className="tags">{s.competencyIds.slice(0, 4).map((c) => <span key={c} className="chip">{compName(byId.get(c), intl.locale, c)}</span>)}</div>
+                  <div className="tags">{s.competencyIds.filter((c) => byId.has(c)).slice(0, 4).map((c) => <span key={c} className="chip">{compName(byId.get(c), intl.locale, c)}</span>)}</div>
                 </li>
               ))}
             </ol>

@@ -55,3 +55,25 @@ export function decodeCursor(c: string | null | undefined): { createdAt: number;
   const createdAt = Number(c.slice(0, i));
   return Number.isFinite(createdAt) ? { createdAt, id: c.slice(i + 1) } : null;
 }
+
+/**
+ * 한국어 문장 채우기: {key}를 값으로 바꾸고, 바로 뒤(따옴표·괄호 뒤도)의 [받침형/받침없는형] 조사를 앞말에 맞게 고른다.
+ * 예: '"{req}"[과/와] 관련해' → '"경험"과 관련해'. 숫자는 읽는 소리(영·일·삼·육·칠·팔 = 받침), 영어는 마지막 글자 L·M·N·R만 받침으로 본다.
+ */
+export function fillKo(t: string, p: Record<string, string>): string {
+  const filled = t.replace(/\{(\w+)\}/gu, (_, k: string) => p[k] ?? '');
+  return filled.replace(/([^\s"“”'‘’()[\]])(["“”'‘’)]*)\[([^/\]]+)\/([^\]]+)\]/gu, (_, last: string, close: string, withB: string, without: string) => {
+    const b = batchim(last);
+    // 으로/로: ㄹ 받침은 '로'
+    const pick = withB === '으로' && b === 'ㄹ' ? without : b ? withB : without;
+    return `${last}${close}${pick}`;
+  });
+}
+/** 받침: 없으면 '', ㄹ이면 'ㄹ', 그 밖이면 'o' */
+function batchim(ch: string): '' | 'ㄹ' | 'o' {
+  const c = ch.charCodeAt(0);
+  if (c >= 0xac00 && c <= 0xd7a3) { const j = (c - 0xac00) % 28; return j === 0 ? '' : j === 8 ? 'ㄹ' : 'o'; }
+  if (/\d/u.test(ch)) return '1'.includes(ch) || ch === '8' ? 'ㄹ' : '036'.includes(ch) || ch === '7' ? 'o' : '';
+  if (/[a-z]/iu.test(ch)) return /[lr]/iu.test(ch) ? 'ㄹ' : /[mn]/iu.test(ch) ? 'o' : '';
+  return '';
+}

@@ -41,7 +41,7 @@ describe('꼬리질문', () => {
     expect(s.missing).toEqual([]);
     expect(s.next).toMatch(/“3초”는 어떻게 재었나요/u);
     const s2 = drillNext([...chain, { q: s.next!, a: '세 번 재서 평균을 냈습니다.' }], 'ko');
-    expect(s2.next).toMatch(/MySQL을\(를\) 쓴 이유/u);
+    expect(s2.next).toMatch(/MySQL을 쓴 이유/u); // 조사는 받침에 맞춰 (을(를) 대신)
     expect(s2.next).not.toBe(s.next);
   });
   it('새 디테일 없이 넘어간 답은 "막힘"으로 센다, 여섯 단계에서 끝', () => {

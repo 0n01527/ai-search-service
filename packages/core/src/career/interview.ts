@@ -3,13 +3,14 @@
  */
 import type { Locale } from '../domain/types';
 import type { Experience, InterviewQuestion, Requirement, Verdict } from './types';
+import { fillKo } from '../domain/util';
 
 type Q = Pick<InterviewQuestion, 'text' | 'kind' | 'source'>;
 const T = {
   ko: {
-    met: '{exp}에서 "{req}"와 관련해 직접 한 일과 결과를 구체적으로 말해 주세요.',
+    met: '{exp}에서 "{req}"[과/와] 관련해 직접 한 일과 결과를 구체적으로 말해 주세요.',
     follow: '{exp}에서 가장 어려웠던 순간은 언제였고, 어떻게 판단했나요?',
-    missing: '"{req}"가 필요한 자리인데, 지금 어느 정도 할 수 있고 어떻게 채우고 있나요?',
+    missing: '"{req}"[이/가] 필요한 자리인데, 지금 어느 정도 할 수 있고 어떻게 채우고 있나요?',
     motive: '{company}의 {role}에 지원한 이유와 입사 후 처음 1년 동안 하고 싶은 일을 말해 주세요.',
     conflict: '팀에서 의견이 부딪혔을 때 어떻게 풀었는지 실제 경험으로 말해 주세요.',
     failure: '실패했던 경험과 그 뒤에 바꾼 점을 말해 주세요.',
@@ -25,7 +26,8 @@ const T = {
     company: 'our company', role: 'this role',
   },
 };
-const fill = (t: string, p: Record<string, string>) => t.replace(/\{(\w+)\}/gu, (_, k: string) => p[k] ?? '');
+/** 한국어 조사([받침형/받침없는형])도 앞말에 맞춘다 */
+const fill = fillKo;
 
 export function interviewQuestionsRules(a: { reqs: Requirement[]; verdicts: Map<string, { verdict: Verdict; experienceId: string | null }>; exps: Map<string, Experience>; company: string; role: string; locale: Locale }): Q[] {
   const L = T[a.locale === 'en' ? 'en' : 'ko'];
@@ -69,7 +71,9 @@ export function reviewAnswerRules(answer: string, o: { locale: Locale; requireme
   const out: string[] = [];
   if (len < (ko ? 150 : 60)) out.push(L.short);
   if (len > (ko ? 600 : 250)) out.push(L.long);
-  if (!/(당시|상황|프로젝트|과제|문제|때|when|during|project|problem)/iu.test(t)) out.push(L.noS);
+  // 상황: "당시·문제" 같은 낱말이 없어도 문제를 묘사하면 상황으로 본다 (누락이 잦았다, 느려서 불편했다 …)
+  const SITUATION = /(당시|상황|프로젝트|과제|문제|때|누락|느리|느려|느렸|불편|잦|어려|오류|에러|부족|늦|멈추|멈췄|끊기|끊겼|몰려|복잡|섞여|when|during|project|problem|issue|slow|broke)/iu;
+  if (!SITUATION.test(t)) out.push(L.noS);
   if (!/(제가|저는|직접|맡아|I |I'|my )/u.test(t)) out.push(L.noA);
   if (!/(\d|결과|덕분|개선|줄|늘|result|improv|reduc|increas)/iu.test(t)) out.push(L.noR);
   if ((t.match(/우리|저희|\bwe\b/giu) ?? []).length >= 3 && !/(제가|저는|\bI\b)/u.test(t)) out.push(L.we);

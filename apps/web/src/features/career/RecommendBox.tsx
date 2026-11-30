@@ -24,7 +24,8 @@ export function RecommendBox({ postingId }: { postingId: string }) {
     onError: (e) => toast(errText(e), 'error'),
   });
   const r = q.data;
-  if (!r || (!r.similar.length && !r.materials.length)) return null;
+  // 역량 이름표가 오기 전에는 그리지 않는다 (잠깐 "sql" 같은 내부 이름이 보이던 것)
+  if (!r || !comps.data || (!r.similar.length && !r.materials.length)) return null;
   return (
     <section className="recommend" aria-labelledby="rec-h">
       <div className="section-h"><h2 id="rec-h"><FormattedMessage id="career.rec.title" /></h2><span className="muted small-note"><FormattedMessage id="career.today.note" /></span></div>

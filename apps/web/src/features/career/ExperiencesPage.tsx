@@ -46,7 +46,7 @@ export function ExperiencesPage() {
               <h3>{e.title}</h3>
               <p className="exp-meta">{[e.period, e.role].filter(Boolean).join(' · ') || <FormattedMessage id="career.exps.noMeta" />}</p>
               <p className="exp-result">{e.star.r || e.star.a || <span className="muted"><FormattedMessage id="career.exps.noStar" /></span>}</p>
-              <div className="tags">{e.competencyIds.slice(0, 4).map((c) => <span key={c} className="chip">{compName(byId.get(c), intl.locale, c)}</span>)}</div>
+              <div className="tags">{e.competencyIds.filter((c) => byId.has(c)).slice(0, 4).map((c) => <span key={c} className="chip">{compName(byId.get(c), intl.locale, c)}</span>)}</div>
               <p className="exp-source">{e.itemTitle ? <FormattedMessage id="career.exps.from" values={{ t: e.itemTitle }} /> : <FormattedMessage id="career.exps.manual" />}</p>
             </Link>
           </li>

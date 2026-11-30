@@ -8,6 +8,7 @@
 import type { Locale } from '../domain/types';
 import { findSkills } from './competencies';
 import type { Experience } from './types';
+import { fillKo } from '../domain/util';
 
 /** 꼬리질문을 버티는 답에 있어야 할 디테일 일곱 가지 */
 export const DETAIL_KEYS = ['self', 'number', 'tool', 'why', 'obstacle', 'alternative', 'lesson'] as const;
@@ -47,9 +48,9 @@ const Q = {
     startFree: '지금까지 해 본 일 중 가장 어려웠던 문제와 그걸 어떻게 풀었는지 말해 주세요.',
     self: '그중에서 팀이 아니라 본인이 직접 한 일만 따로 말해 주세요.',
     number: '결과가 좋아졌다는 걸 어떻게 알았나요? 전과 후를 숫자로 비교해 주세요.',
-    numberDeep: '“{n}”는 어떻게 재었나요? 무엇을 기준으로, 몇 번 측정했나요?',
+    numberDeep: '“{n}”[은/는] 어떻게 재었나요? 무엇을 기준으로, 몇 번 측정했나요?',
     tool: '구체적으로 어떤 도구나 기술을 썼나요? 그걸 고른 이유는요?',
-    toolDeep: '{tool}을(를) 쓴 이유는 무엇이고, 다른 선택지와 비교하면 어땠나요?',
+    toolDeep: '{tool}[을/를] 쓴 이유는 무엇이고, 다른 선택지와 비교하면 어땠나요?',
     why: '그 방법을 고른 이유는 무엇이었나요? 그때 어떤 근거로 판단했나요?',
     obstacle: '하다가 가장 막혔던 순간은 언제였고, 그때 무엇을 시도했나요?',
     obstacleDeep: '막혔을 때 처음 시도한 방법은 왜 안 됐고, 그다음엔 무엇을 바꿨나요?',
@@ -58,7 +59,7 @@ const Q = {
     lastLevel: '방금 말한 부분을 처음 듣는 사람에게 한 단계만 더 자세히 설명해 주세요.',
     life: '지금까지의 이야기를 들려주세요. 중요한 갈림길에서 무엇을 골랐고, 왜 그렇게 정했나요?',
     hardest: '가장 어려웠던 문제와 어떻게 풀었는지 말해 주세요. (꼬리질문이 이어집니다)',
-    role: '“{req}”가 필요한 자리예요. 이와 관련해 실제로 해 본 일을 말해 주세요.',
+    role: '“{req}”[이/가] 필요한 자리예요. 이와 관련해 실제로 해 본 일을 말해 주세요.',
     roleFree: '이 직무에서 처음 석 달 동안 무엇을 하고 싶은지, 그 이유와 함께 말해 주세요.',
     reverse: '마지막으로 저희에게 궁금한 점이 있나요? (역질문 2개 준비)',
   },
@@ -83,7 +84,8 @@ const Q = {
     reverse: 'Finally, do you have any questions for us? (Prepare two.)',
   },
 };
-const fill = (t: string, p: Record<string, string>) => t.replace(/\{(\w+)\}/gu, (_, k: string) => p[k] ?? '');
+/** 한국어 조사([받침형/받침없는형])도 앞말에 맞춘다 */
+const fill = fillKo;
 const L = (l: Locale) => Q[l === 'en' ? 'en' : 'ko'];
 
 export const MAX_DRILL = 6;

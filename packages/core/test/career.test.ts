@@ -140,6 +140,11 @@ describe('면접 (규칙)', () => {
     expect(reviewAnswerRules('열심히 했습니다', { locale: 'ko' })).toEqual(expect.arrayContaining([expect.stringMatching(/짧아요/u), expect.stringMatching(/결과가 없어요/u)]));
     const good = '당시 팀 프로젝트에서 주문 조회가 느린 문제가 있었습니다. 제가 인덱스를 설계하고 쿼리를 고쳐서 조회 시간이 3초에서 0.4초로 줄었습니다. 이 과정에서 팀원과 매주 리뷰를 하며 원인을 함께 확인했고, 결과를 발표 자료에 숫자로 정리해 공유했습니다. 이 경험으로 데이터베이스 성능을 측정하고 개선하는 방법을 배웠습니다.';
     expect(reviewAnswerRules(good, { locale: 'ko' })).toEqual([expect.stringMatching(/모두 있어요/u)]);
+    // 실제 브라우저 점검에서 나온 것: "문제"라는 낱말 없이 문제 상황으로 시작하는 답도 상황으로 본다
+    const noS = (x: string) => reviewAnswerRules(x, { locale: 'ko' }).some((f) => /상황\(언제/u.test(f));
+    expect(noS('카페 주문 관리가 엑셀이라 주문 누락이 잦았습니다. 저는 MySQL 스키마를 설계하고 Spring으로 주문 API를 만들었고, 조회 시간을 3초에서 0.4초로 줄였습니다.')).toBe(false);
+    expect(noS('동아리 홈페이지가 자주 느려서 회원들이 불편해했습니다. 저는 캐시를 넣어 응답을 2초에서 0.5초로 줄였습니다.')).toBe(false);
+    expect(noS('저는 MySQL을 썼고 조회가 0.4초로 줄었습니다.')).toBe(true);
   });
 });
 

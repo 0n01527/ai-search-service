@@ -3,7 +3,7 @@
  * 준비도는 예측이 아니라 "채운 비율"이다. 모든 판정에는 근거 경험이 있거나 "근거 없음"이다.
  */
 import type { Locale } from '../domain/types';
-import { cosine } from '../domain/util';
+import { cosine, fillKo } from '../domain/util';
 import { tagCompetencies } from './competencies';
 import type { Experience, Match, Requirement, Verdict } from './types';
 
@@ -23,10 +23,11 @@ const words = (s: string) => new Set((s.toLowerCase().match(/[a-z][a-z0-9+#.]{1,
 const STOP = new Set(['가능자', '경험', '경험자', '이상', '우대', '보유자', '능력', '있는', '분', '관련', '업무', '사용', '활용', '대한', '위한', 'with', 'and', 'the', 'experience', 'ability']);
 
 const REASONS: Record<'ko' | 'en', Record<'met' | 'partial' | 'skill' | 'missing', string>> = {
-  ko: { met: '"{exp}"에서 같은 역량({comp})을 결과까지 보여 줬어요', partial: '"{exp}"에 관련 경험이 있지만 결과(수치·성과)가 비어 있어요', skill: '"{exp}"에 "{word}"를 쓴 기록이 있어요', missing: '이 요구에 맞는 경험 카드가 아직 없어요' },
+  ko: { met: '"{exp}"에서 같은 역량({comp})을 결과까지 보여 줬어요', partial: '"{exp}"에 관련 경험이 있지만 결과(수치·성과)가 비어 있어요', skill: '"{exp}"에 "{word}"[을/를] 쓴 기록이 있어요', missing: '이 요구에 맞는 경험 카드가 아직 없어요' },
   en: { met: '"{exp}" shows the same competency ({comp}) with a result', partial: '"{exp}" is related, but its result (numbers, outcome) is empty', skill: '"{exp}" records using "{word}"', missing: 'No experience card covers this yet' },
 };
-const fill = (t: string, p: Record<string, string>) => t.replace(/\{(\w+)\}/gu, (_, k: string) => p[k] ?? '');
+/** 한국어 조사([받침형/받침없는형])도 앞말에 맞춘다 */
+const fill = fillKo;
 
 /** 규칙 판정: 같은 역량 + 결과가 있으면 충족, 관련만 있으면 부분, 없으면 부족 */
 export function judgeRules(req: Requirement, cands: Candidate[], exps: Map<string, Experience>, compName: (id: string) => string, locale: Locale): Omit<Match, 'userId' | 'updatedAt'> {
