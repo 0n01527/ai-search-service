@@ -33,9 +33,9 @@ export function Shell() {
   const toast = useToast();
   const errText = useErrorText();
   if (me.isPending) return <p className="page muted"><FormattedMessage id="common.loading" /></p>;
-  if (!me.data) return <Navigate to="/login" replace />;
+  if (!me.data) return <Navigate to="/welcome" replace />;
   const u = me.data;
-  const doLogout = () => logout.mutate(undefined, { onSuccess: () => nav('/login', { replace: true }), onError: (e) => toast(errText(e), 'error') });
+  const doLogout = () => logout.mutate(undefined, { onSuccess: () => nav('/welcome', { replace: true }), onError: (e) => toast(errText(e), 'error') });
   const label = (id: string) => intl.formatMessage({ id });
 
   return (

@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useAuthActions } from './session';
 import { useErrorText } from '../../i18n/errors';
 import { LanguageSwitch } from './LanguageSwitch';
 import { Mascot } from '../../ui/Mascot';
+import { FolderHop, HOP_MS } from '../landing/FolderHop';
+import { reducedMotion } from '../landing/motion';
 
 /** 시연판(서버 없음)의 가상 계정: 로그인 화면부터 보여 주되 칸을 채워 둔다 */
 const DEMO = import.meta.env.VITE_DEMO === '1';
@@ -22,14 +24,19 @@ export function AuthPage() {
   const { login } = useAuthActions();
   const [email, setEmail] = useState(DEMO ? DEMO_LOGIN.email : '');
   const [password, setPassword] = useState(DEMO ? DEMO_LOGIN.password : '');
-  const busy = login.isPending;
+  const [hop, setHop] = useState(false);
+  const busy = login.isPending || hop;
   const error = login.error;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     try {
       await login.mutateAsync({ email, password });
-      nav(next ?? '/', { replace: true });
+      const to = next ?? '/';
+      // 도큐리가 자료 폴더로 폴짝 뛰어든 뒤 들어간다 (움직임 줄이기면 바로)
+      if (reducedMotion()) { nav(to, { replace: true }); return; }
+      setHop(true);
+      window.setTimeout(() => nav(to, { replace: true }), HOP_MS);
     } catch { /* 오류는 아래에 그린다 */ }
   }
 
@@ -58,8 +65,10 @@ export function AuthPage() {
           </button>
           <p className="muted" style={{ fontSize: 12.5, marginTop: 14 }}><FormattedMessage id={DEMO ? 'auth.demo' : 'auth.help'} /></p>
           <LanguageSwitch />
+          <p style={{ marginTop: 18 }}><Link to="/welcome" className="muted"><FormattedMessage id="landing.back" /></Link></p>
         </form>
       </div>
+      {hop && <FolderHop />}
     </section>
   );
 }

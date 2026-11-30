@@ -8,9 +8,9 @@ import { tc } from './helpers';
 afterEach(cleanup);
 
 describe('로그인 화면 (MockApiClient) — 계정 하나, 가입 없음', () => {
-  it('로그인하지 않으면 로그인 화면으로 보낸다', async () => {
+  it('로그인하지 않으면 첫 화면(도토리를 누르면 로그인)으로 보낸다', async () => {
     render(<App container={tc(mockApiClient())} memory={['/library']} locale="ko" />);
-    expect(await screen.findByRole('button', { name: '로그인' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '도토리를 눌러 로그인하기' })).toBeInTheDocument();
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByLabelText('초대 코드')).toBeNull();
   });
@@ -29,7 +29,7 @@ describe('로그인 화면 (MockApiClient) — 계정 하나, 가입 없음', ()
     expect(await screen.findByText('오도윤')).toBeInTheDocument();
     expect(screen.getByText('내 계정')).toBeInTheDocument();
     await userEvent.click(screen.getAllByTitle('로그아웃')[0]!);
-    expect(await screen.findByRole('button', { name: '로그인' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '도토리를 눌러 로그인하기' })).toBeInTheDocument();
   });
   it('영어로 바꾸면 문구와 <html lang>이 바뀐다', async () => {
     render(<App container={tc(mockApiClient())} memory={['/login']} locale="ko" />);

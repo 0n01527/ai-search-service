@@ -1,0 +1,126 @@
+/* 첫 화면: 가을 숲의 도큐리 (2.5D). --mx, --my는 마우스 위치(-1~1). 겹마다 다르게 움직여 깊이를 만든다 */
+.landing {
+  --mx: 0; --my: 0;
+  position: relative; min-height: 100vh; min-height: 100dvh; overflow: hidden; isolation: isolate;
+  background: linear-gradient(180deg, #FFF3E2 0%, #FFE0C8 40%, #FAC6B0 75%, #F4B49A 100%);
+  color: #3B2414; font-family: 'Pretendard Variable', Pretendard, sans-serif;
+}
+.ld-scene { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.ld-defs { position: absolute; width: 0; height: 0; }
+.ld-layer { position: absolute; left: -4%; width: 108%; bottom: 0; height: 100%; transition: transform .35s ease-out; will-change: transform; }
+.ld-sky { inset: 0; left: 0; width: 100%; }
+.ld-sun { position: absolute; right: 18%; top: 14%; width: 22vmin; height: 22vmin; border-radius: 50%;
+  background: radial-gradient(circle, #FFF4D6 0 45%, rgba(255, 228, 170, .55) 46% 62%, rgba(255, 228, 170, 0) 63%);
+  transform: translate3d(calc(var(--mx) * -6px), calc(var(--my) * -4px), 0); transition: transform .35s ease-out; }
+.ld-far { transform: translate3d(calc(var(--mx) * -10px), calc(var(--my) * -4px), 0); }
+.ld-mid { transform: translate3d(calc(var(--mx) * -22px), calc(var(--my) * -8px), 0); }
+.ld-near { transform: translate3d(calc(var(--mx) * -44px), calc(var(--my) * -12px), 0); }
+
+/* 떨어지는 잎 */
+.ld-leaves { position: absolute; inset: 0; overflow: hidden; }
+.ld-leaves i { position: absolute; top: -6%; border-radius: 80% 0 80% 0; opacity: .9; box-shadow: inset -3px -3px 6px rgba(0, 0, 0, .15), inset 3px 3px 5px rgba(255, 255, 255, .35); animation: ld-fall linear infinite; }
+@keyframes ld-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  25% { transform: translate3d(28px, 28vh, 0) rotate(120deg); }
+  50% { transform: translate3d(-18px, 55vh, 0) rotate(220deg); }
+  75% { transform: translate3d(24px, 82vh, 0) rotate(320deg); }
+  100% { transform: translate3d(-8px, 112vh, 0) rotate(420deg); }
+}
+
+/* 위 막대 (Rivian 처럼 장면 위에 얇게) */
+.ld-top { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px clamp(16px, 4vw, 44px); }
+.ld-brand { display: inline-flex; align-items: center; gap: 8px; font-family: 'Jua', sans-serif; font-size: 22px; }
+.ld-brand b { font-weight: 400; }
+.ld-nav { display: flex; align-items: center; gap: 10px; }
+.ld-nav .lang-switch { margin: 0; }
+.ld-nav .btn { background: rgba(255, 252, 245, .75); backdrop-filter: blur(8px); border-radius: 999px; }
+
+/* 글: 왼쪽 위 */
+.ld-copy { position: relative; z-index: 2; padding: clamp(10px, 5vh, 64px) clamp(16px, 6vw, 88px) 0; max-width: 640px;
+  transform: translate3d(calc(var(--mx) * 6px), calc(var(--my) * 4px), 0); transition: transform .35s ease-out; }
+.ld-copy h1 { margin: 0; font-family: 'Jua', sans-serif; font-weight: 400; font-size: clamp(56px, 10vw, 118px); line-height: 1; letter-spacing: -.01em; color: #3B2414; }
+.ld-tag { margin: 12px 0 0; font-family: 'Jua', sans-serif; font-size: clamp(22px, 3.2vw, 36px); color: #A8461C; }
+.ld-lead { margin: 14px 0 0; font-size: clamp(15px, 1.6vw, 18px); line-height: 1.6; color: #5B3B22; max-width: 30em; }
+
+/* 도큐리: 가운데 아래. 바깥(.ld-hero)은 깊이 이동, .ld-dk는 기울기, .ld-bob은 숨쉬기·폴짝 */
+.ld-hero { position: absolute; z-index: 2; left: 50%; bottom: 7vh; width: clamp(200px, 36vh, 360px); aspect-ratio: 1;
+  transform: translate3d(calc(-50% + var(--mx) * 30px), calc(var(--my) * 10px), 0); transition: transform .3s ease-out; perspective: 900px; }
+.ld-shadow { position: absolute; left: 12%; right: 18%; bottom: 2%; height: 9%; border-radius: 50%; background: rgba(80, 38, 12, .28); filter: blur(4px);
+  animation: ld-shadow 3.4s ease-in-out infinite; }
+.ld-dk { position: absolute; inset: 0; transform-style: preserve-3d;
+  transform: rotateY(calc(var(--mx) * 16deg)) rotateX(calc(var(--my) * -9deg)); transition: transform .3s ease-out; }
+.ld-bob { position: absolute; inset: 0; transform-origin: 50% 92%; animation: ld-breathe 3.4s ease-in-out infinite; }
+.ld-bob img { width: 100%; height: 100%; display: block; user-select: none; filter: drop-shadow(0 18px 18px rgba(120, 60, 20, .22)) drop-shadow(0 4px 4px rgba(120, 60, 20, .18)); }
+@keyframes ld-breathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  45% { transform: translateY(-1.5%) scale(.99, 1.025); }
+  70% { transform: translateY(0) scale(1.01, .99); }
+}
+@keyframes ld-shadow { 0%, 100% { transform: scale(1); opacity: 1; } 45% { transform: scale(.93); opacity: .8; } }
+
+/* 도큐리 뒤의 은은한 빛 (말랑한 3D 느낌) */
+.ld-glow { position: absolute; inset: -18%; border-radius: 50%; background: radial-gradient(circle at 50% 52%, rgba(255, 250, 235, .95) 0 28%, rgba(255, 236, 205, .55) 45%, rgba(255, 236, 205, 0) 68%);
+  animation: ld-glowpulse 4s ease-in-out infinite; }
+@keyframes ld-glowpulse { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.06); opacity: 1; } }
+
+/* 도큐리가 든 도토리 = 시작 버튼 */
+.ld-acorn { position: absolute; left: 17%; top: 67%; width: 22%; aspect-ratio: 1; padding: 0; border: 0; background: none; cursor: pointer;
+  border-radius: 50%; transform: translateZ(30px) rotate(-8deg); transition: transform .2s ease; animation: ld-glow 2.4s ease-in-out infinite; }
+.ld-acorn svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 0 rgba(74, 42, 18, .35)); }
+.ld-acorn:hover { transform: translateZ(30px) rotate(6deg) scale(1.08); }
+.ld-acorn:active { transform: translateZ(30px) scale(.94); }
+.ld-acorn:focus-visible { outline: 4px solid #3B2414; outline-offset: 4px; }
+@keyframes ld-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 240, 190, 0); } 50% { box-shadow: 0 0 0 12px rgba(255, 240, 190, .55); } }
+
+/* 손글씨 안내: 도토리 옆 */
+.ld-hint { position: absolute; right: 88%; top: 70%; white-space: nowrap; margin-right: 6px; font-family: 'Gaegu', cursive; font-weight: 700;
+  font-size: clamp(18px, 2.4vh, 24px); color: #8A2E0E; transform: rotate(-5deg); }
+.ld-hint::after { content: ''; display: inline-block; width: 34px; height: 14px; margin-left: 6px; vertical-align: middle;
+  background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 14'%3E%3Cpath d='M2 7c9-5 19-5 28 0m0 0-6-5m6 5-6 5' fill='none' stroke='%238A2E0E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
+/* 도토리를 누르면: 도큐리가 폴짝, 도토리가 튀어 오르고 장면이 살짝 밝아진다 */
+.landing.going .ld-bob { animation: ld-hop .6s cubic-bezier(.3, .7, .4, 1) forwards; }
+.landing.going .ld-acorn { animation: ld-pop .6s ease-out forwards; }
+.landing.going::after { content: ''; position: absolute; inset: 0; z-index: 5; background: #FFF6E6; animation: ld-fade .65s ease-in forwards; pointer-events: none; }
+@keyframes ld-hop { 0% { transform: scale(1.06, .9); } 35% { transform: translateY(-22%) scale(.95, 1.06); } 70% { transform: translateY(-4%); } 100% { transform: translateY(0) scale(1); } }
+@keyframes ld-pop { 0% { transform: translateZ(30px); } 40% { transform: translateZ(30px) translateY(-60%) rotate(200deg) scale(1.2); } 100% { transform: translateZ(30px) translateY(-140%) rotate(360deg) scale(.6); opacity: 0; } }
+@keyframes ld-fade { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
+
+/* 휴대폰: 글은 위, 도큐리는 아래 가운데, 안내는 도큐리 위 */
+@media (max-width: 640px) {
+  .ld-top { padding: 12px 14px; }
+  .ld-nav .lang-switch { display: none; }
+  .ld-copy { padding-top: 6vh; }
+  .ld-hero { width: min(70vw, 300px); bottom: 9vh; }
+  .ld-hint { right: auto; left: 50%; top: -14%; margin: 0; transform: translateX(-50%) rotate(-4deg); }
+  .ld-hint::after { transform: rotate(90deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing *, .landing::after { animation: none !important; transition: none !important; }
+  .ld-leaves { display: none; }
+}
+
+/* 로그인 뒤: 도큐리가 자료 폴더로 폴짝 */
+.hop-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: linear-gradient(180deg, #FFF3E2 0%, #FFE0C8 55%, #FAC6B0 100%); animation: hop-bg 1.5s ease forwards; }
+.hop-stage { position: relative; width: min(60vw, 340px); aspect-ratio: 1.15; }
+.hop-folder-back, .hop-folder-front { position: absolute; left: 10%; width: 80%; }
+.hop-folder-back { bottom: 8%; height: 58%; }
+.hop-folder-front { bottom: 8%; height: 42%; z-index: 2; transform-origin: 50% 100%; animation: hop-flap 1.5s ease forwards; }
+.hop-dk { position: absolute; z-index: 1; width: 46%; left: -30%; bottom: 40%; animation: hop-jump 1.5s cubic-bezier(.35, .1, .3, 1) forwards; }
+.hop-dk img { width: 100%; display: block; }
+.hop-caption { position: absolute; left: 0; right: 0; bottom: -18%; text-align: center; font-family: 'Jua', sans-serif; font-size: 22px; color: #3B2414; }
+@keyframes hop-jump {
+  0% { transform: translate(0, 0) rotate(-8deg) scale(1); }
+  20% { transform: translate(40%, 18%) scale(1.08, .88); }
+  50% { transform: translate(110%, -70%) rotate(10deg) scale(.95, 1.06); }
+  72% { transform: translate(140%, 40%) rotate(0) scale(.9); }
+  100% { transform: translate(140%, 95%) scale(.75); opacity: 1; }
+}
+@keyframes hop-flap { 0%, 66% { transform: scaleY(1); } 76% { transform: scaleY(.86); } 86% { transform: scaleY(1.05); } 100% { transform: scaleY(1); } }
+@keyframes hop-bg { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 로그인 화면의 왼쪽 그림 칸도 첫 화면과 같은 가을빛으로 이어지게 */
+body section.auth .auth-art { background: radial-gradient(circle at 30% 85%, rgba(255, 250, 235, .9) 0 18%, rgba(255, 250, 235, 0) 40%), linear-gradient(180deg, #FFF3E2 0%, #FFE0C8 45%, #F6BFA4 100%); color: #3B2414; }
+body section.auth .auth-art h2 { color: #3B2414; }
+body section.auth .auth-art p { color: #5B3B22; }

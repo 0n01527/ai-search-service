@@ -1,4 +1,4 @@
-import { createBrowserRouter, createHashRouter, createMemoryRouter, Navigate, RouterProvider } from 'react-router';
+import { createBrowserRouter, createHashRouter, createMemoryRouter, RouterProvider } from 'react-router';
 import type { RouteObject } from 'react-router';
 import type { SupportedLocale } from '@dmi/i18n';
 import { Providers } from './providers';
@@ -6,6 +6,7 @@ import type { Container } from './container';
 import { I18n } from './i18n/I18n';
 import { ToastProvider } from './ui/Toast';
 import { AuthPage } from './features/auth/AuthPage';
+import { LandingPage } from './features/landing/LandingPage';
 import { Shell } from './features/shell/Shell';
 import { HomePage } from './features/home/HomePage';
 import { NotFoundPage } from './features/notfound/NotFoundPage';
@@ -38,13 +39,13 @@ function ErrorScreen() {
 }
 
 export const routes: RouteObject[] = [
+  { path: '/welcome', element: <LandingPage /> },
   { path: '/login', element: <AuthPage /> },
   {
     element: <Shell />,
     errorElement: <ErrorScreen />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'welcome', element: <Navigate to="/" replace /> },
       { path: 'search', element: <SearchPage /> },
       { path: 'items/:id', element: <ItemPage /> },
       { path: 'trash', element: <TrashPage /> },
