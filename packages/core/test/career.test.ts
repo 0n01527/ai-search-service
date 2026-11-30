@@ -230,6 +230,34 @@ describe('유스케이스: 공고·경험 → 갭 분석 → 면접 → 보드',
     if (!again.ok) throw new Error();
     expect(again.value.rows.find((r) => r.requirement.id === cert.id)!.match).toMatchObject({ verdict: 'partial', by: 'me' });
   });
+  it('Claude가 이름표 대신 요구 항목 문장·카드 제목을 써도 맞춰 반영한다 (실제 노트북에서 no_matches로 전부 버려졌음)', async () => {
+    const d = await seeded();
+    await d.settings.set(`ai_mode:${U}`, 'auto');
+    await createExperience(d, user, { title: '알바 리더 경험', a: '신입 알바 교육을 맡았다', r: '실수가 절반으로 줄었다' });
+    const g = await analyzeGap(d, user, asItemId('post'));
+    if (!g.ok) throw new Error();
+    const job = (await d.jobs.lease({ kinds: ['career_gap'], now: d.clock.now(), leaseMs: 60_000, by: 'runner', limit: 5 }))[0]!;
+    const task = await buildCareerTask(d, job, 'ko');
+    // 형식 설명이 이름표를 쓰라고 분명히 말한다
+    expect(task!.system).toMatch(/"req".*R1/u);
+    const rows = g.value.rows;
+    // 그 카드가 후보인 요구 항목 하나는 괄호를 붙인 문장 + 카드 제목, 나머지는 문장만 (이름표 없이)
+    const withCand = [...task!.prompt.matchAll(/<req id="(R\d+)"[^>]*candidates="(E[^"]*)">/gu)][0]!;
+    const cardLabel = withCand[2]!.split(',')[0]!;
+    const cardsSorted = [...(await d.career.listExperiences(U))].sort((x, y) => x.id.localeCompare(y.id));
+    const card = cardsSorted[Number(cardLabel.slice(1)) - 1]!;
+    const target = rows[Number(withCand[1]!.slice(1)) - 1]!;
+    const out = JSON.stringify({ matches: rows.map((r) => (r === target
+      ? { req: `[${r.requirement.text}]`, exp: card.title as string | null, verdict: 'partial', reason: '알바 교육 경험' }
+      : { req: r.requirement.text, exp: null, verdict: 'missing', reason: '근거 카드 없음' })), next_steps: [] });
+    expect(await completeCareerTask(d, job, out, { inputTokens: 1, outputTokens: 1, model: 'sonnet', ms: 1 })).toBe(true);
+    const after = await analyzeGap(d, user, asItemId('post'));
+    if (!after.ok) throw new Error();
+    expect(after.value.by).toBe('claude');
+    expect(after.value.rows.every((r) => r.match?.by === 'claude')).toBe(true);
+    // 카드 제목으로도 그 카드를 근거로 찾았다
+    expect(after.value.rows.find((r) => r.requirement.id === target.requirement.id)!.match).toMatchObject({ experienceId: card.id, verdict: 'partial', by: 'claude' });
+  });
   it('Claude가 켜져 있으면 다듬기 작업을 걸고, 결과는 검증해서 반영한다 (후보 밖·근거 없는 판정은 낮춘다)', async () => {
     const d = await seeded();
     const g = await analyzeGap(d, user, asItemId('post'));

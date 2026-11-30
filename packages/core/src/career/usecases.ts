@@ -219,17 +219,16 @@ export async function completeCareerTask(d: CareerDeps, job: Job, text: string, 
     if (ctx.fingerprint !== job.payload.fingerprint) return 'stale';
     const g = parseGapOutput(text);
     if (!g) return 'bad_output';
-    const reqBy = new Map(ctx.reqLabels.map((r) => [r.label, r.x]));
-    const expBy = new Map(ctx.cardLabels.map((c) => [c.label, c.x.id]));
+    const { reqOf, expOf, labelOfExp } = resolvers(ctx);
     const valid = new Set(ctx.exps.map((e) => e.id));
     const keepMine = new Set(ctx.matches.filter((m) => m.by === 'me').map((m) => m.requirementId));
     const ms: Match[] = [];
     for (const m of g.matches) {
-      const r = reqBy.get(m.req);
-      if (!r || keepMine.has(r.id)) continue;
+      const r = reqOf(m.req);
+      if (!r || keepMine.has(r.id) || ms.some((x) => x.requirementId === r.id)) continue;
       // 후보 밖 경험을 고르면 버린다 (토큰 아끼려 후보만 보여 줬다)
-      const eid = m.exp ? expBy.get(m.exp) ?? null : null;
-      const allowed = eid && (ctx.candidates.get(r.id) ?? []).includes(m.exp!) ? eid : null;
+      const eid = m.exp ? expOf(m.exp) : null;
+      const allowed = eid && (ctx.candidates.get(r.id) ?? []).includes(labelOfExp(eid) ?? '') ? eid : null;
       ms.push(enforceEvidence({ requirementId: r.id, userId: u, experienceId: allowed, verdict: m.verdict, reason: m.reason, by: 'claude' as DecidedBy, updatedAt: d.clock.now() }, valid));
     }
     if (!ms.length) return 'no_matches';
@@ -240,15 +239,41 @@ export async function completeCareerTask(d: CareerDeps, job: Job, text: string, 
   if (job.kind === 'career_interview') {
     const qs = parseInterviewOutput(text);
     if (!qs || qs.length < 3) return 'bad_output';
-    const reqBy = new Map(ctx.reqLabels.map((r) => [r.label, r.x.id]));
-    const expBy = new Map(ctx.cardLabels.map((c) => [c.label, c.x.id]));
+    const { reqOf, expOf } = resolvers(ctx);
     const old = await d.career.listQuestions(u, postingId);
     if (old.some((q) => q.answer.trim())) return 'answered'; // 이미 답을 쓰기 시작했으면 질문을 바꾸지 않는다
     const now = d.clock.now();
-    await d.career.replaceQuestions(u, postingId, qs.map((q, i): InterviewQuestion => ({ id: `${postingId}:q${i}:${now}`, userId: u, postingId, ord: i, text: q.text, kind: q.kind, source: { requirementId: (q.req && reqBy.get(q.req)) || undefined, experienceId: (q.exp && expBy.get(q.exp)) || undefined }, answer: '', feedback: [], by: 'claude', updatedAt: now })));
+    await d.career.replaceQuestions(u, postingId, qs.map((q, i): InterviewQuestion => ({ id: `${postingId}:q${i}:${now}`, userId: u, postingId, ord: i, text: q.text, kind: q.kind, source: { requirementId: (q.req && reqOf(q.req)?.id) || undefined, experienceId: (q.exp && expOf(q.exp)) || undefined }, answer: '', feedback: [], by: 'claude', updatedAt: now })));
     return true;
   }
   return 'missing';
+}
+
+/**
+ * Claude가 돌려준 요구·카드 참조를 찾는다. 이름표("R1"·"E2")가 기본이지만, 문장·제목을 그대로 쓰거나
+ * 괄호·따옴표를 붙여도 맞춘다 (실제 노트북에서 이름표가 하나도 안 맞아 결과가 전부 버려졌음)
+ */
+function resolvers(ctx: Pick<GapCtx, 'reqLabels' | 'cardLabels'>) {
+  const norm = (s: string) => s.toLowerCase().replace(/[\s"'“”‘’()[\]{}<>.,·:;!?-]/gu, '');
+  const reqBy = new Map(ctx.reqLabels.map((r) => [r.label.toLowerCase(), r.x]));
+  const expBy = new Map(ctx.cardLabels.map((c) => [c.label.toLowerCase(), c.x.id]));
+  const label = (v: string, p: string) => v.match(new RegExp(`\\b${p}\\d+\\b`, 'iu'))?.[0]?.toLowerCase();
+  const reqOf = (v: string) => {
+    const l = label(v, 'R');
+    if (l && reqBy.has(l)) return reqBy.get(l)!;
+    const n = norm(v);
+    if (n.length < 4) return undefined;
+    return ctx.reqLabels.find((r) => norm(r.x.text) === n)?.x ?? ctx.reqLabels.find((r) => { const t = norm(r.x.text); return t.length >= 4 && (n.includes(t) || t.includes(n)); })?.x;
+  };
+  const expOf = (v: string) => {
+    const l = label(v, 'E');
+    if (l && expBy.has(l)) return expBy.get(l)!;
+    const n = norm(v);
+    if (n.length < 2) return null;
+    return ctx.cardLabels.find((c) => norm(c.x.title) === n)?.x.id ?? ctx.cardLabels.find((c) => { const t = norm(c.x.title); return t.length >= 4 && (n.includes(t) || t.includes(n)); })?.x.id ?? null;
+  };
+  const labelOfExp = (id: string) => ctx.cardLabels.find((c) => c.x.id === id)?.label;
+  return { reqOf, expOf, labelOfExp };
 }
 
 // ---------- 갭 분석 ----------

@@ -42,6 +42,8 @@ export async function handleTask(d: RunnerDepsLocal, t: RunnerTask): Promise<'do
       // 서버가 Claude 결과를 쓰지 않았으면 까닭을 같이 남긴다 (stale·bad_output·no_matches …)
       const how = done?.applied === 'rules' ? ` → 규칙 유지 (${done.reason ?? '?'})` : done?.applied === 'runner' ? ' → Claude 반영' : '';
       d.log(`취업 준비 완료 ${t.jobId} (${r.inputTokens}+${r.outputTokens} 토큰, ${r.ms}ms)${how}`);
+      // 형식이 안 맞아 버려졌으면 답 앞부분을 남겨 원인을 볼 수 있게 (내 PC 로그에만, 120자)
+      if (done?.reason === 'bad_output' || done?.reason === 'no_matches') d.log(`  응답 앞부분: ${r.text.replace(/\s+/gu, ' ').slice(0, 120)}`);
     } else {
       const bytes = await d.api.blob(t.jobId);
       const ex = await nodeExtractors.extract(bytes, t.fileName, t.mime);

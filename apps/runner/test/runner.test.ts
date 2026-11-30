@@ -56,6 +56,10 @@ describe('러너 일감 처리', () => {
     const logs: string[] = [];
     await handleTask({ api, log: (m) => logs.push(m), claude: async () => ({ text: '{}', inputTokens: 1, outputTokens: 1, model: 'sonnet', ms: 1 }) }, { jobId: asJobId('p:career_gap:f'), version: 0, kind: 'career', system: '', prompt: '', locale: 'ko', tier: 'smart' } as RunnerTask);
     expect(logs[0]).toMatch(/규칙 유지 \(stale\)$/u);
+    // 형식 문제면 답 앞부분도 남긴다
+    api.complete = async () => ({ applied: 'rules', reason: 'no_matches' });
+    await handleTask({ api, log: (m) => logs.push(m), claude: async () => ({ text: '{"matches":[{"req":"SQL 활용"}]}', inputTokens: 1, outputTokens: 1, model: 'sonnet', ms: 1 }) }, { jobId: asJobId('p:career_gap:g'), version: 0, kind: 'career', system: '', prompt: '', locale: 'ko', tier: 'smart' } as RunnerTask);
+    expect(logs.at(-1)).toMatch(/응답 앞부분: \{"matches"/u);
   });
   it('claude가 실패하면 서버에 실패를 알린다', async () => {
     const { api, failed } = fakeApi([]);

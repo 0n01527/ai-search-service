@@ -111,6 +111,7 @@ export function buildGapPrompt(a: { locale: Locale; role: string; reqs: { label:
     'You compare one job posting\'s requirements with the user\'s experience cards.',
     COMMON_RULES(a.locale),
     'Schema: {"matches":[{"req":string,"exp":string|null,"verdict":"met"|"partial"|"missing","reason":string}],"next_steps":[string]}',
+    '"req" is the id attribute of a <req> (like "R1"), and "exp" is the id attribute of one of its candidate <card>s (like "E2") or null. Use these ids, not the text or the title. Include every <req> once.',
     'For each requirement choose at most one card from its candidates. "met" needs a card that clearly shows it with an action and result; "partial" means related but weaker; "missing" means no card supports it (exp null).',
     '"reason": one short sentence that cites the card. "next_steps": up to 3 concrete actions that build job-relevant experience first (projects, tasks), not only certificates.',
   ].join('\n');
@@ -126,7 +127,7 @@ export function parseGapOutput(text: string): AiGap | null {
   const o = extractJson(text) as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || !Array.isArray(o.matches)) return null;
   const matches = (o.matches as Record<string, unknown>[]).map((m) => ({
-    req: str(m?.req, 10), exp: str(m?.exp, 10) || null,
+    req: str(m?.req, 200), exp: str(m?.exp, 200) || null,
     verdict: (['met', 'partial', 'missing'].includes(m?.verdict as string) ? m.verdict : 'missing') as Verdict,
     reason: str(m?.reason, 240),
   })).filter((m) => m.req && !hasBannedClaim(m.reason));
@@ -139,6 +140,7 @@ export function buildInterviewPrompt(a: { locale: Locale; company: string; role:
     'You are a structured-interview coach. Write likely interview questions for this posting, grounded in the requirements and the user\'s experience cards.',
     COMMON_RULES(a.locale),
     'Schema: {"questions":[{"text":string,"kind":"job"|"experience"|"attitude","req":string|null,"exp":string|null}]}',
+    '"req" and "exp" are the id attributes of the <req> and <card> the question comes from (like "R1", "E2"), or null.',
     'Write 8-10 questions: mostly job and experience follow-ups (ask for what the user did and the result), plus 2-3 attitude questions (motivation, teamwork, failure). No questions about age, family, religion, or other non-job topics.',
   ].join('\n');
   const prompt = [
