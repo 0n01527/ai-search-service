@@ -7,6 +7,10 @@ import { useErrorText } from '../../i18n/errors';
 import { LanguageSwitch } from './LanguageSwitch';
 import { Mascot } from '../../ui/Mascot';
 
+/** 시연판(서버 없음)의 가상 계정: 로그인 화면부터 보여 주되 칸을 채워 둔다 */
+const DEMO = import.meta.env.VITE_DEMO === '1';
+const DEMO_LOGIN = { email: 'doyun@hoseo.ac.kr', password: 'password1' };
+
 /** 로그인 화면: 내 계정 하나 (나만 쓰는 서비스) */
 export function AuthPage() {
   const nav = useNavigate();
@@ -16,8 +20,8 @@ export function AuthPage() {
   const next = (() => { const n = params.get('next') ?? ''; return /^\/(?![/\\])/u.test(n) ? n : null; })();
   const errText = useErrorText();
   const { login } = useAuthActions();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(DEMO ? DEMO_LOGIN.email : '');
+  const [password, setPassword] = useState(DEMO ? DEMO_LOGIN.password : '');
   const busy = login.isPending;
   const error = login.error;
 
@@ -52,7 +56,7 @@ export function AuthPage() {
           <button className="btn primary" disabled={busy}>
             <FormattedMessage id={busy ? 'auth.working' : 'auth.submit.login'} />
           </button>
-          <p className="muted" style={{ fontSize: 12.5, marginTop: 14 }}><FormattedMessage id="auth.help" /></p>
+          <p className="muted" style={{ fontSize: 12.5, marginTop: 14 }}><FormattedMessage id={DEMO ? 'auth.demo' : 'auth.help'} /></p>
           <LanguageSwitch />
         </form>
       </div>
