@@ -634,5 +634,8 @@
   "career.detail.have": "있음",
   "career.detail.missing": "없음",
   "career.exp.depthNote": "빈 칸이 면접에서 꼬리질문이 들어올 곳이에요. 고치는 대로 바로 바뀌어요.",
-  "career.exp.drill": "이 카드로 꼬리질문 훈련"
+  "career.exp.drill": "이 카드로 꼬리질문 훈련",
+  "home.note": "빈 칸 하나만 채워도\n준비도가 올라가요!",
+  "home.findTitle": "내 자료에서 찾기",
+  "career.dday.none": "상시"
 }

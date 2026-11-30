@@ -634,5 +634,8 @@
   "career.detail.have": "present",
   "career.detail.missing": "missing",
   "career.exp.depthNote": "Empty ones are where follow-ups will land. Updates as you edit.",
-  "career.exp.drill": "Drill this card"
+  "career.exp.drill": "Drill this card",
+  "home.note": "Fill one gap and\nyour readiness goes up!",
+  "home.findTitle": "Search your files",
+  "career.dday.none": "Open"
 }

@@ -118,7 +118,7 @@ function Drill() {
           </form>
         )}
         {done && view && (
-          <div className="drill-done" role="status">
+          <div className="drill-done taped tape-sky" role="status">
             <h3><FormattedMessage id="career.practice.doneTitle" values={{ n: view.level, stuck: view.stuck }} /></h3>
             <p><FormattedMessage id={view.stuck >= 2 ? 'career.practice.doneWeak' : 'career.practice.doneGood'} /></p>
             <div className="row">
@@ -209,7 +209,7 @@ function Mock() {
           </div>
         )}
         {at >= segs.length && segs.length > 0 && (
-          <div className="drill-done" role="status">
+          <div className="drill-done taped tape-sky" role="status">
             <h3><FormattedMessage id="career.practice.mockDone" values={{ t: mmss(used.reduce((n, s) => n + s, 0)) }} /></h3>
             <table className="mock-sum">
               <thead><tr><th><FormattedMessage id="career.practice.segCol" /></th><th><FormattedMessage id="career.practice.planCol" /></th><th><FormattedMessage id="career.practice.usedCol" /></th></tr></thead>

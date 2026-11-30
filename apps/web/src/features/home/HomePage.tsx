@@ -47,12 +47,13 @@ export function HomePage() {
 
   return (
     <div className="page">
-      <div className="home-top">
+      <div className="home-top home-hero">
         <div>
-          <h1><FormattedMessage id="home.title" /></h1>
+          <h1><span className="hl"><FormattedMessage id="home.title" /></span></h1>
           <p><FormattedMessage id="home.lead" /></p>
+          <span className="hand-note" aria-hidden="true"><FormattedMessage id="home.note" /></span>
         </div>
-        <div className="drop home-drop">
+        <div className="drop home-drop taped tape-sky">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 17v1.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V17" /></svg>
           <b><FormattedMessage id="home.drop.title" /></b>
           <span style={{ fontSize: 13 }}><FormattedMessage id="home.drop.kinds" /></span>
@@ -63,6 +64,9 @@ export function HomePage() {
           <input ref={fileRef} type="file" multiple hidden data-testid="file-input" onChange={(e) => { q.add(Array.from(e.target.files ?? []).map((file) => ({ type: 'file' as const, file }))); e.target.value = ''; }} />
         </div>
       </div>
+      <CareerStrip />
+
+      <div className="section-h"><h2><FormattedMessage id="home.findTitle" /></h2></div>
       <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); search(new FormData(e.currentTarget).get('q') as string); }}>
         <IconSearch />
         <label className="sr" htmlFor="q"><FormattedMessage id="home.placeholder" /></label>
@@ -73,7 +77,6 @@ export function HomePage() {
         {EXAMPLES.map((id) => <button key={id} type="button" onClick={() => search(intl.formatMessage({ id }))}><FormattedMessage id={id} /></button>)}
       </div>
 
-      <CareerStrip />
 
       <div className="section-h"><h2><FormattedMessage id="home.recent" /></h2><a href="/library" onClick={(e) => { e.preventDefault(); nav('/library'); }}><FormattedMessage id="home.seeAll" /></a></div>
       <div className="list" aria-live="polite">

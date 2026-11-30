@@ -22,6 +22,9 @@ function view(a: TodayActionDto): { title: string; why: string; to: string; cta:
   }
 }
 
+/** 종류마다 왼쪽 타일 글자 (색은 CSS가 종류로 정한다) */
+const GLYPH: Record<TodayActionDto['kind'], string> = { add_posting: '+', add_experience: '+', apply_deadline: 'D', make_card: '!', fill_gap: '!', strengthen_card: '↑', practice_interview: 'Q' };
+
 /** 홈의 "오늘 할 일": 마감·준비도·빈 칸·면접 단계로 지금 하면 가장 좋은 일을 이유와 함께 (LLM 0번) */
 export function TodayPanel() {
   const { api } = useContainer();
@@ -46,6 +49,7 @@ export function TodayPanel() {
           const v = view(a);
           return (
             <li key={a.id} className={`today-item k-${a.kind}`}>
+              <span className="today-ic" aria-hidden="true">{GLYPH[a.kind]}</span>
               <div className="today-text">
                 <h3>{intl.formatMessage({ id: v.title }, a.params)}</h3>
                 <p>{intl.formatMessage({ id: v.why }, a.params)}</p>

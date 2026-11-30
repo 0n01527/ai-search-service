@@ -93,7 +93,7 @@ export function PostingPage() {
               {g.rows.map((r) => <GapRow key={r.requirement.id} row={r} exps={exps.data ?? []} busy={judge.isPending} onJudge={(verdict, exp) => judge.mutate({ rid: r.requirement.id, verdict, exp })} />)}
             </ol>
             {g.nextSteps.length > 0 && (
-              <div className="next-steps">
+              <div className="next-steps taped">
                 <h3><FormattedMessage id="career.gap.next" /></h3>
                 <ul>{g.nextSteps.map((s) => <li key={s}>{s}</li>)}</ul>
               </div>

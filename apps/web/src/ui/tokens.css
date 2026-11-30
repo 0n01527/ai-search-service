@@ -1,21 +1,33 @@
 /* 프로토타입(design/dropmyinfo-prototype.html)의 CSS를 그대로 옮겼다. 색은 변수로만 바꾼다 */
 :root{
-  --paper:#F2F4F1;      /* 차가운 종이색 */
+  /* 2026-11 새 디자인 "티켓 보드 + 다꾸": 채도 높은 전체 팔레트, 두꺼운 먹 테두리, 눌리는 버튼, 손글씨 메모 (docs/design-system.md) */
+  --paper:#F2F3FA;      /* 차가운 흰 바탕 */
   --sheet:#FFFFFF;
-  --ink:#18212C;        /* 남색 먹 */
-  --ink-2:#4A5562;
-  --ink-3:#5F6975;      /* 흐린 글도 흰 바탕·종이색에서 4.5:1 이상 (Day 51 점검) */
-  --line:#D9DED8;
-  --teal:#0E5C57;       /* 실행 버튼 */
-  --teal-soft:#E1EEEC;
-  --mark:#D9F45A;       /* 형광펜: 찾아낸 근거 */
-  --warn:#B4531A;
-  --night:#0C1522;      /* 지식 우주 */
-  --wash:#E6EAE5; --wash-2:#F7F9F6; --wash-3:#DCE3DD; --line-strong:#B9C1B9;
+  --ink:#17152F;        /* 보라 먹 */
+  --ink-2:#47455F;
+  --ink-3:#5C5A75;      /* 흐린 글도 바탕·흰 종이에서 4.5:1 이상 */
+  --line:#DCDBEB;
+  --teal:#3B3DFF;       /* 실행 버튼 = 코발트 (이름은 예전 그대로 두고 값만 바꿈) */
+  --teal-soft:#E6E6FF;
+  --mark:#FFD43B;       /* 형광펜: 찾아낸 근거 = 버터 */
+  --warn:#C43D0E;       /* 글자용 주황 (흰 바탕 4.9:1) */
+  --night:#17152F;
+  --wash:#E9E9F5; --wash-2:#F7F7FD; --wash-3:#DADAEE; --line-strong:#B3B1CB;
+  /* 채우기용 팔레트: 위에 글을 쓸 때는 늘 --on-fill(먹) */
+  --cob:#3B3DFF; --tan:#FF6B3D; --mint:#2BD18A; --but:#FFD43B; --lil:#CBBDFF; --pink:#FFB8D2; --sky:#9DD9FF; --on-fill:#17152F;
+  --pen:#C42A22;        /* 손글씨 빨간 펜 */
+  --note:#FFF5C2;       /* 메모지 */
+  --frame:#17152F;      /* 카드·버튼 테두리 */
+  --edge:#17152F;       /* 눌림 그림자 */
+  --bw:2px;
+  --pop:4px 4px 0 var(--edge); --pop-s:2px 2px 0 var(--edge);
   color-scheme:light;
-  --r-s:6px; --r-m:10px;
-  --shadow:0 1px 0 rgba(24,33,44,.06), 0 8px 24px -12px rgba(24,33,44,.18);
-  font-family:"Pretendard Variable",Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;
+  --r-s:10px; --r-m:16px; --r-l:22px;
+  --shadow:4px 4px 0 var(--edge);
+  --f-body:"Pretendard Variable",Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;
+  --f-display:"Jua","Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;
+  --f-hand:"Gaegu","Pretendard Variable",cursive;
+  font-family:var(--f-body);
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -347,18 +359,20 @@ tr:last-child td{border-bottom:0}
 
 /* ---------- 다크 테마: 같은 이름의 변수만 바꾼다 ---------- */
 :root[data-theme="dark"]{
-  --paper:#0F1620; --sheet:#16202C; --ink:#E7ECF1; --ink-2:#B3BEC9; --ink-3:#94A1AF; --line:#273444;
-  --teal:#3FA79E; --teal-soft:#16302F; --mark:#C9E64A; --warn:#E08A52;
-  --wash:#1F2B39; --wash-2:#1A2533; --wash-3:#2A3848; --line-strong:#3A4A5D;
-  --shadow:0 1px 0 rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
-  color-scheme:dark;
+    --paper:#0F0E20; --sheet:#1B1A35; --ink:#F2F1FF; --ink-2:#C6C4E4; --ink-3:#A6A4C9; --line:#302E55;
+    --teal:#8E90FF; --teal-soft:#26255E; --mark:#FFD43B; --warn:#FF9466; --night:#0A091A;
+    --wash:#25244A; --wash-2:#201F40; --wash-3:#33325E; --line-strong:#4B4980;
+    --cob:#8E90FF; --pen:#FF8A80; --note:#3A3418; --frame:#4B4980; --edge:#05040F;
+    --shadow:4px 4px 0 var(--edge);
+    color-scheme:dark;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --paper:#0F1620; --sheet:#16202C; --ink:#E7ECF1; --ink-2:#B3BEC9; --ink-3:#94A1AF; --line:#273444;
-    --teal:#3FA79E; --teal-soft:#16302F; --mark:#C9E64A; --warn:#E08A52;
-    --wash:#1F2B39; --wash-2:#1A2533; --wash-3:#2A3848; --line-strong:#3A4A5D;
-    --shadow:0 1px 0 rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
+    --paper:#0F0E20; --sheet:#1B1A35; --ink:#F2F1FF; --ink-2:#C6C4E4; --ink-3:#A6A4C9; --line:#302E55;
+    --teal:#8E90FF; --teal-soft:#26255E; --mark:#FFD43B; --warn:#FF9466; --night:#0A091A;
+    --wash:#25244A; --wash-2:#201F40; --wash-3:#33325E; --line-strong:#4B4980;
+    --cob:#8E90FF; --pen:#FF8A80; --note:#3A3418; --frame:#4B4980; --edge:#05040F;
+    --shadow:4px 4px 0 var(--edge);
     color-scheme:dark;
   }
 }
@@ -370,5 +384,5 @@ tr:last-child td{border-bottom:0}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.primary{color:var(--paper)}}
 
 /* Day 51: 어두운 화면에서 밝은 바탕이 그대로 남던 곳 (근거 상자, 초대 코드, 0원 상자, 형광펜 글) */
-:root[data-theme="dark"] .evidence{background:#1C2A22}:root[data-theme="dark"] .code{background:var(--wash)}:root[data-theme="dark"] .zero{background:var(--wash);color:var(--ink)}:root[data-theme="dark"] .zero span{color:var(--ink-2)}:root[data-theme="dark"] mark{color:#0F1620}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .evidence{background:#1C2A22}:root:not([data-theme="light"]) .code{background:var(--wash)}:root:not([data-theme="light"]) .zero{background:var(--wash);color:var(--ink)}:root:not([data-theme="light"]) .zero span{color:var(--ink-2)}:root:not([data-theme="light"]) mark{color:#0F1620}}
+:root[data-theme="dark"] .evidence{background:#2A2614}:root[data-theme="dark"] .code{background:var(--wash)}:root[data-theme="dark"] .zero{background:var(--wash);color:var(--ink)}:root[data-theme="dark"] .zero span{color:var(--ink-2)}:root[data-theme="dark"] mark{color:#0F1620}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .evidence{background:#2A2614}:root:not([data-theme="light"]) .code{background:var(--wash)}:root:not([data-theme="light"]) .zero{background:var(--wash);color:var(--ink)}:root:not([data-theme="light"]) .zero span{color:var(--ink-2)}:root:not([data-theme="light"]) mark{color:#0F1620}}

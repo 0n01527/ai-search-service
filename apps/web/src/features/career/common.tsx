@@ -27,6 +27,19 @@ export function DDay({ d }: { d: number | null }) {
   );
 }
 
+/** 탑승권 오른쪽 조각: 남은 날을 크게 (글은 왼쪽 DDay가 읽어 주므로 장식) */
+export function TicketStub({ d }: { d: number | null }) {
+  const tone = d === null ? 'none' : d < 0 ? 'past' : d === 0 ? 'today' : d <= 3 ? 'soon' : 'ok';
+  return (
+    <div className={`stub ${tone}`} aria-hidden="true">
+      {d === null ? <b><FormattedMessage id="career.dday.none" /></b>
+        : d < 0 ? <b><FormattedMessage id="career.dday.past" /></b>
+        : d === 0 ? <b><FormattedMessage id="career.dday.today" /></b>
+        : <><small>D-</small><b>{d}</b></>}
+    </div>
+  );
+}
+
 /** 준비도: 공고 요구와 내 경험이 겹치는 정도 (합격 예측이 아님). 필수를 따로 보여 준다 */
 export function ReadinessBar({ r, compact = false }: { r: ReadinessDto; compact?: boolean }) {
   const intl = useIntl();

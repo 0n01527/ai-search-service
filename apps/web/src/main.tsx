@@ -1,7 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import './ui/fonts.css';
 import './ui/tokens.css';
 import './ui/layout.css';
+import './ui/theme.css';
 import { App } from './App';
 import { createContainer } from './container';
 import { registerServiceWorker } from './features/pwa/shared';

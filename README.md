@@ -88,5 +88,5 @@ npm run e2e                   # 서버 빌드 → 빈 데이터로 6개 조합(3
 
 ## 문서
 
-- [설계 요약](docs/design.md) · [받아들이기 기준](docs/acceptance.md) · [운영(켜기·백업·문제 해결)](docs/operations.md)
+- [설계 요약](docs/design.md) · [디자인 시스템](docs/design-system.md) · [받아들이기 기준](docs/acceptance.md) · [운영(켜기·백업·문제 해결)](docs/operations.md)
 - [남은 일](docs/plan.md) · [내 PC에서 확인할 것](docs/laptop-todo.md) · [지난 판(Cloudflare) 문서](docs/archive/)
