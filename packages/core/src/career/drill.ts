@@ -9,6 +9,7 @@ import type { Locale } from '../domain/types';
 import { findSkills } from './competencies';
 import type { Experience } from './types';
 import { fillKo } from '../domain/util';
+import { AI_TOOL } from './interview';
 
 /** 꼬리질문을 버티는 답에 있어야 할 디테일 일곱 가지 */
 export const DETAIL_KEYS = ['self', 'number', 'tool', 'why', 'obstacle', 'alternative', 'lesson'] as const;
@@ -56,6 +57,7 @@ const Q = {
     obstacleDeep: '막혔을 때 처음 시도한 방법은 왜 안 됐고, 그다음엔 무엇을 바꿨나요?',
     alternative: '처음 떠올린 다른 방법은 무엇이었고, 왜 그걸 버렸나요?',
     lesson: '지금 다시 한다면 무엇을 다르게 하겠어요?',
+    ai: 'AI가 해 준 부분과 직접 판단·수정한 부분을 나눠 말해 주세요. AI가 틀렸던 순간은 어떻게 알아챘나요?',
     lastLevel: '방금 말한 부분을 처음 듣는 사람에게 한 단계만 더 자세히 설명해 주세요.',
     life: '지금까지의 이야기를 들려주세요. 중요한 갈림길에서 무엇을 골랐고, 왜 그렇게 정했나요?',
     hardest: '가장 어려웠던 문제와 어떻게 풀었는지 말해 주세요. (꼬리질문이 이어집니다)',
@@ -76,6 +78,7 @@ const Q = {
     obstacleDeep: 'Why didn’t your first attempt work, and what did you change next?',
     alternative: 'What other approach did you consider first, and why did you drop it?',
     lesson: 'If you did it again today, what would you do differently?',
+    ai: 'Separate what AI did from what you decided and fixed yourself. How did you notice when AI was wrong?',
     lastLevel: 'Explain the part you just described one level deeper, for someone hearing it for the first time.',
     life: 'Tell me your story so far. At the big forks, what did you choose and why?',
     hardest: 'Tell me about the hardest problem you solved and how. (Follow-ups will come.)',
@@ -131,8 +134,13 @@ export function drillNext(chain: DrillTurn[], locale: Locale): DrillStep {
   if (answered.length >= MAX_DRILL) return { ...base, next: null };
   // 빠진 것부터 (본인 역할 → 숫자 → 이유 → 막힌 점 → 대안 → 도구 → 배운 점), 그다음 있는 것을 더 깊게
   const order: DetailKey[] = ['self', 'number', 'why', 'obstacle', 'alternative', 'tool', 'lesson'];
+  // AI 도구를 썼다고 하면 먼저 "AI가 한 일 / 내가 판단한 일"을 판다 (2026 면접이 가장 많이 확인하는 것)
+  const usedAi = AI_TOOL.test(answered.map((x) => x.a).join('\n'));
+  const firstMissing = order.filter((k) => !all.checks[k]).map((k) => t[k]);
   const candidates: string[] = [
-    ...order.filter((k) => !all.checks[k]).map((k) => t[k]),
+    ...(all.checks.self ? [] : firstMissing.slice(0, 1)),
+    ...(usedAi ? [t.ai] : []),
+    ...firstMissing,
     ...(all.numbers[0] ? [fill(t.numberDeep, { n: all.numbers[0] })] : []),
     ...(all.tools[0] ? [fill(t.toolDeep, { tool: all.tools[0] })] : []),
     ...(all.checks.obstacle ? [t.obstacleDeep] : []),

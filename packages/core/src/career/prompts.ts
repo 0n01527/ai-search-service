@@ -143,6 +143,8 @@ export function buildInterviewPrompt(a: { locale: Locale; company: string; role:
     'Schema: {"questions":[{"text":string,"kind":"job"|"experience"|"attitude","req":string|null,"exp":string|null}]}',
     '"req" and "exp" are the id attributes of the <req> and <card> the question comes from (like "R1", "E2"), or null.',
     'Write 8-10 questions: mostly job and experience follow-ups (ask for what the user did and the result), plus 2-3 attitude questions (motivation, teamwork, failure). No questions about age, family, religion, or other non-job topics.',
+    // 2026 신입 면접: AI를 쓰는지보다 AI 답을 검증하고 무엇을 직접 판단했는지, AI 없이도 기본기가 있는지를 묻는다
+    'Include exactly 2 AI-era questions as interviewers ask them in 2026: one on how the user verified AI output (a time AI was wrong, how they noticed and fixed it), and one on what they decided themselves versus what AI did, or whether they can explain their own code without AI. Tie them to a card when a card mentions AI tools.',
   ].join('\n');
   const prompt = [
     `company: ${attr(a.company)}`, `role: ${attr(a.role)}`,

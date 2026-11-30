@@ -26,6 +26,8 @@ export const JOB_SEEDS: CompetencySeed[] = [
   { key: 'c_cpp', name: 'C·C++', nameEn: 'C & C++', kind: 'job', aliases: ['c언어', 'c++', 'cpp', '임베디드', 'embedded', 'c/c++'] },
   { key: 'cloud', name: '클라우드·배포', nameEn: 'Cloud & deployment', kind: 'job', aliases: ['aws', 'gcp', 'azure', 'docker', 'kubernetes', 'k8s', 'ci/cd', '클라우드', '컨테이너', '배포', 'devops'] },
   { key: 'linux_network', name: '리눅스·네트워크', nameEn: 'Linux & networking', kind: 'job', aliases: ['linux', '리눅스', '네트워크', 'tcp', 'udp', 'tcp/ip', '소켓', 'socket', 'network', 'unix'] },
+  // 2026: 공고 셋 중 둘에 AI 키워드, AI 코딩 도구가 기본 스펙이 됐다 (모델 만들기인 ai_data와 따로)
+  { key: 'ai_tools', name: 'AI 도구 활용', nameEn: 'Using AI tools', kind: 'job', aliases: ['ai 코딩', 'ai 도구', 'ai 활용', 'ai를 활용', 'ai를 도구', '생성형 ai 활용', 'copilot', 'github copilot', 'cursor', 'claude', 'claude code', 'chatgpt', 'gpt', 'gemini', 'codex', '코파일럿', '챗gpt', '클로드', '프롬프트', 'prompt', '바이브 코딩', '바이브코딩', 'vibe coding', 'llm 활용', 'agentic', 'ai 에이전트'] },
   { key: 'ai_data', name: 'AI·데이터 분석', nameEn: 'AI & data analysis', kind: 'job', aliases: ['머신러닝', '딥러닝', 'machine learning', 'deep learning', 'ai', '인공지능', '데이터 분석', 'data analysis', 'llm', '생성형 ai', 'pytorch', 'tensorflow'] },
   { key: 'mobile', name: '모바일 앱', nameEn: 'Mobile apps', kind: 'job', aliases: ['android', 'ios', 'kotlin', 'swift', 'flutter', 'react native', '안드로이드', '모바일'] },
   { key: 'git', name: 'Git·협업 도구', nameEn: 'Git & collaboration tools', kind: 'job', aliases: ['git', 'github', 'gitlab', 'jira', '형상관리', '코드 리뷰', 'code review'] },
@@ -61,7 +63,7 @@ export function findSkills(text: string): string[] {
   const out = new Set<string>();
   for (const s of JOB_SEEDS) for (const a of s.aliases) if (/^[a-z0-9+#/.\- ]+$/u.test(a) && a.length > 1 && hasAlias(t, a)) out.add(a);
   // 대표 표기로 (sql → SQL, react → React)
-  const pretty: Record<string, string> = { sql: 'SQL', mysql: 'MySQL', postgresql: 'PostgreSQL', java: 'Java', spring: 'Spring', 'spring boot': 'Spring Boot', python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', react: 'React', vue: 'Vue', docker: 'Docker', kubernetes: 'Kubernetes', aws: 'AWS', linux: 'Linux', git: 'Git', github: 'GitHub', tcp: 'TCP', udp: 'UDP', flutter: 'Flutter', kotlin: 'Kotlin', swift: 'Swift', pytorch: 'PyTorch', tensorflow: 'TensorFlow', django: 'Django', fastapi: 'FastAPI', flask: 'Flask', jpa: 'JPA', html: 'HTML', css: 'CSS', 'c++': 'C++', toeic: 'TOEIC', opic: 'OPIc', sqld: 'SQLD', adsp: 'ADsP', ccna: 'CCNA', jira: 'Jira', gcp: 'GCP', azure: 'Azure', 'ci/cd': 'CI/CD', llm: 'LLM', pandas: 'pandas' };
+  const pretty: Record<string, string> = { sql: 'SQL', mysql: 'MySQL', postgresql: 'PostgreSQL', java: 'Java', spring: 'Spring', 'spring boot': 'Spring Boot', python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', react: 'React', vue: 'Vue', docker: 'Docker', kubernetes: 'Kubernetes', aws: 'AWS', linux: 'Linux', git: 'Git', github: 'GitHub', tcp: 'TCP', udp: 'UDP', flutter: 'Flutter', kotlin: 'Kotlin', swift: 'Swift', pytorch: 'PyTorch', tensorflow: 'TensorFlow', django: 'Django', fastapi: 'FastAPI', flask: 'Flask', jpa: 'JPA', html: 'HTML', css: 'CSS', 'c++': 'C++', toeic: 'TOEIC', opic: 'OPIc', sqld: 'SQLD', adsp: 'ADsP', ccna: 'CCNA', jira: 'Jira', gcp: 'GCP', azure: 'Azure', 'ci/cd': 'CI/CD', llm: 'LLM', pandas: 'pandas', copilot: 'Copilot', cursor: 'Cursor', claude: 'Claude', 'claude code': 'Claude Code', chatgpt: 'ChatGPT', gpt: 'GPT', gemini: 'Gemini', codex: 'Codex' };
   return [...out].map((s) => pretty[s] ?? s);
 }
 
@@ -80,7 +82,7 @@ export const COMPETENCY_GROUPS: { key: CompetencyGroupKey; name: string; nameEn:
 ];
 const GROUP_OF: Record<string, CompetencyGroupKey> = {
   java: 'dev', python: 'dev', javascript: 'dev', c_cpp: 'dev', mobile: 'dev',
-  sql: 'data', ai_data: 'data', numeracy: 'data',
+  sql: 'data', ai_data: 'data', ai_tools: 'data', numeracy: 'data',
   linux_network: 'cs', security: 'cs', certificate_it: 'cs', technology: 'cs', information: 'cs',
   cloud: 'infra', git: 'infra',
   communication: 'collab', interpersonal: 'collab', organization: 'collab', english: 'collab',
