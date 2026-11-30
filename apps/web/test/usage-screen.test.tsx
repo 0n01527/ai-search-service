@@ -22,24 +22,41 @@ describe('사용량 대시보드 (FR-29·34)', () => {
 
     render(<App container={tc(api)} memory={['/settings']} locale="ko" />);
     const box = await screen.findByRole('region', { name: 'AI 사용량 (최근 7일)' });
-    const row = async (name: string) => (await within(box).findByRole('rowheader', { name })).closest('tr')!;
-    expect(within(await row('저장 1건당 평균')).getByText('AI 호출 2번 · 토큰 1,060')).toBeInTheDocument();
-    expect(within(await row('검색 1건당 LLM 호출')).getByText('0번')).toBeInTheDocument();
-    expect(within(await row('같은 파일 다시 저장 (AI 안 씀)')).getByText('1번')).toBeInTheDocument();
-    expect(within(await row('저장해 둔 답으로 바로 답함')).getByText('1번')).toBeInTheDocument();
-    expect(within(await row('모두 합해서')).getByText('5번 · 입력 3,120 / 출력 420 토큰')).toBeInTheDocument();
-    expect(within(await row('추가 비용')).getByText('0원')).toBeInTheDocument();
+    // 맨 위 한 줄: 몇 번 맡겼고 돈은 0원
+    expect(await within(box).findByText('최근 7일 동안 AI에게 일을 5번 맡겼어요. 추가로 낸 돈은 0원이에요.')).toBeInTheDocument();
+
+    // 카드 세 장: Claude 2번(분류) / 내 PC 3번(임베딩 2 + 규칙 답변 1) / AI 없이 끝낸 일 = 검색 4 + 같은 파일 1 + 저장해 둔 답 1
+    const tile = (name: string) => within(box).getByRole('group', { name });
+    expect(within(tile('Claude가 한 일')).getByText('2번')).toBeInTheDocument();
+    expect(within(tile('내 PC가 직접 한 일')).getByText('3번')).toBeInTheDocument();
+    expect(within(tile('AI 없이 바로 끝낸 일')).getByText('6번')).toBeInTheDocument();
+    expect(within(tile('AI 없이 바로 끝낸 일')).getByText('검색 4번 · 같은 파일 1번 · 저장해 둔 답 1번')).toBeInTheDocument();
+
+    // 무엇에 썼나: 쉬운 이름 + 설명, 많이 쓴 순서
+    const uses = within(within(box).getByRole('list', { name: '무엇에 썼나' })).getAllByRole('listitem');
+    expect(uses.map((li) => li.querySelector('.uu-name')!.textContent)).toEqual(['자료 정리', '의미 검색 준비', '질문에 답하기']);
+    expect(uses[0]).toHaveTextContent('제목·요약·분류·태그 붙이기');
+    expect(uses[0]).toHaveTextContent('2번');
+
+    // 어려운 숫자는 접어 둔다: 토큰 설명이 같이 있다
+    const more = within(box).getByText('숫자 자세히 보기').closest('details')!;
+    expect(more).not.toHaveAttribute('open');
+    expect(within(more).getByText(/토큰은 AI가 글을 읽고 쓸 때 세는 글자 조각/u)).toBeInTheDocument();
+    const row = (name: string) => within(more).getByRole('rowheader', { name }).closest('tr')!;
+    expect(within(row('자료 1건 저장할 때 평균')).getByText('AI 2번 · 토큰 1,060')).toBeInTheDocument();
+    expect(within(row('검색 1번에 AI를 부른 횟수')).getByText('0번')).toBeInTheDocument();
+    expect(within(row('모두 합해서')).getByText('5번 · 읽은 토큰 3,120 / 쓴 토큰 420')).toBeInTheDocument();
 
     // 7일 막대: 오늘만 차 있고 엿새는 0, 막대마다 키보드로 읽을 수 있는 설명
-    const bars = within(box).getAllByRole('listitem');
+    const bars = within(box.querySelector('.uc-bars') as HTMLElement).getAllByRole('listitem');
     expect(bars).toHaveLength(7);
-    expect(bars[6]).toHaveAccessibleName(/AI 호출 5번, 토큰 3,540, 저장 2건, 검색 4번$/u);
-    expect(bars.slice(0, 6).every((b) => /AI 호출 0번/u.test(b.getAttribute('aria-label')!))).toBe(true);
+    expect(bars[6]).toHaveAccessibleName(/AI 5번 · 자료 저장 2건 · 검색 4번$/u);
+    expect(bars.slice(0, 6).every((b) => /AI 0번/u.test(b.getAttribute('aria-label')!))).toBe(true);
 
-    // 공급자별: 소유자 분류 2번은 구독, 임베딩 2 + 답변 1은 Workers AI
-    const prov = within(box).getByRole('table', { name: '어디서 처리했나' });
+    // 처리한 곳: Claude 2번, 내 PC 3번
+    const prov = within(more).getByRole('table', { name: '어디서 처리했나' });
     const calls = (name: string) => within(prov).getByRole('rowheader', { name }).closest('tr')!.querySelectorAll('td')[0]!.textContent;
-    expect([calls('Claude 구독 (내 PC)'), calls('규칙 (내 PC 안)')]).toEqual(['2', '3']);
+    expect([calls('Claude (내 구독)'), calls('내 PC (의미 검색 준비·규칙)')]).toEqual(['2', '3']);
 
     // 서버 계산과 화면이 같은 출처: 보고서 합계 = 기록 합계
     const r = await api.usageReport(7);

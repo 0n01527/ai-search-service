@@ -1,10 +1,36 @@
 /* 사용량 대시보드 (FR-29). 막대 색은 dataviz 검사기로 확인: 밝은 #0A8C80 / 어두운 #1FA89A (명도·채도·대비 통과) */
-.usage { --bar: #0A8C80; }
+.usage { --bar: #0A8C80; }  /* 막대·사용 비율 줄 한 계열 */
 :root[data-theme='dark'] .usage { --bar: #1FA89A; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .usage { --bar: #1FA89A; } }
 
-.usage-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px 24px; align-items: start; }
-.usage-providers { grid-column: 1 / -1; }
+/* 읽는 순서: 한 줄 요약 → 카드 셋(누가 했나) → 무엇에 썼나 + 날마다 → 접힌 자세한 숫자 */
+.usage-lead { font-size: 16px; margin: 2px 0 14px; color: var(--ink); }
+.usage-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.usage-tile { display: grid; gap: 2px; padding: 12px 14px; border: var(--bw, 2px) solid var(--ink); border-radius: 14px; background: var(--sheet); box-shadow: var(--pop, 4px 4px 0 var(--ink)); }
+.usage-tile.ut-claude { background: var(--lil, #CBBDFF); }
+.usage-tile.ut-local { background: var(--sky, #9DD9FF); }
+.usage-tile.ut-free { background: var(--mint, #2BD18A); }
+.usage-tile .ut-label { font-size: 13px; font-weight: 600; color: var(--on-fill, #17152F); }
+.usage-tile .ut-value { font-family: 'Jua', var(--font, sans-serif); font-weight: 400; font-size: 30px; line-height: 1.15; color: var(--on-fill, #17152F); font-variant-numeric: tabular-nums; }
+.usage-tile .ut-sub { font-size: 12.5px; color: var(--on-fill, #17152F); opacity: .8; }
+
+.usage-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 28px; align-items: start; }
+.usage-uses h4 { font-size: 13px; font-weight: 400; color: var(--ink-2); margin: 0 0 8px; }
+.usage-uses ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.usage-uses li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; }
+.usage-uses .uu-text { display: grid; }
+.usage-uses .uu-name { font-weight: 600; }
+.usage-uses .uu-desc { font-size: 12.5px; }
+.usage-uses .uu-n { font-variant-numeric: tabular-nums; font-weight: 600; }
+.usage-uses .uu-meter { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.usage-uses .uu-meter > span { display: block; height: 100%; background: var(--bar); border-radius: 3px; }
+.usage-edited { font-size: 13px; margin: 14px 0 0; }
+
+.usage-more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.usage-more summary { cursor: pointer; font-weight: 600; color: var(--teal); width: max-content; }
+.usage-more summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 4px; }
+.usage-more > p { font-size: 13px; margin: 8px 0 10px; }
+.usage-providers { margin-top: 14px; }
 
 .usage-chart { margin: 0; }
 .usage-chart figcaption { font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
@@ -35,5 +61,5 @@
 .usage thead th:not(:first-child) { text-align: right; }
 .usage-stats th { color: var(--ink-2); padding-right: 12px; }
 
-@media (max-width: 720px) { .usage-grid { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .usage-grid, .usage-tiles { grid-template-columns: 1fr; } }
 .usage tbody tr:last-child > * { border-bottom: 0; }
