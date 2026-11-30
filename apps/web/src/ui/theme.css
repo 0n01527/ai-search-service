@@ -214,3 +214,6 @@ body .tabbar a[aria-current="page"] svg{stroke-width:2.4}
 body .tabbar .add i{background:var(--tan);border:var(--bw) solid var(--frame);box-shadow:var(--pop-s)}
 body .tabbar .add i svg{stroke:var(--on-fill)}
 body .lang-switch button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+/* 한국어는 어절 단위로 줄바꿈 ("배치했어 / 요" 방지). 띄어쓰기 없는 긴 파일 이름·주소는 어디서든 끊어 넘치지 않게 */
+body{word-break:keep-all;overflow-wrap:break-word}
+.mobile-top b,.brand b{white-space:nowrap}

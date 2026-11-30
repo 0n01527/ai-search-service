@@ -81,6 +81,8 @@ export function HomePage() {
       </div>
 
 
+      {/* 휴대폰은 드롭 카드가 숨으니, 올리는 중·완료·오류일 때만 도큐리 한 줄 */}
+      {mood !== 'idle' && <div className="dk-status"><Mascot mood={mood} size={56} say={intl.formatMessage({ id: `dokuri.say.${mood}` })} /></div>}
       <div className="section-h"><h2><FormattedMessage id="home.recent" /></h2><a href="/library" onClick={(e) => { e.preventDefault(); nav('/library'); }}><FormattedMessage id="home.seeAll" /></a></div>
       <div className="list" aria-live="polite">
         {tasks.filter((t) => t.stage !== 'waiting').map((t) => <TaskRow key={t.key} task={t} onDismiss={() => q.dismiss(t.key)} />)}

@@ -1,4 +1,4 @@
-import { createBrowserRouter, createHashRouter, createMemoryRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, createHashRouter, createMemoryRouter, Navigate, RouterProvider } from 'react-router';
 import type { RouteObject } from 'react-router';
 import type { SupportedLocale } from '@dmi/i18n';
 import { Providers } from './providers';
@@ -8,8 +8,7 @@ import { ToastProvider } from './ui/Toast';
 import { AuthPage } from './features/auth/AuthPage';
 import { Shell } from './features/shell/Shell';
 import { HomePage } from './features/home/HomePage';
-import { WelcomePage } from './features/home/WelcomePage';
-import { Soon } from './features/placeholder/Soon';
+import { NotFoundPage } from './features/notfound/NotFoundPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { SearchPage } from './features/search/SearchPage';
 import { ItemPage } from './features/item/ItemPage';
@@ -45,7 +44,7 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorScreen />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'welcome', element: <WelcomePage /> },
+      { path: 'welcome', element: <Navigate to="/" replace /> },
       { path: 'search', element: <SearchPage /> },
       { path: 'items/:id', element: <ItemPage /> },
       { path: 'trash', element: <TrashPage /> },
@@ -62,7 +61,7 @@ export const routes: RouteObject[] = [
       { path: 'practice', element: <PracticePage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'share', element: <SharedPage /> },
-      { path: '*', element: <Soon titleId="errors.not_found" /> },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ];

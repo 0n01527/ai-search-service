@@ -15,8 +15,9 @@ describe('도큐리', () => {
     const idle = await screen.findByText('자료를 주면 도큐리가 정리해요');
     expect(mood(idle)).toBe('idle');
     fireEvent.change(screen.getByTestId('file-input'), { target: { files: [new File(['UDP 소켓은 경계가 있다'], 'udp.txt', { type: 'text/plain' })] } });
-    const done = await screen.findByText('다 정리했어요!', {}, { timeout: 8000 });
-    expect(mood(done)).toBe('done');
+    // 드롭 카드와 휴대폰용 상태 줄 둘 다 같은 표정 (화면 폭에 따라 하나만 보인다)
+    const done = await screen.findAllByText('다 정리했어요!', {}, { timeout: 8000 });
+    expect(done.map(mood)).toEqual(['done', 'done']);
   });
   it('빈 화면에는 평소 표정, 없는 자료(오류)에는 오류 표정. 그림은 화면 읽기에서 숨긴다', async () => {
     const api = mockApiClient({ signedIn: true, processMs: 0 });
@@ -28,6 +29,17 @@ describe('도큐리', () => {
     render(<App container={tc(api)} memory={['/items/nope']} locale="ko" />);
     const alert = await screen.findByRole('alert');
     expect(alert.querySelector('.dokuri')!.getAttribute('data-mood')).toBe('error');
+  });
+  it('없는 주소는 "곧 채워져요"가 아니라 없는 화면이라고 말하고 홈으로 돌려보낸다. 옛 /welcome은 홈으로', async () => {
+    const api = mockApiClient({ signedIn: true, processMs: 0 });
+    render(<App container={tc(api)} memory={['/nowhere']} locale="ko" />);
+    const box = await screen.findByRole('alert');
+    expect(box).toHaveTextContent('주소가 바뀌었거나 없는 화면이에요.');
+    expect(box.querySelector('.dokuri')!.getAttribute('data-mood')).toBe('error');
+    expect(screen.getByRole('link', { name: '처음으로' })).toHaveAttribute('href', '/');
+    cleanup();
+    render(<App container={tc(api)} memory={['/welcome']} locale="ko" />);
+    expect(await screen.findByText('자료를 주면 도큐리가 정리해요')).toBeInTheDocument();
   });
   it('로그인 화면에서 인사한다', async () => {
     render(<App container={tc(mockApiClient({ signedIn: false }))} memory={['/login']} locale="ko" />);

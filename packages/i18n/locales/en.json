@@ -26,7 +26,6 @@
   "auth.working": "Checking…",
   "home.title": "Which posting are you preparing for?",
   "home.placeholder": "e.g. notes about my teamwork experience",
-  "page.soon": "This screen is coming soon.",
   "common.close": "Close",
   "common.cancel": "Cancel",
   "common.save": "Save",
@@ -671,5 +670,6 @@
   "dokuri.say.upload": "Taking it in and sorting…",
   "dokuri.say.done": "All sorted!",
   "dokuri.say.error": "One did not work. Check below",
-  "dokuri.say.hello": "Hi, I am Dokuri!"
+  "dokuri.say.hello": "Hi, I am Dokuri!",
+  "page.notFound": "The address changed or this page does not exist."
 }

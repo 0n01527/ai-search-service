@@ -89,9 +89,13 @@
 .u-time-date{color:#9FB0C2;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:9ch}
 @media (max-width:639px){
   .u-search{display:none}
-  .u-found{left:12px;right:12px;top:auto;bottom:126px}
-  .u-time{left:12px;right:12px;bottom:68px}
-  .u-time input[type=range]{flex:1;width:auto}
+  /* 아래 버튼이 두 줄(40+6+40)로 접히므로 그 위에 둔다 */
+  .u-found{left:12px;right:12px;top:auto;bottom:168px}
+  .u-time{left:12px;right:12px;bottom:110px;gap:8px}
+  .u-time .u-btn{white-space:nowrap;padding:6px 10px;min-height:34px}
+  .u-time input[type=range]{flex:1;width:auto;min-width:0}
+  .u-time-date{min-width:0;white-space:nowrap;font-size:12px}
+  .u-note{bottom:168px}
 }
 
 /* 1인칭 비행 (Day 56): 가운데 조준점과 아래 도움말 */

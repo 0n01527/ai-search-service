@@ -26,7 +26,6 @@
   "auth.working": "확인하는 중…",
   "home.title": "오늘은 어떤 공고를 준비하나요?",
   "home.placeholder": "예: 협업 경험 정리한 자료",
-  "page.soon": "이 화면은 곧 채워져요.",
   "common.close": "닫기",
   "common.cancel": "취소",
   "common.save": "저장",
@@ -671,5 +670,6 @@
   "dokuri.say.upload": "받아서 정리하는 중…",
   "dokuri.say.done": "다 정리했어요!",
   "dokuri.say.error": "하나가 잘 안 됐어요. 아래를 봐 주세요",
-  "dokuri.say.hello": "안녕하세요, 도큐리예요!"
+  "dokuri.say.hello": "안녕하세요, 도큐리예요!",
+  "page.notFound": "주소가 바뀌었거나 없는 화면이에요."
 }
