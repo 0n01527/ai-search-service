@@ -217,3 +217,7 @@ body .lang-switch button[aria-pressed="true"]{background:var(--ink);color:var(--
 /* 한국어는 어절 단위로 줄바꿈 ("배치했어 / 요" 방지). 띄어쓰기 없는 긴 파일 이름·주소는 어디서든 끊어 넘치지 않게 */
 body{word-break:keep-all;overflow-wrap:break-word}
 .mobile-top b,.brand b{white-space:nowrap}
+/* 휴대폰 위쪽 줄: 아이콘 줄이 먼저 줄어들고, 아주 좁으면(400px 미만) 글자 상표는 숨기고 로고만. 어떤 폭에서도 화면보다 넓어지지 않게 */
+body .mobile-top{gap:8px;min-width:0}
+body .mobile-top .mobile-more{min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+@media (max-width:399px){body .mobile-top .row > b{display:none}body .mobile-more .btn{padding:8px 6px}}

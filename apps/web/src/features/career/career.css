@@ -83,7 +83,7 @@
 .next-steps{margin-top:18px;padding:16px 18px;border-radius:var(--r-m);background:var(--teal-soft)}
 .next-steps h3{margin-bottom:6px}
 .next-steps ul{margin:0;padding-left:18px}
-@media (max-width:760px){.gap-row{grid-template-columns:1fr;gap:10px}.posting-actions{align-items:flex-start}.posting-actions .row{justify-content:flex-start}}
+@media (max-width:760px){.gap-row{grid-template-columns:minmax(0,1fr);gap:10px}.gap-row>*{min-width:0}.gap-row select{max-width:100%}.posting-actions{align-items:flex-start}.posting-actions .row{justify-content:flex-start}}
 
 /* 경험 카드 */
 .exp-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
