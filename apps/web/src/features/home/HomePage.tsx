@@ -93,7 +93,7 @@ export function HomePage() {
 
       <div className="section-h"><h2><FormattedMessage id="home.stats" /></h2></div>
       <div className="stats">
-        <div className="stat"><b><FormattedMessage id="home.stat.count" values={{ n: usage.data?.items ?? recent.data?.items.length ?? 0, more: '' }} /></b><span><FormattedMessage id="home.stat.countLabel" /></span></div>
+        <div className="stat"><b>{usage.isPending && recent.isPending ? '…' : <FormattedMessage id="home.stat.count" values={{ n: usage.data?.items ?? recent.data?.items.length ?? 0, more: '' }} />}</b><span><FormattedMessage id="home.stat.countLabel" /></span></div>
         <div className="stat"><b><FormattedMessage id="home.stat.zeroTimes" /></b><span><FormattedMessage id="home.stat.searchAi" /></span></div>
         <div className="stat"><b><FormattedMessage id="home.stat.won" values={{ n: usage.data?.extraCostKrw ?? 0 }} /></b><span><FormattedMessage id="home.stat.cost" /></span></div>
       </div>

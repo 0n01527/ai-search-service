@@ -51,6 +51,9 @@ export function locateQuote(quote: string, chunks: Pick<Chunk, 'id' | 'text'>[])
   return null;
 }
 
+/** "미기재"·"정보 없음"·"N/A" 처럼 모른다는 값은 빈칸으로 (화면에 그대로 나오지 않게) */
+const UNKNOWN = /^\s*(-|—|미기재|미정|없음|정보\s*없음|명시(되지)?\s*않|알\s*수\s*없|해당\s*없|not\s+(specified|stated|mentioned)|unknown|n\/a|none)/iu;
+const known = (s: string) => (UNKNOWN.test(s) ? '' : s);
 export function parsePostingOutput(text: string, chunks: Pick<Chunk, 'id' | 'text'>[]): AiPosting | null {
   const o = extractJson(text) as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || !Array.isArray(o.requirements)) return null;
@@ -64,7 +67,7 @@ export function parsePostingOutput(text: string, chunks: Pick<Chunk, 'id' | 'tex
   }
   const d = o.deadline;
   return {
-    company: str(o.company, 60), role: str(o.role, 80), employment: str(o.employment, 40),
+    company: known(str(o.company, 60)), role: known(str(o.role, 80)), employment: known(str(o.employment, 40)),
     deadline: typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(d) ? d : null,
     stages: strArr(o.stages, 8, 40), duties: strArr(o.duties, 3, 160).filter((s) => !hasBannedClaim(s)),
     requirements: reqs,

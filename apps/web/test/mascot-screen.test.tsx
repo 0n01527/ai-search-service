@@ -45,4 +45,15 @@ describe('도큐리', () => {
     render(<App container={tc(mockApiClient({ signedIn: false }))} memory={['/login']} locale="ko" />);
     expect(await screen.findByText('안녕하세요, 도큐리예요!')).toBeInTheDocument();
   });
+  it('홈 취업 준비 요약: 불러오는 동안 "0장"·"공고를 넣어 보세요" 같은 틀린 숫자를 보이지 않는다 (느린 노트북에서 보였음)', async () => {
+    const api = mockApiClient({ signedIn: true, processMs: 0 });
+    const never = () => new Promise<never>(() => {});
+    api.career.experiences = never; api.career.postings = never;
+    render(<App container={tc(api)} memory={['/']} locale="ko" />);
+    const strip = await waitFor(() => { const el = document.querySelector('.career-strip'); if (!el) throw new Error('no strip'); return el as HTMLElement; });
+    expect(strip).not.toHaveTextContent('0장');
+    expect(strip).not.toHaveTextContent('공고를 넣어 마감을 챙기세요');
+    expect(strip).not.toHaveTextContent('0 / 0곳');
+    expect(strip).toHaveTextContent('…');
+  });
 });

@@ -159,6 +159,12 @@ describe('Claude 출력 검증 (환각·금지 표현 막기)', () => {
     expect(out!.requirements[0]!.chunkId).toBe('p:0');
     expect(locateQuote('SQL로   데이터를\n다룰 수', chunks)).toBe('p:0');
   });
+  it('"미기재"·"알 수 없음" 같은 빈 값은 비워 둔다 (실제 노트북에서 "미기재 (신입 모집)"이 고용 형태로 보였음)', () => {
+    const out = parsePostingOutput(JSON.stringify({ company: '누리소프트', role: '프론트엔드 개발자 (신입)', employment: '미기재 (신입 모집)', requirements: [] }), chunks);
+    expect(out!.employment).toBe('');
+    for (const v of ['명시되지 않음', '정보 없음', '알 수 없음', 'Not specified', 'N/A', '-']) expect(parsePostingOutput(JSON.stringify({ company: v, employment: v, requirements: [] }), chunks)!.employment).toBe('');
+    expect(parsePostingOutput(JSON.stringify({ company: '호서테크', employment: '정규직', requirements: [] }), chunks)!.employment).toBe('정규직');
+  });
   it('"합격 확률" 같은 말은 받지 않는다', () => {
     expect(hasBannedClaim('합격 확률은 80%입니다')).toBe(true);
     expect(hasBannedClaim('chance of passing is high')).toBe(true);
