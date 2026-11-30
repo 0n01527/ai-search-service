@@ -240,3 +240,19 @@
 .mock-sum td.over{color:var(--warn);font-weight:700}
 .depth-panel{margin:4px 0 14px}
 @media (max-width:900px){.practice-layout{grid-template-columns:1fr}}
+
+/* 떠오른 생각 메모: 손글씨 노트처럼 버터색 띠, 메모 목록은 최신순 */
+.practice-notes{background:var(--sheet)}
+.practice-notes .pn-lead{font-size:12.5px;margin:0 0 8px}
+.practice-notes textarea{width:100%;resize:vertical;min-height:72px}
+.practice-notes .pn-actions{justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+.practice-notes .pn-key{font-size:12px}
+.practice-notes .pn-empty{font-size:13px;margin:10px 0 0}
+.practice-notes .pn-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;max-height:360px;overflow:auto}
+.practice-notes .pn-list li{border-left:4px solid var(--but,#FFD43B);background:var(--wash,rgba(0,0,0,.03));border-radius:6px;padding:8px 10px}
+.practice-notes .pn-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.practice-notes .pn-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:4px 0 0;font-size:12px}
+.practice-notes .pn-ctx{font-weight:600}
+.practice-notes .pn-del{margin-left:auto;background:none;border:0;padding:2px 4px;color:var(--ink-2);text-decoration:underline;cursor:pointer;font:inherit}
+.practice-notes .pn-del:hover{color:var(--pen,#C42A22)}
+.practice-notes .pn-del:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}

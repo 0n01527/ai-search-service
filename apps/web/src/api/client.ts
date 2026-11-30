@@ -1,4 +1,4 @@
-import type { DrillBody, DrillDto, PracticeSegmentDto, RecommendDto, TodayActionDto, EssayBody, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceBody, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, PurposeDto, QuestionDto, RequirementDto, StageDto, TrendDto, VerdictDto } from '@dmi/api-contract';
+import type { DrillBody, DrillDto, PracticeNoteBody, PracticeNoteDto, PracticeSegmentDto, RecommendDto, TodayActionDto, EssayBody, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceBody, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, PurposeDto, QuestionDto, RequirementDto, StageDto, TrendDto, VerdictDto } from '@dmi/api-contract';
 import type { CommentDto, InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, RestoreMetaDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
@@ -121,6 +121,10 @@ export interface CareerApi {
   drill(b: DrillBody): Promise<DrillDto>;
   /** 20분 모의 대화 순서 */
   practice(postingId?: string): Promise<PracticeSegmentDto[]>;
+  /** 대화 연습 메모 (최신순) */
+  notes(): Promise<PracticeNoteDto[]>;
+  addNote(b: PracticeNoteBody): Promise<PracticeNoteDto>;
+  deleteNote(id: string): Promise<void>;
 }
 
 export class ApiError extends Error {

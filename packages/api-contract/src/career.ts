@@ -23,6 +23,10 @@ export const createExperienceBody = experienceBody.required({ title: true });
 export const essayBody = z.object({ question: z.string().trim().min(1).max(1000), postingId: z.string().max(200).optional(), limit: z.number().int().min(50).max(5000).default(700), draft: z.string().max(10_000).optional() });
 export const drillBody = z.object({ experienceId: z.string().max(200).optional(), chain: z.array(z.object({ q: z.string().max(300), a: z.string().max(3000) })).max(6).default([]) });
 export type DrillBody = z.input<typeof drillBody>;
+/** 대화 연습 메모 */
+export const practiceNoteBody = z.object({ text: z.string().trim().min(1).max(1000), mode: z.enum(['drill', 'mock']), context: z.string().max(300).nullable().optional() });
+export type PracticeNoteBody = z.input<typeof practiceNoteBody>;
+export interface PracticeNoteDto { id: string; text: string; mode: 'drill' | 'mock'; context: string | null; createdAt: number }
 export const mergeBody = z.object({ into: z.string().min(1).max(80) });
 export type EssayBody = z.input<typeof essayBody>;
 

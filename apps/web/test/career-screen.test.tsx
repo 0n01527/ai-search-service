@@ -231,6 +231,31 @@ describe('대화 연습: 꼬리질문 훈련 · 20분 모의 대화', () => {
     expect(await screen.findByText(/모의 대화를 마쳤어요/u)).toBeInTheDocument();
     expect(screen.getByRole('table')).toBeInTheDocument();
   });
+  it('떠오른 생각 메모: 적으면 어느 단계에서 썼는지와 함께 남고, 다른 탭과 다시 열어도 보이고, 지울 수 있다', async () => {
+    const { api } = await seeded();
+    const card = (await api.career.experiences())[0]!;
+    const view = render(<App container={tc(api)} memory={[`/practice?card=${encodeURIComponent(card.id)}`]} locale="ko" />);
+    const box = await screen.findByRole('region', { name: '떠오른 생각 메모' });
+    expect(within(box).getByText('아직 메모가 없어요.')).toBeInTheDocument();
+    const add = within(box).getByRole('button', { name: '메모 남기기' });
+    expect(add).toBeDisabled();
+    await userEvent.type(within(box).getByLabelText('메모'), '조회 3초→0.4초, 왜 인덱스였는지 먼저 말하기');
+    await userEvent.click(add);
+    const item = await within(box).findByText('조회 3초→0.4초, 왜 인덱스였는지 먼저 말하기');
+    expect(item.closest('li')).toHaveTextContent(/1단계 · 데이터베이스 팀 프로젝트/u);
+    expect(within(box).getByLabelText('메모')).toHaveValue('');
+    // Ctrl+Enter로도 바로 남긴다
+    await userEvent.type(within(box).getByLabelText('메모'), '역질문 하나 준비{Control>}{Enter}{/Control}');
+    expect(await within(box).findByText('역질문 하나 준비')).toBeInTheDocument();
+    // 다시 열어도 남아 있다 (모의 대화 탭에서도 같은 메모)
+    view.unmount();
+    render(<App container={tc(api)} memory={['/practice?mode=mock']} locale="ko" />);
+    const again = await screen.findByRole('region', { name: '떠오른 생각 메모' });
+    expect(await within(again).findByText('조회 3초→0.4초, 왜 인덱스였는지 먼저 말하기')).toBeInTheDocument();
+    await userEvent.click(within(again).getByRole('button', { name: '메모 지우기: 역질문 하나 준비' }));
+    await waitFor(() => expect(within(again).queryByText('역질문 하나 준비')).not.toBeInTheDocument());
+    expect((await api.career.notes()).map((n) => n.text)).toEqual(['조회 3초→0.4초, 왜 인덱스였는지 먼저 말하기']);
+  });
   it('경험 카드 화면에 꼬리질문 대비 점검이 있다', async () => {
     const { api } = await seeded();
     const card = (await api.career.experiences())[0]!;

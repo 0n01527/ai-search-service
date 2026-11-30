@@ -201,4 +201,13 @@ describe('대화 연습 API', () => {
     expect(r.json.segments.map((s: { minutes: number }) => s.minutes)).toEqual([4, 8, 5, 3]);
     expect((await call('/api/career/practice?posting=nope')).status).toBe(404);
   });
+  it('대화 연습 메모: 남기고, 다시 불러오고, 지운다 (빈 메모는 거절)', async () => {
+    expect((await call('/api/career/practice/notes', 'POST', { text: '   ', mode: 'drill' })).json.error.code).toBe('VALIDATION');
+    const made = await call('/api/career/practice/notes', 'POST', { text: '숫자로 다시 말하기', mode: 'drill', context: '2단계' });
+    expect(made.status).toBe(201);
+    expect((await call('/api/career/practice/notes')).json.notes).toEqual([expect.objectContaining({ text: '숫자로 다시 말하기', mode: 'drill', context: '2단계' })]);
+    expect((await call(`/api/career/practice/notes/${made.json.id}`, 'DELETE')).status).toBe(204);
+    expect((await call(`/api/career/practice/notes/${made.json.id}`, 'DELETE')).status).toBe(404);
+    expect((await call('/api/career/practice/notes')).json.notes).toEqual([]);
+  });
 });

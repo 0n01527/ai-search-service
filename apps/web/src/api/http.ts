@@ -1,4 +1,4 @@
-import type { DrillDto, PracticeSegmentDto, RecommendDto, TodayActionDto, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto, TrendDto } from '@dmi/api-contract';
+import type { DrillDto, PracticeNoteDto, PracticeSegmentDto, RecommendDto, TodayActionDto, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto, TrendDto } from '@dmi/api-contract';
 import type { CommentDto, InboxItemDto, AnswerDto, AnswerJobDto, OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
@@ -126,6 +126,9 @@ export function httpApiClient(base = ''): ApiClient {
         catch (x) { if (x instanceof ApiError && x.code === 'not_found') return null; throw x; }
       },
       drill: (b) => call<DrillDto>('/api/career/drill', { method: 'POST', body: JSON.stringify(b) }),
+      notes: async () => (await call<{ notes: PracticeNoteDto[] }>('/api/career/practice/notes')).notes,
+      addNote: (b) => call<PracticeNoteDto>('/api/career/practice/notes', { method: 'POST', body: JSON.stringify(b) }),
+      deleteNote: async (id) => { await call<void>(`/api/career/practice/notes/${e(id)}`, { method: 'DELETE' }); },
       practice: async (id) => (await call<{ segments: PracticeSegmentDto[] }>(`/api/career/practice${id ? `?posting=${e(id)}` : ''}`)).segments,
       today: async () => (await call<{ actions: TodayActionDto[] }>('/api/career/today')).actions,
       recommend: (id) => call<RecommendDto>(`/api/career/postings/${e(id)}/recommend`),

@@ -8,6 +8,7 @@ import { useContainer } from '../../providers';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { careerKey } from './common';
+import { PracticeNotes } from './PracticeNotes';
 
 type Turn = { q: string; a: string; gained?: number };
 const mmss = (s: number) => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, '0')}`;
@@ -83,6 +84,8 @@ function Drill() {
   };
   const done = turns.length > 0 && view && !view.next;
   const exp = (exps.data ?? []).find((e) => e.id === card);
+  // 메모에 붙는 "어디서 떠올렸나": 지금 단계 + 카드 제목(없으면 질문 앞부분)
+  const where = view ? `${intl.formatMessage({ id: 'career.practice.level' }, { n: done ? turns.length : turns.length + 1 })} · ${exp?.title ?? (current ?? view.start).slice(0, 40)}` : null;
   return (
     <div className="practice-layout">
       <div className="drill-main">
@@ -129,6 +132,7 @@ function Drill() {
         )}
       </div>
       <aside className="map-side">
+        <PracticeNotes mode="drill" context={where} />
         <div className="map-panel">
           <h3><FormattedMessage id="career.practice.meter" /></h3>
           {view && <DetailMeter checks={view.profile.checks} />}
@@ -220,6 +224,7 @@ function Mock() {
         )}
       </div>
       <aside className="map-side">
+        <PracticeNotes mode="mock" context={seg ? intl.formatMessage({ id: `career.practice.seg.${seg.key}` }) : intl.formatMessage({ id: 'career.notes.before' })} />
         <div className="map-panel">
           <h3><FormattedMessage id="career.practice.clockTitle" /></h3>
           <p className="big-clock">{mmss(Math.max(0, total - spent))}</p>

@@ -4,7 +4,7 @@
  */
 import {
   analyzeGap, answerQuestion, asChunkId, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, moveApplication,
-  drillTurn, mergeCompetencies, patchExperience, practiceFor, recommendForPosting, todayActions, prepareInterview, registerCareerDoc, roleTrends, runCareerJob, setMatch, setPurpose, suggestForEssay,
+  drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, mergeCompetencies, patchExperience, practiceFor, recommendForPosting, todayActions, prepareInterview, registerCareerDoc, roleTrends, runCareerJob, setMatch, setPurpose, suggestForEssay,
 } from '@dmi/core';
 import type { AppError, Application, CareerDeps, CareerDoc, Competency, Experience, InterviewQuestion, Item, Match, Posting, Purpose, Requirement, Result, User } from '@dmi/core';
 import type { ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, MatchDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
@@ -133,6 +133,9 @@ export function mockCareer(d: CareerDeps, user: () => User): MockCareer {
     async doc(id) { await pump(); const x = await d.career.getDoc(user().id, asItemId(id)); return x ? docDto(x) : null; },
     async drill(b) { await pump(); return unwrap(await drillTurn(d, user(), { experienceId: b.experienceId, chain: b.chain ?? [] })); },
     async practice(id) { await pump(); return unwrap(await practiceFor(d, user(), id ? asItemId(id) : undefined)); },
+    async notes() { return listPracticeNotes(d, user()); },
+    async addNote(b) { return unwrap(await addPracticeNote(d, user(), { text: b.text, mode: b.mode, context: b.context })); },
+    async deleteNote(id) { unwrap(await deletePracticeNote(d, user(), id)); },
     async today() { await pump(); return todayActions(d, user()); },
     async recommend(id) {
       await postingOf(id);

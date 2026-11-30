@@ -10,4 +10,5 @@ export * from './ports';
 export * from './usecases';
 export * from './recommend';
 export * from './drill';
+export * from './notes';
 export * from './practice';

@@ -90,6 +90,7 @@ export async function purgeUserData(d: Omit<AccountDeps, 'sessions' | 'passwords
   await d.usage.removeUser(userId);
   await d.counters.removeUser(userId);
   await d.settings.delete(`ai_mode:${userId}`);
+  await d.settings.delete(`practice_notes:${userId}`);
   await d.jobs.removeUser(userId, opts.jobId);
   return { finished: true, after: '' };
 }
