@@ -665,5 +665,11 @@
   "career.notes.count": "메모 {n}개",
   "career.notes.delete": "메모 지우기: {text}",
   "career.notes.deleteShort": "지우기",
-  "career.notes.before": "시작 전"
+  "career.notes.before": "시작 전",
+  "dokuri.name": "도큐리",
+  "dokuri.say.idle": "자료를 주면 도큐리가 정리해요",
+  "dokuri.say.upload": "받아서 정리하는 중…",
+  "dokuri.say.done": "다 정리했어요!",
+  "dokuri.say.error": "하나가 잘 안 됐어요. 아래를 봐 주세요",
+  "dokuri.say.hello": "안녕하세요, 도큐리예요!"
 }

@@ -29,11 +29,12 @@ import { PracticePage } from './features/career/PracticePage';
 import { useMe } from './features/auth/session';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
+import { Mascot } from './ui/Mascot';
 
 /** 화면 하나가 터져도 앱 전체가 하얘지지 않게 */
 function ErrorScreen() {
   return (
-    <div className="page"><div className="empty" role="alert"><h3><FormattedMessage id="errors.INTERNAL" /></h3><p><a href="/"><FormattedMessage id="item.backHome" /></a></p></div></div>
+    <div className="page"><div className="empty" role="alert"><Mascot mood="error" size={84} /><h3><FormattedMessage id="errors.INTERNAL" /></h3><p><a href="/"><FormattedMessage id="item.backHome" /></a></p></div></div>
   );
 }
 

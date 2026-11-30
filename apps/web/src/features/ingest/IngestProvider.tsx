@@ -7,6 +7,7 @@ import { useToast } from '../../ui/Toast';
 import { IngestQueue, sourcesFromDataTransfer } from './queue';
 import type { Source } from './queue';
 import { isUrl } from './kinds';
+import { Mascot } from '../../ui/Mascot';
 
 const Ctx = createContext<IngestQueue | null>(null);
 export function useIngest() {
@@ -34,7 +35,7 @@ export function IngestProvider({ children }: { children: ReactNode }) {
     const add = (s: Source[]) => {
       if (!s.length) return;
       const r = queue.add(s);
-      if (r.rejected) toast(intl.formatMessage({ id: 'ingest.queueFull' }, { max: 50, rejected: r.rejected }));
+      if (r.rejected) toast(intl.formatMessage({ id: 'ingest.queueFull' }, { max: 50, rejected: r.rejected }), 'error');
     };
     const enter = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; setOver(true); };
     const overFn = (e: DragEvent) => { if (hasFiles(e)) e.preventDefault(); };
@@ -75,7 +76,7 @@ export function IngestProvider({ children }: { children: ReactNode }) {
       {children}
       <div className={`overlay${over ? ' on' : ''}`} aria-hidden={!over}>
         <div>
-          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#D9F45A" strokeWidth="1.8" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 17v1.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V17" /></svg>
+          <Mascot mood="upload" size={120} />
           <b>{intl.formatMessage({ id: 'ingest.overlay.title' })}</b>
           <span>{intl.formatMessage({ id: 'ingest.overlay.body' })}</span>
         </div>

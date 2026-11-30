@@ -111,8 +111,8 @@ export function PurposeSwitch({ itemId }: { itemId: string }) {
   const doc = useQuery({ queryKey: careerKey('doc', itemId), queryFn: () => api.career.doc(itemId) });
   const set = useMutation({
     mutationFn: (p: PurposeDto) => api.career.setPurpose(itemId, p),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['career'] }); toast(intl.formatMessage({ id: 'career.purpose.changed' })); },
-    onError: (e) => toast(errText(e)),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['career'] }); toast(intl.formatMessage({ id: 'career.purpose.changed' }), 'done'); },
+    onError: (e) => toast(errText(e), 'error'),
   });
   if (!doc.data) return null;
   const cur = doc.data.purpose;

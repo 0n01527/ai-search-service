@@ -10,6 +10,7 @@ import { useErrorText } from '../../i18n/errors';
 import { ApiError } from '../../api/client';
 import { RecommendBox } from './RecommendBox';
 import { ByTag, DDay, ReadinessBar, STAGE_LIST, careerKey } from './common';
+import { Mascot } from '../../ui/Mascot';
 
 const VERDICTS: VerdictDto[] = ['met', 'partial', 'missing'];
 
@@ -30,15 +31,15 @@ export function PostingPage() {
   const exps = useQuery({ queryKey: careerKey('experiences'), queryFn: () => api.career.experiences() });
   const [editing, setEditing] = useState(false);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['career'] }); };
-  const move = useMutation({ mutationFn: (s: StageDto) => api.career.move(id, s), onSuccess: refresh, onError: (e) => toast(errText(e)) });
+  const move = useMutation({ mutationFn: (s: StageDto) => api.career.move(id, s), onSuccess: refresh, onError: (e) => toast(errText(e), 'error') });
   const judge = useMutation({
     mutationFn: (a: { rid: string; verdict: VerdictDto; exp: string | null }) => api.career.setMatch(a.rid, a.verdict, a.exp),
-    onSuccess: refresh, onError: (e) => toast(errText(e)),
+    onSuccess: refresh, onError: (e) => toast(errText(e), 'error'),
   });
 
   if (detail.isError) {
     const nf = detail.error instanceof ApiError && detail.error.code === 'not_found';
-    return <div className="page"><div className="empty" role="alert"><h3><FormattedMessage id={nf ? 'career.posting.notFound' : 'errors.INTERNAL'} /></h3><p><Link to="/postings"><FormattedMessage id="career.posting.backList" /></Link></p></div></div>;
+    return <div className="page"><div className="empty" role="alert"><Mascot mood="error" size={84} /><h3><FormattedMessage id={nf ? 'career.posting.notFound' : 'errors.INTERNAL'} /></h3><p><Link to="/postings"><FormattedMessage id="career.posting.backList" /></Link></p></div></div>;
   }
   if (!detail.data) return <p className="page muted"><FormattedMessage id="common.loading" /></p>;
   const p = detail.data.posting;
@@ -87,7 +88,7 @@ export function PostingPage() {
               <p className="note"><FormattedMessage id="career.readiness.note" /></p>
               {g.refining && <p className="refining" role="status"><FormattedMessage id="career.gap.refining" /></p>}
             </div>
-            {!g.rows.length && <div className="empty"><FormattedMessage id="career.gap.noReqs" /></div>}
+            {!g.rows.length && <div className="empty"><Mascot mood="idle" size={84} /><FormattedMessage id="career.gap.noReqs" /></div>}
             {g.rows.length > 0 && !(exps.data ?? []).length && <p className="hint"><FormattedMessage id="career.gap.noExps" /> <Link to="/experiences"><FormattedMessage id="career.gap.addExp" /></Link></p>}
             <ol className="gap-rows">
               {g.rows.map((r) => <GapRow key={r.requirement.id} row={r} exps={exps.data ?? []} busy={judge.isPending} onJudge={(verdict, exp) => judge.mutate({ rid: r.requirement.id, verdict, exp })} />)}
@@ -157,8 +158,8 @@ function PostingEditor({ open, posting, onClose, onSaved }: { open: boolean; pos
   const [f, setF] = useState({ company: posting.company, role: posting.role, employment: posting.employment, deadline: posting.deadline ?? '' });
   const save = useMutation({
     mutationFn: () => api.career.patchPosting(posting.itemId, { ...f, deadline: f.deadline || null }),
-    onSuccess: () => { onSaved(); onClose(); toast(intl.formatMessage({ id: 'career.saved' })); },
-    onError: (e) => toast(errText(e)),
+    onSuccess: () => { onSaved(); onClose(); toast(intl.formatMessage({ id: 'career.saved' }), 'done'); },
+    onError: (e) => toast(errText(e), 'error'),
   });
   const field = (k: keyof typeof f, type = 'text') => (
     <div className="field">

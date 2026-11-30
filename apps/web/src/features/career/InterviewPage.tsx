@@ -7,6 +7,7 @@ import { useContainer } from '../../providers';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { ByTag, careerKey } from './common';
+import { Mascot } from '../../ui/Mascot';
 
 /** 면접 준비: 공고의 요구 항목과 내 경험 카드에서 나올 질문, 답을 쓰면 STAR·수치·직무 연결을 점검 */
 export function InterviewPage() {
@@ -28,7 +29,7 @@ export function InterviewPage() {
         <Link className="btn" to="/practice?mode=drill"><FormattedMessage id="career.practice.drill" /></Link>
         <Link className="btn" to={`/practice?mode=mock&posting=${encodeURIComponent(postingId)}`}><FormattedMessage id="career.practice.mock" /></Link>
       </p>
-      {qs.isError && <div className="empty" role="alert"><FormattedMessage id="career.posting.notFound" /></div>}
+      {qs.isError && <div className="empty" role="alert"><Mascot mood="error" size={84} /><FormattedMessage id="career.posting.notFound" /></div>}
       {qs.data?.refining && <p className="refining" role="status"><FormattedMessage id="career.interview.refining" /></p>}
       <ol className="questions">
         {(qs.data?.questions ?? []).map((q) => <Question key={q.id} q={q} postingId={postingId} />)}
@@ -47,7 +48,7 @@ function Question({ q, postingId }: { q: QuestionDto; postingId: string }) {
   const check = useMutation({
     mutationFn: () => api.career.answer(q.id, text),
     onSuccess: () => void qc.invalidateQueries({ queryKey: careerKey('interview', postingId) }),
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   const fb = check.data?.feedback ?? q.feedback;
   return (

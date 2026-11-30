@@ -46,7 +46,7 @@ function PasswordForm() {
   const [again, setAgain] = useState('');
   const save = useMutation({
     mutationFn: () => api.changePassword(cur, next),
-    onSuccess: () => { setCur(''); setNext(''); setAgain(''); setOpen(false); toast(intl.formatMessage({ id: 'account.password.saved' })); },
+    onSuccess: () => { setCur(''); setNext(''); setAgain(''); setOpen(false); toast(intl.formatMessage({ id: 'account.password.saved' }), 'done'); },
   });
   const mismatch = again.length > 0 && next !== again;
   const submit = (e: FormEvent) => { e.preventDefault(); if (cur && next.length >= 8 && next === again && !save.isPending) save.mutate(); };

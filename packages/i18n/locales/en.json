@@ -665,5 +665,11 @@
   "career.notes.count": "{n} notes",
   "career.notes.delete": "Delete note: {text}",
   "career.notes.deleteShort": "Delete",
-  "career.notes.before": "Before starting"
+  "career.notes.before": "Before starting",
+  "dokuri.name": "Dokuri",
+  "dokuri.say.idle": "Give me files and I will sort them",
+  "dokuri.say.upload": "Taking it in and sorting…",
+  "dokuri.say.done": "All sorted!",
+  "dokuri.say.error": "One did not work. Check below",
+  "dokuri.say.hello": "Hi, I am Dokuri!"
 }

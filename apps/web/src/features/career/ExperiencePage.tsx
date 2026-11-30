@@ -11,6 +11,7 @@ import { careerKey } from './common';
 import { cardDepth } from '@dmi/core';
 import { DetailMeter } from './PracticePage';
 import { compName } from './ExperiencesPage';
+import { Mascot } from '../../ui/Mascot';
 
 type Form = { title: string; period: string; role: string; s: string; t: string; a: string; r: string; skills: string; competencyIds: string[] };
 const toForm = (e: ExperienceDto): Form => ({ title: e.title, period: e.period, role: e.role, ...e.star, skills: e.skills.join(', '), competencyIds: e.competencyIds });
@@ -32,18 +33,18 @@ export function ExperiencePage() {
   useEffect(() => { if (q.data) setF(toForm(q.data)); }, [q.data]);
   const save = useMutation({
     mutationFn: (x: Form) => api.career.patchExperience(id, { ...x, skills: x.skills.split(/[,，]/u).map((s) => s.trim()).filter(Boolean).slice(0, 20) }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['career'] }); toast(intl.formatMessage({ id: 'career.saved' })); },
-    onError: (e) => toast(errText(e)),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['career'] }); toast(intl.formatMessage({ id: 'career.saved' }), 'done'); },
+    onError: (e) => toast(errText(e), 'error'),
   });
   const del = useMutation({
     mutationFn: () => api.career.deleteExperience(id),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['career'] }); nav('/experiences', { replace: true }); },
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
 
   if (q.isError) {
     const nf = q.error instanceof ApiError && q.error.code === 'not_found';
-    return <div className="page"><div className="empty" role="alert"><h3><FormattedMessage id={nf ? 'career.exp.notFound' : 'errors.INTERNAL'} /></h3><p><Link to="/experiences"><FormattedMessage id="career.exp.backList" /></Link></p></div></div>;
+    return <div className="page"><div className="empty" role="alert"><Mascot mood="error" size={84} /><h3><FormattedMessage id={nf ? 'career.exp.notFound' : 'errors.INTERNAL'} /></h3><p><Link to="/experiences"><FormattedMessage id="career.exp.backList" /></Link></p></div></div>;
   }
   if (!q.data || !f) return <p className="page muted"><FormattedMessage id="common.loading" /></p>;
   const e = q.data;

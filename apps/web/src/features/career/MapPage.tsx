@@ -39,8 +39,8 @@ export function MapPage() {
   const errText = useErrorText();
   const merge = useMutation({
     mutationFn: (a: { from: string; into: string }) => api.career.mergeCompetency(a.from, a.into),
-    onSuccess: (_r, a) => { void qc.invalidateQueries({ queryKey: ['career'] }); setPicked(a.into); setInto(''); toast(intl.formatMessage({ id: 'career.map.merged' })); },
-    onError: (e) => toast(errText(e)),
+    onSuccess: (_r, a) => { void qc.invalidateQueries({ queryKey: ['career'] }); setPicked(a.into); setInto(''); toast(intl.formatMessage({ id: 'career.map.merged' }), 'done'); },
+    onError: (e) => toast(errText(e), 'error'),
   });
   const nodes = map.data ?? [];
   const placed = place(nodes);

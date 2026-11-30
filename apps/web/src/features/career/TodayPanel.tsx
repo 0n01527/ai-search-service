@@ -35,8 +35,8 @@ export function TodayPanel() {
   const q = useQuery({ queryKey: careerKey('today'), queryFn: () => api.career.today() });
   const card = useMutation({
     mutationFn: (itemId: string) => api.career.setPurpose(itemId, 'experience'),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['career'] }); toast(intl.formatMessage({ id: 'career.today.made' })); },
-    onError: (e) => toast(errText(e)),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['career'] }); toast(intl.formatMessage({ id: 'career.today.made' }), 'done'); },
+    onError: (e) => toast(errText(e), 'error'),
   });
   const acts = q.data ?? [];
   return (

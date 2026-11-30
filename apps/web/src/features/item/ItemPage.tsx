@@ -10,6 +10,7 @@ import { ChunkText } from '../../ui/ChunkText';
 import { PdfViewer } from './PdfViewer';
 import { MetaEditor } from './MetaEditor';
 import { PurposeSwitch } from '../career/common';
+import { Mascot } from '../../ui/Mascot';
 
 type Tab = 'orig' | 'text';
 /** 원본을 화면에 그릴 수 있는 종류 (공유 화면도 같이 쓴다) */
@@ -45,7 +46,7 @@ export function ItemPage() {
   const fileUrl = useMemo(() => (item.data?.hasFile ? api.items.fileUrl(item.data.id) : ''), [api, item.data?.id, item.data?.hasFile]);
   const focusLocator = chunks.data?.find((c) => c.id === focusChunk)?.locator;
 
-  if (item.isError) return <div className="page"><div className="empty" role="alert"><h3>{errText(item.error)}</h3><p><Link to="/"><FormattedMessage id="item.backHome" /></Link></p></div></div>;
+  if (item.isError) return <div className="page"><div className="empty" role="alert"><Mascot mood="error" size={84} /><h3>{errText(item.error)}</h3><p><Link to="/"><FormattedMessage id="item.backHome" /></Link></p></div></div>;
   if (!it) return <p className="page muted"><FormattedMessage id="common.loading" /></p>;
   const cat = cats.data?.find((c) => c.id === it.categoryId);
   const file = fileUrl;

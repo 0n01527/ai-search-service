@@ -20,8 +20,8 @@ export function RecommendBox({ postingId }: { postingId: string }) {
   const byId = new Map((comps.data ?? []).map((c) => [c.id, c]));
   const card = useMutation({
     mutationFn: (itemId: string) => api.career.setPurpose(itemId, 'experience'),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['career'] }); toast(intl.formatMessage({ id: 'career.today.made' })); },
-    onError: (e) => toast(errText(e)),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['career'] }); toast(intl.formatMessage({ id: 'career.today.made' }), 'done'); },
+    onError: (e) => toast(errText(e), 'error'),
   });
   const r = q.data;
   if (!r || (!r.similar.length && !r.materials.length)) return null;

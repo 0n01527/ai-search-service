@@ -9,6 +9,7 @@ import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { useTasks } from '../ingest/IngestProvider';
 import { AddSource, careerKey } from './common';
+import { Mascot } from '../../ui/Mascot';
 
 export const compName = (c: CompetencyDto | undefined, locale: string, id: string) => (c ? (locale === 'en' ? c.nameEn ?? c.name : c.name) : id);
 
@@ -37,7 +38,7 @@ export function ExperiencesPage() {
         </div>
       </header>
       {list.isPending && <p className="muted"><FormattedMessage id="common.loading" /></p>}
-      {!list.isPending && !cards.length && <div className="empty"><h3><FormattedMessage id="career.exps.empty" /></h3><p><FormattedMessage id="career.exps.emptyHelp" /></p></div>}
+      {!list.isPending && !cards.length && <div className="empty"><Mascot mood="idle" size={84} /><h3><FormattedMessage id="career.exps.empty" /></h3><p><FormattedMessage id="career.exps.emptyHelp" /></p></div>}
       <ul className="exp-grid">
         {cards.map((e) => (
           <li key={e.id}>
@@ -66,7 +67,7 @@ function NewExperience({ open, onClose, onMade }: { open: boolean; onClose: () =
   const make = useMutation({
     mutationFn: () => api.career.createExperience({ title: title.trim() }),
     onSuccess: (e) => { void qc.invalidateQueries({ queryKey: ['career'] }); setTitle(''); onClose(); onMade(e.id); },
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   return (
     <Modal open={open} title={intl.formatMessage({ id: 'career.exps.write' })} onClose={onClose}>

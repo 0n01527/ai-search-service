@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { useContainer } from '../../providers';
 import { useTasks } from '../ingest/IngestProvider';
 import { AddSource, DDay, ReadinessBar, StageName, TicketStub, careerKey } from './common';
+import { Mascot } from '../../ui/Mascot';
 
 /** 공고 목록: 마감이 가까운 순. 공고를 넣으면 요구 항목을 뽑고 내 경험과 맞춰 본다 */
 export function PostingsPage() {
@@ -23,7 +24,7 @@ export function PostingsPage() {
       </header>
       {list.isPending && <p className="muted"><FormattedMessage id="common.loading" /></p>}
       {!list.isPending && !cards.length && (
-        <div className="empty"><h3><FormattedMessage id="career.postings.empty" /></h3><p><FormattedMessage id="career.postings.emptyHelp" /></p></div>
+        <div className="empty"><Mascot mood="idle" size={84} /><h3><FormattedMessage id="career.postings.empty" /></h3><p><FormattedMessage id="career.postings.emptyHelp" /></p></div>
       )}
       <ul className="posting-list" aria-live="polite">
         {cards.map((c) => (

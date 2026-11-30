@@ -9,6 +9,7 @@ import { Thumb } from '../ingest/ItemRow';
 import { Modal } from '../../ui/Modal';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
+import { Mascot } from '../../ui/Mascot';
 
 /** 라이브러리 (FR-17·33): 카테고리 트리(모바일은 가로 칩)·카드 격자·끝없이 이어 보기 */
 export function LibraryPage() {
@@ -48,11 +49,11 @@ export function LibraryPage() {
   const reclassify = useMutation({
     mutationFn: () => api.reclassify([...picked]),
     onSuccess: (r) => {
-      toast(intl.formatMessage({ id: r.skipped ? 'lib.reclassify.doneSkipped' : 'lib.reclassify.done' }, { n: r.queued, skipped: r.skipped }));
+      toast(intl.formatMessage({ id: r.skipped ? 'lib.reclassify.doneSkipped' : 'lib.reclassify.done' }, { n: r.queued, skipped: r.skipped }), 'done');
       stopPicking();
       void qc.invalidateQueries({ queryKey: ['items'] });
     },
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   useEffect(() => { setPicked(new Set()); }, [cat]);
 
@@ -106,7 +107,7 @@ export function LibraryPage() {
               </article>
             ))}
           </div>
-          {!list.isPending && !items.length && <div className="empty"><FormattedMessage id="lib.empty" /></div>}
+          {!list.isPending && !items.length && <div className="empty"><Mascot mood="idle" size={84} /><FormattedMessage id="lib.empty" /></div>}
           <div ref={more} style={{ height: 1 }} />
           {list.hasNextPage && (
             <button className="btn" style={{ margin: '14px auto 0', display: 'flex' }} disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
@@ -138,8 +139,8 @@ function ManageCategory({ open, onClose, cat, all, onMerged }: { open: boolean; 
   const [into, setInto] = useState('');
   useEffect(() => { setName(cat.name); setInto(''); }, [cat]);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['categories'] }); void qc.invalidateQueries({ queryKey: ['items'] }); };
-  const rename = useMutation({ mutationFn: () => api.renameCategory(cat.id, name), onSuccess: () => { refresh(); toast(intl.formatMessage({ id: 'edit.saved' })); onClose(); }, onError: (e) => toast(errText(e)) });
-  const merge = useMutation({ mutationFn: () => api.mergeCategory(cat.id, into), onSuccess: (r) => { refresh(); toast(intl.formatMessage({ id: 'lib.merged' }, { n: r.moved })); onClose(); onMerged(); }, onError: (e) => toast(errText(e)) });
+  const rename = useMutation({ mutationFn: () => api.renameCategory(cat.id, name), onSuccess: () => { refresh(); toast(intl.formatMessage({ id: 'edit.saved' })); onClose(); }, onError: (e) => toast(errText(e), 'error') });
+  const merge = useMutation({ mutationFn: () => api.mergeCategory(cat.id, into), onSuccess: (r) => { refresh(); toast(intl.formatMessage({ id: 'lib.merged' }, { n: r.moved })); onClose(); onMerged(); }, onError: (e) => toast(errText(e), 'error') });
   return (
     <Modal open={open} title={intl.formatMessage({ id: 'lib.manage.title' }, { name: cat.name })} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); rename.mutate(); }}>

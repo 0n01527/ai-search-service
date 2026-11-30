@@ -6,6 +6,7 @@ import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { IngestProvider } from '../ingest/IngestProvider';
 import { QuotaGauge } from './QuotaGauge';
+import { Mascot } from '../../ui/Mascot';
 
 /** 취업 준비 흐름 순서: 공고 → 경험 → 지원 현황 → 역량 지도. 자료함·우주는 넣은 자료 전체를 볼 때 */
 const NAV = [
@@ -34,7 +35,7 @@ export function Shell() {
   if (me.isPending) return <p className="page muted"><FormattedMessage id="common.loading" /></p>;
   if (!me.data) return <Navigate to="/login" replace />;
   const u = me.data;
-  const doLogout = () => logout.mutate(undefined, { onSuccess: () => nav('/login', { replace: true }), onError: (e) => toast(errText(e)) });
+  const doLogout = () => logout.mutate(undefined, { onSuccess: () => nav('/login', { replace: true }), onError: (e) => toast(errText(e), 'error') });
   const label = (id: string) => intl.formatMessage({ id });
 
   return (
@@ -53,6 +54,7 @@ export function Shell() {
           ))}
         </nav>
         <div className="spacer" />
+        <Mascot mood="idle" size={64} className="dk-peek" />
         <QuotaGauge />
         <div className="me">
           <span className="avatar" aria-hidden="true">{u.displayName.slice(0, 1)}</span>

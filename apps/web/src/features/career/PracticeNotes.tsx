@@ -22,12 +22,12 @@ export function PracticeNotes({ mode, context }: { mode: 'drill' | 'mock'; conte
   const add = useMutation({
     mutationFn: () => api.career.addNote({ text: text.trim(), mode, context }),
     onSuccess: (n) => { qc.setQueryData(key, (old: typeof notes.data) => [n, ...(old ?? [])]); setText(''); },
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   const del = useMutation({
     mutationFn: (id: string) => api.career.deleteNote(id),
     onSuccess: (_v, id) => qc.setQueryData(key, (old: typeof notes.data) => (old ?? []).filter((n) => n.id !== id)),
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   const save = () => { if (text.trim() && !add.isPending) add.mutate(); };
   const list = notes.data ?? [];

@@ -9,6 +9,7 @@ import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { careerKey } from './common';
 import { PracticeNotes } from './PracticeNotes';
+import { Mascot } from '../../ui/Mascot';
 
 type Turn = { q: string; a: string; gained?: number };
 const short = (t: string, n = 24) => (t.length > n ? `${t.slice(0, n).trimEnd()}…` : t);
@@ -68,7 +69,7 @@ function Drill() {
   const box = useRef<HTMLTextAreaElement>(null);
   const step = useMutation({
     mutationFn: (chain: Turn[]) => api.career.drill({ experienceId: card || undefined, chain: chain.map(({ q, a }) => ({ q, a })) }),
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   // 카드를 바꾸면 처음부터
   useEffect(() => {
@@ -123,6 +124,7 @@ function Drill() {
         )}
         {done && view && (
           <div className="drill-done taped tape-sky" role="status">
+            <Mascot mood={view.stuck >= 2 ? 'idle' : 'done'} size={84} />
             <h3><FormattedMessage id="career.practice.doneTitle" values={{ n: view.level, stuck: view.stuck }} /></h3>
             <p><FormattedMessage id={view.stuck >= 2 ? 'career.practice.doneWeak' : 'career.practice.doneGood'} /></p>
             <div className="row">
@@ -215,6 +217,7 @@ function Mock() {
         )}
         {at >= segs.length && segs.length > 0 && (
           <div className="drill-done taped tape-sky" role="status">
+            <Mascot mood="done" size={84} />
             <h3><FormattedMessage id="career.practice.mockDone" values={{ t: mmss(used.reduce((n, s) => n + s, 0)) }} /></h3>
             <table className="mock-sum">
               <thead><tr><th><FormattedMessage id="career.practice.segCol" /></th><th><FormattedMessage id="career.practice.planCol" /></th><th><FormattedMessage id="career.practice.usedCol" /></th></tr></thead>

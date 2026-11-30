@@ -6,6 +6,7 @@ import { useContainer } from '../../providers';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { DDay, STAGE_LIST, StageName, careerKey } from './common';
+import { Mascot } from '../../ui/Mascot';
 
 /** 지원 현황: 관심 → 지원 → 서류 합격 → 인적성 → 면접 → 최종. 단계를 옮기면 그날 날짜가 남는다 */
 export function BoardPage() {
@@ -18,7 +19,7 @@ export function BoardPage() {
   const move = useMutation({
     mutationFn: (a: { id: string; stage: StageDto }) => api.career.move(a.id, a.stage),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['career'] }),
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   const cards = list.data ?? [];
   const at = (s: StageDto) => cards.filter((c) => c.application.stage === s);
@@ -35,7 +36,7 @@ export function BoardPage() {
           <p className="lead"><FormattedMessage id="career.board.lead" /></p>
         </div>
       </header>
-      {!list.isPending && !cards.length && <div className="empty"><FormattedMessage id="career.board.empty" /> <Link to="/postings"><FormattedMessage id="career.board.toPostings" /></Link></div>}
+      {!list.isPending && !cards.length && <div className="empty"><Mascot mood="idle" size={84} /><FormattedMessage id="career.board.empty" /> <Link to="/postings"><FormattedMessage id="career.board.toPostings" /></Link></div>}
       <div className="board">
         {STAGE_LIST.map((s) => (
           <section key={s} className="column" aria-labelledby={`col-${s}`}>

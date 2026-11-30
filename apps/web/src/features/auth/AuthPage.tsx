@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useAuthActions } from './session';
 import { useErrorText } from '../../i18n/errors';
 import { LanguageSwitch } from './LanguageSwitch';
+import { Mascot } from '../../ui/Mascot';
 
 /** 로그인 화면: 내 계정 하나 (나만 쓰는 서비스) */
 export function AuthPage() {
   const nav = useNavigate();
+  const intl = useIntl();
   const [params] = useSearchParams();
   // 로그인 뒤 돌아갈 곳. 같은 사이트 안 경로만 받는다 (열린 리디렉션 막기)
   const next = (() => { const n = params.get('next') ?? ''; return /^\/(?![/\\])/u.test(n) ? n : null; })();
@@ -32,6 +34,7 @@ export function AuthPage() {
       <div className="auth-art" aria-hidden="true">
         <h2><FormattedMessage id="auth.art.title" /></h2>
         <p><FormattedMessage id="auth.art.body" /></p>
+        <Mascot mood="idle" size={150} say={intl.formatMessage({ id: 'dokuri.say.hello' })} />
       </div>
       <div className="auth-form">
         <form onSubmit={submit} noValidate>

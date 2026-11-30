@@ -9,6 +9,7 @@ import { ItemRow, TaskRow, WaitingRow } from '../ingest/ItemRow';
 import { Modal } from '../../ui/Modal';
 import { PasteModal } from '../ingest/PasteModal';
 import { CareerStrip } from '../career/CareerStrip';
+import { Mascot } from '../../ui/Mascot';
 
 const EXAMPLES = ['home.example.1', 'home.example.2', 'home.example.3', 'home.example.4'];
 
@@ -28,6 +29,8 @@ export function HomePage() {
   const [sheet, setSheet] = useState(false);
   const camRef = useRef<HTMLInputElement>(null);
   const busy = tasks.some((t) => t.stage !== 'done' && t.stage !== 'error' && t.stage !== 'awaiting');
+  // 도큐리 표정: 올리는 중 > 실패가 있음 > 다 끝남 > 평소
+  const mood = busy ? 'upload' : tasks.some((t) => t.stage === 'error') ? 'error' : tasks.length && tasks.every((t) => t.stage === 'done') ? 'done' : 'idle';
 
   // 처리 중이면 최근 목록도 조금씩 새로 고친다
   useEffect(() => {
@@ -54,7 +57,7 @@ export function HomePage() {
           <span className="hand-note" aria-hidden="true"><FormattedMessage id="home.note" /></span>
         </div>
         <div className="drop home-drop taped tape-sky">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 17v1.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V17" /></svg>
+          <Mascot mood={mood} size={104} say={intl.formatMessage({ id: `dokuri.say.${mood}` })} live />
           <b><FormattedMessage id="home.drop.title" /></b>
           <span style={{ fontSize: 13 }}><FormattedMessage id="home.drop.kinds" /></span>
           <div className="row">
@@ -83,7 +86,7 @@ export function HomePage() {
         {tasks.filter((t) => t.stage !== 'waiting').map((t) => <TaskRow key={t.key} task={t} onDismiss={() => q.dismiss(t.key)} />)}
         {waiting > 0 && <WaitingRow count={waiting} />}
         {items.map((i) => <ItemRow key={i.id} item={i} onOpen={() => nav(`/items/${i.id}`)} />)}
-        {!tasks.length && !items.length && !recent.isPending && <div className="empty"><FormattedMessage id="home.empty" /></div>}
+        {!tasks.length && !items.length && !recent.isPending && <div className="empty"><Mascot mood="idle" size={84} /><FormattedMessage id="home.empty" /></div>}
       </div>
 
       <div className="section-h"><h2><FormattedMessage id="home.stats" /></h2></div>

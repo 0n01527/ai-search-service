@@ -40,14 +40,14 @@ export function MetaEditor({ item }: { item: ItemDto }) {
       void qc.invalidateQueries({ queryKey: ['categories'] });
       void qc.invalidateQueries({ queryKey: ['items'] });
       setNewCat('');
-      toast(t('edit.saved'));
+      toast(t('edit.saved'), 'done');
     },
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   const trash = useMutation({
     mutationFn: () => api.items.trash(item.id),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['items'] }); toast(t('edit.trashed')); nav('/', { replace: true }); },
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   const addTag = () => {
     const v = tag.replace(/^#/u, '').trim();

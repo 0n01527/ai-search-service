@@ -11,6 +11,7 @@ import { useErrorText } from '../../i18n/errors';
 import { formatLocator } from './locator';
 import { wantsAnswer } from '@dmi/core';
 import { AnswerPanel } from './AnswerPanel';
+import { Mascot } from '../../ui/Mascot';
 
 const KIND_GROUPS = [
   { id: 'doc', kinds: 'pdf,doc,hwp,ppt,xls' },
@@ -130,13 +131,13 @@ export function SearchPage() {
         </div>
         <div>
           {res.isError ? (
-            <div className="empty" role="alert"><h3>{errText(res.error)}</h3></div>
+            <div className="empty" role="alert"><Mascot mood="error" size={84} /><h3>{errText(res.error)}</h3></div>
           ) : !q.trim() ? (
-            <div className="empty"><FormattedMessage id="search.typeSomething" /></div>
+            <div className="empty"><Mascot mood="idle" size={84} /><FormattedMessage id="search.typeSomething" /></div>
           ) : res.isPending ? (
             <p className="muted"><FormattedMessage id="common.loading" /></p>
           ) : res.data.results.length === 0 ? (
-            <div className="empty"><h3><FormattedMessage id="search.none.title" /></h3><p><FormattedMessage id="search.none.body" /></p></div>
+            <div className="empty"><Mascot mood="idle" size={84} /><h3><FormattedMessage id="search.none.title" /></h3><p><FormattedMessage id="search.none.body" /></p></div>
           ) : (
             <>
               {asking && <AnswerPanel request={{ q, kind: kinds || undefined, from, category: category || undefined, locale: intl.locale }} onCite={(s) => cite(s.itemId, s.chunkId)} />}

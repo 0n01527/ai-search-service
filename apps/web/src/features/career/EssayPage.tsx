@@ -35,7 +35,7 @@ export function EssayPage() {
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ ...d, limit })); } catch { /* 무시 */ } }, [d, limit]);
   const run = useMutation({
     mutationFn: () => api.career.essay({ question: d.question, postingId: posting || undefined, limit, draft: d.text }),
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   const n = [...d.text].length;
   const r = run.data;

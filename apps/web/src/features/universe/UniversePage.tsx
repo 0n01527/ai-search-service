@@ -164,7 +164,7 @@ export function UniversePage() {
       sceneRef.current?.highlight(new Set(ids));
       setSelected(ids[0]!);
     },
-    onError: (e) => toast(errText(e)),
+    onError: (e) => toast(errText(e), 'error'),
   });
   const clearSearch = () => { setFound(null); setUq(''); setSelected(null); sceneRef.current?.highlight(highlightFor(focus)); };
 
@@ -236,9 +236,9 @@ export function UniversePage() {
     try {
       const r = await relayoutUniverse(api, layout ?? inlineLayoutRunner(), (p) => { if (p.phase === 'compute') setRelayout(Math.round(p.ratio * 90)); if (p.phase === 'save') setRelayout(90 + Math.round((p.done / p.total) * 10)); });
       await qc.invalidateQueries({ queryKey: ['universe'] });
-      if (!auto || r.saved) toast(t('universe.relayoutDone'));
+      if (!auto || r.saved) toast(t('universe.relayoutDone'), 'done');
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) toast(errText(e));
+      if (!(e instanceof DOMException && e.name === 'AbortError')) toast(errText(e), 'error');
     } finally {
       setRelayout(null);
     }

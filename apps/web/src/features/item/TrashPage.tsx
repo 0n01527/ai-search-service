@@ -3,6 +3,7 @@ import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 import { useContainer } from '../../providers';
 import { Thumb } from '../ingest/ItemRow';
 import { useToast } from '../../ui/Toast';
+import { Mascot } from '../../ui/Mascot';
 
 const DAY = 86_400_000;
 
@@ -21,7 +22,7 @@ export function TrashPage() {
       <h1><FormattedMessage id="trash.title" /></h1>
       <p className="muted"><FormattedMessage id="trash.lead" /></p>
       <div className="list">
-        {list.data?.length === 0 && <div className="empty"><FormattedMessage id="trash.empty" /></div>}
+        {list.data?.length === 0 && <div className="empty"><Mascot mood="idle" size={84} /><FormattedMessage id="trash.empty" /></div>}
         {list.data?.map((it) => (
           <div className="item-row" key={it.id}>
             <Thumb kind={it.kind} name={it.fileName} />
