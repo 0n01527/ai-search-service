@@ -5,13 +5,23 @@ import type { AppEnv } from './env';
 import { fail } from './http';
 
 export const SESSION_COOKIE = '__Host-sid';
+/** HTTPS가 아닌 주소(같은 와이파이의 휴대폰 → http://192.168.x.x)용: __Host- 접두어는 Secure가 있어야만 받아 주므로 이름을 바꾼다 */
+export const PLAIN_SESSION_COOKIE = 'dmi-sid';
 export const CSRF_HEADER = 'x-dmi-csrf';
 
+/** 브라우저가 Secure 쿠키를 받아 주는 주소인가: https, 또는 브라우저가 안전한 주소로 보는 localhost */
+export function isSecureOrigin(url: string): boolean {
+  const u = new URL(url);
+  return u.protocol === 'https:' || u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]';
+}
+
 export function setSessionCookie(c: Context<AppEnv>, token: string) {
-  setCookie(c, SESSION_COOKIE, token, { path: '/', httpOnly: true, secure: true, sameSite: 'Lax', maxAge: LIMITS.sessionTtlMs / 1000 });
+  const secure = isSecureOrigin(c.req.url);
+  setCookie(c, secure ? SESSION_COOKIE : PLAIN_SESSION_COOKIE, token, { path: '/', httpOnly: true, secure, sameSite: 'Lax', maxAge: LIMITS.sessionTtlMs / 1000 });
 }
 export function clearSessionCookie(c: Context<AppEnv>) {
   deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true });
+  if (!isSecureOrigin(c.req.url)) deleteCookie(c, PLAIN_SESSION_COOKIE, { path: '/' });
 }
 
 /**
@@ -33,7 +43,7 @@ export const csrf: MiddlewareHandler<AppEnv> = async (c, next) => {
 };
 
 export const session: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const token = getCookie(c, SESSION_COOKIE);
+  const token = getCookie(c, SESSION_COOKIE) ?? (isSecureOrigin(c.req.url) ? undefined : getCookie(c, PLAIN_SESSION_COOKIE));
   if (token) {
     const a = await authenticate(c.get('deps'), token);
     if (a) {

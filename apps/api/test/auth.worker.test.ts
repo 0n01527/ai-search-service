@@ -42,6 +42,22 @@ describe('로그인 API', () => {
     expect(me.json.user).toMatchObject({ email: 'owner@ex.com', role: 'owner' });
     expect(me.json.user.passwordHash).toBeUndefined();
   });
+  it('같은 와이파이의 휴대폰(http://192.168.x.x)에서도 로그인된다: Secure 없는 dmi-sid 쿠키', async () => {
+    const lan = 'http://192.168.0.10:8787';
+    const res = await SELF.fetch(`${lan}/api/auth/login`, { method: 'POST', headers: H, body: JSON.stringify({ email: 'owner@ex.com', password: 'password1' }) });
+    expect(res.status).toBe(200);
+    const set = res.headers.get('set-cookie') ?? '';
+    expect(set).toMatch(/^dmi-sid=/u);
+    expect(set).not.toMatch(/Secure/u);
+    expect(set).toMatch(/HttpOnly/u);
+    const sid = set.match(/dmi-sid=([^;]*)/u)?.[1];
+    const me = await SELF.fetch(`${lan}/api/me`, { headers: { ...H, cookie: `dmi-sid=${sid}` } });
+    expect(me.status).toBe(200);
+  });
+  it('localhost(http)는 브라우저가 안전한 주소로 보므로 __Host-sid·Secure 그대로', async () => {
+    const res = await SELF.fetch('http://localhost:8787/api/auth/login', { method: 'POST', headers: H, body: JSON.stringify({ email: 'owner@ex.com', password: 'password1' }) });
+    expect(res.headers.get('set-cookie') ?? '').toMatch(/^__Host-sid=.*Secure/u);
+  });
   it('CSRF 헤더가 없거나 다른 사이트 Origin이면 403', async () => {
     const a = await call('/api/auth/login', { body: { email: 'owner@ex.com', password: 'password1' }, headers: { 'x-dmi-csrf': '' } });
     expect(a.json.error.code).toBe('CSRF_REJECTED');

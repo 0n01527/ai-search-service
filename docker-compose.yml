@@ -7,7 +7,7 @@ services:
     container_name: dropmyinfo
     env_file: .env
     ports:
-      - "127.0.0.1:8787:8787"     # 내 PC에서만 접속 (다른 기기·인터넷에서 안 열림)
+      - "${DMI_BIND:-127.0.0.1}:8787:8787"   # 기본은 내 PC에서만. .env에 DMI_BIND=0.0.0.0이면 같은 와이파이의 휴대폰에서도 열림
     volumes:
       - dmi-data:/data             # SQLite, 원본 파일, 백업. 컨테이너를 지워도 남는다
     restart: unless-stopped

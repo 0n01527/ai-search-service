@@ -41,6 +41,7 @@ docker compose start
 | 증상 | 볼 것 |
 | --- | --- |
 | 화면이 안 열림 | Docker Desktop이 켜져 있는지, `docker compose ps`, 8787 포트를 다른 프로그램이 쓰는지 |
+| 휴대폰에서 열기 | `.env`에 `DMI_BIND=0.0.0.0` → `start.bat` → 휴대폰에서 `http://<노트북 IP>:8787` (같은 와이파이, `ipconfig`의 IPv4 주소). HTTPS가 아니어서 로그인 쿠키는 `dmi-sid`(Secure 없음)로 바뀐다. 쓰고 나면 다시 지운다 |
 | 로그인 안 됨 | 처음이면 `.env`의 이메일·비밀번호(8자 이상)가 채워졌는지. 로그에 "owner" 줄 |
 | 공고가 "해석 중"에서 안 넘어감 | 설정 → 대기열에서 `career` 작업 상태. 스캔 PDF는 OCR이 끝나야 해석된다 |
 | Claude가 다듬지 않음 (모두 "규칙") | `.env` 토큰, 로그의 러너 줄. 토큰 만료면 `claude setup-token`을 다시 |
