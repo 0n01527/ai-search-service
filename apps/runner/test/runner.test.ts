@@ -50,6 +50,13 @@ describe('러너 일감 처리', () => {
     expect(models).toEqual(['sonnet']);
     expect(done[0]).toMatchObject({ kind: 'answer', text: '{"answer":"답 [1]","citations":[1]}', model: 'sonnet' });
   });
+  it('취업 준비 결과를 서버가 쓰지 않으면 그 까닭을 로그에 남긴다', async () => {
+    const { api } = fakeApi([]);
+    api.complete = async () => ({ applied: 'rules', reason: 'stale' });
+    const logs: string[] = [];
+    await handleTask({ api, log: (m) => logs.push(m), claude: async () => ({ text: '{}', inputTokens: 1, outputTokens: 1, model: 'sonnet', ms: 1 }) }, { jobId: asJobId('p:career_gap:f'), version: 0, kind: 'career', system: '', prompt: '', locale: 'ko', tier: 'smart' } as RunnerTask);
+    expect(logs[0]).toMatch(/규칙 유지 \(stale\)$/u);
+  });
   it('claude가 실패하면 서버에 실패를 알린다', async () => {
     const { api, failed } = fakeApi([]);
     const r = await handleTask({ api, log: () => {}, claude: async () => { throw new Error('claude 없음'); } }, { jobId: asJobId('x'), version: 0, kind: 'classify', system: '', prompt: '', locale: 'ko' });

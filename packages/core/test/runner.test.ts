@@ -94,7 +94,8 @@ describe('러너와 취업 준비 작업', () => {
     const t = (await leaseRunnerTasks(d, { runnerId: 'laptop', limit: 10 })).find((x) => x.kind === 'career');
     expect(t).toMatchObject({ kind: 'career', tier: 'fast' });
     const r = await completeRunnerTask(d, { jobId: t!.jobId, version: t!.version, runnerId: 'laptop', result: { kind: 'career', text: '모르겠어요' } });
-    expect(r).toEqual({ ok: true, value: { applied: 'rules' } });
+    // 왜 규칙을 남겼는지 알려 준다 (실제 노트북에서 갭 다듬기가 반영 안 된 까닭을 로그로 못 봤음)
+    expect(r).toEqual({ ok: true, value: { applied: 'rules', reason: 'bad_output' } });
     expect((await d.jobs.get(t!.jobId))?.status).toBe('done');
     // 실패한 출력이어도 쓴 토큰은 기록한다
     expect((await d.usage.daily(utcDay(d.clock.now()), O)).calls).toBe(1);

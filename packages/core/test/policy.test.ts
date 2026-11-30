@@ -98,6 +98,8 @@ describe('PromptBuilder', () => {
   it('ko는 한국어 템플릿, en은 영어, 없는 언어는 영어 + 언어 지시', () => {
     expect(buildClassifyPrompt({ locale: 'ko', fileName: 'a.pdf', kind: 'pdf', text: '본문', categories: [] }).system).toContain('한국어로');
     expect(buildClassifyPrompt({ locale: 'en', fileName: 'a.pdf', kind: 'pdf', text: 'x', categories: [] }).system).toContain('Write every value in English');
+    // 취업 준비 서비스라서 자료 종류에 채용공고·경험기록이 있다 (예전엔 공고도 '메모'로 나왔음)
+    expect(buildClassifyPrompt({ locale: 'ko', fileName: 'a.txt', kind: 'text', text: '본문', categories: [] }).system).toMatch(/채용공고\|경험기록/u);
     // @ts-expect-error 아직 없는 언어
     expect(buildClassifyPrompt({ locale: 'ja', fileName: 'a', kind: 'pdf', text: 'x', categories: [] }).system).toContain('日本語');
   });

@@ -26,6 +26,8 @@ describe('요약 답변 화면 (FR-20)', () => {
     const panel = await screen.findByRole('region', { name: '찾은 자료로 만든 요약' });
     // 소유자는 구독 러너를 기다린다
     expect(await within(panel).findByText('구독 AI가 정리하는 중이에요')).toBeInTheDocument();
+    // 기다리는 동안 "처리:" 줄에 <b> 같은 태그가 글자로 보이지 않는다 (실제 브라우저 점검에서 나옴)
+    expect(panel.textContent).not.toMatch(/<\/?b>/u);
     const cite = await within(panel).findByRole('button', { name: /^근거 1:/u }, { timeout: 6000 });
     expect(within(panel).getByText(/Claude 구독/u)).toBeInTheDocument();
     await userEvent.click(cite);

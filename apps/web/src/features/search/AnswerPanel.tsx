@@ -75,7 +75,7 @@ export function AnswerPanel({ request, onCite }: { request: AnswerBody; onCite: 
           {now - state.since > OFFER_FALLBACK_MS && (
             <p><button type="button" className="btn sm" onClick={() => void ask({ ...request, prefer: 'workers-ai' })}><FormattedMessage id="answer.useFree" /></button></p>
           )}
-          <Foot sources={state.sources} onCite={onCite}><FormattedMessage id="answer.via.runnerWaiting" /></Foot>
+          <Foot sources={state.sources} onCite={onCite}><FormattedMessage id="answer.via.runnerWaiting" values={{ b: (c: ReactNode) => <b>{c}</b> }} /></Foot>
         </>
       )}
       {state.s === 'none' && <p><FormattedMessage id="answer.none" /></p>}

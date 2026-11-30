@@ -129,7 +129,7 @@ async function ownedLeased(d: RunnerDeps, jobId: JobId, version: number, runnerI
 }
 
 /** 러너의 결과 보고. 버전이 맞아야 반영한다 (두 번 반영되지 않게) */
-export async function completeRunnerTask(d: RunnerDeps, a: { jobId: JobId; version: number; runnerId: string; result: RunnerResult }): Promise<Result<{ applied: string }>> {
+export async function completeRunnerTask(d: RunnerDeps, a: { jobId: JobId; version: number; runnerId: string; result: RunnerResult }): Promise<Result<{ applied: string; reason?: string }>> {
   if (a.result.kind === 'answer') {
     // 답변 작업은 항목에 매이지 않는다: 소유자 것인지·임대한 러너인지만 본다
     const job = await d.jobs.get(a.jobId);
@@ -144,10 +144,10 @@ export async function completeRunnerTask(d: RunnerDeps, a: { jobId: JobId; versi
     const job = await leasedCareer(d, a.jobId, a.version, a.runnerId);
     if (!job) return err('JOB_CONFLICT');
     const r = a.result;
-    const good = await completeCareerTask(d, job, r.text, { inputTokens: r.inputTokens ?? 0, outputTokens: r.outputTokens ?? 0, model: r.model ?? 'claude', ms: r.ms ?? 0 });
-    // 검증에 걸리면 규칙 결과를 그대로 두고 끝낸다 (다시 해도 같은 답일 가능성이 커서)
+    const out = await completeCareerTask(d, job, r.text, { inputTokens: r.inputTokens ?? 0, outputTokens: r.outputTokens ?? 0, model: r.model ?? 'claude', ms: r.ms ?? 0 });
+    // 검증에 걸리면 규칙 결과를 그대로 두고 끝낸다 (다시 해도 같은 답일 가능성이 커서). 까닭은 러너 로그에 남긴다
     if (!(await d.jobs.complete(job.id, job.version))) return err('JOB_CONFLICT');
-    return ok({ applied: good ? 'runner' : 'rules' });
+    return ok(out === true ? { applied: 'runner' } : { applied: 'rules', reason: out });
   }
   const ctx = await ownedLeased(d, a.jobId, a.version, a.runnerId);
   if (!ctx) return err('JOB_CONFLICT');
