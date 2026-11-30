@@ -11,6 +11,7 @@ import { careerKey } from './common';
 import { PracticeNotes } from './PracticeNotes';
 
 type Turn = { q: string; a: string; gained?: number };
+const short = (t: string, n = 24) => (t.length > n ? `${t.slice(0, n).trimEnd()}…` : t);
 const mmss = (s: number) => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, '0')}`;
 
 /** 디테일 일곱 칸: 채운 것과 빈 것 (색만이 아니라 글로도) */
@@ -85,7 +86,7 @@ function Drill() {
   const done = turns.length > 0 && view && !view.next;
   const exp = (exps.data ?? []).find((e) => e.id === card);
   // 메모에 붙는 "어디서 떠올렸나": 지금 단계 + 카드 제목(없으면 질문 앞부분)
-  const where = view ? `${intl.formatMessage({ id: 'career.practice.level' }, { n: done ? turns.length : turns.length + 1 })} · ${exp?.title ?? (current ?? view.start).slice(0, 40)}` : null;
+  const where = view ? `${intl.formatMessage({ id: 'career.practice.level' }, { n: done ? turns.length : turns.length + 1 })} · ${short(exp?.title ?? current ?? view.start)}` : null;
   return (
     <div className="practice-layout">
       <div className="drill-main">
