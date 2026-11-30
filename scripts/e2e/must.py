@@ -52,13 +52,11 @@ with sync_playwright() as p:
                 pg.click('form:has(#fTitle) button.primary')
                 pg.wait_for_selector('h1:has-text("7주차 소켓 강의")', timeout=5000)
                 pg.screenshot(path=f'{out}/item-{tag}.png')
-                # 6. 지식 우주
-                nav(pg, '/universe')
-                pg.wait_for_selector('.universe[data-renderer]:not([data-renderer=loading])', timeout=30000)
-                pg.wait_for_selector('.u-legend, .u-controls', timeout=10000)
-                pg.wait_for_timeout(1200)
-                report[f'renderer-{tag}'] = pg.get_attribute('.universe', 'data-renderer')
-                pg.screenshot(path=f'{out}/universe-{tag}.png')
+                # 6. 도토리 창고
+                nav(pg, '/storage')
+                pg.wait_for_selector('.st-level', timeout=15000)
+                report[f'storage-{tag}'] = pg.locator('.st-level').inner_text()
+                pg.screenshot(path=f'{out}/storage-{tag}.png')
                 # 7. 공유 → 로그아웃 → 게스트로 열기
                 go(pg, item_path)
                 pg.wait_for_selector('#fTitle')

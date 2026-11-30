@@ -12,7 +12,7 @@ describe('도큐리', () => {
   it('홈 드롭 카드: 평소 → 파일을 넣으면 다 정리했어요 (말풍선 글과 표정이 같이)', async () => {
     const api = mockApiClient({ signedIn: true, processMs: 0 });
     render(<App container={tc(api)} memory={['/']} locale="ko" />);
-    const idle = await screen.findByText('자료를 주면 도큐리가 정리해요');
+    const idle = await screen.findByText('자료 주세요!');
     expect(mood(idle)).toBe('idle');
     fireEvent.change(screen.getByTestId('file-input'), { target: { files: [new File(['UDP 소켓은 경계가 있다'], 'udp.txt', { type: 'text/plain' })] } });
     // 드롭 카드와 휴대폰용 상태 줄 둘 다 같은 표정 (화면 폭에 따라 하나만 보인다)
@@ -39,7 +39,7 @@ describe('도큐리', () => {
     expect(screen.getByRole('link', { name: '처음으로' })).toHaveAttribute('href', '/');
     cleanup();
     render(<App container={tc(api)} memory={['/welcome']} locale="ko" />);
-    expect(await screen.findByText('자료를 주면 도큐리가 정리해요')).toBeInTheDocument();
+    expect(await screen.findByText('자료 주세요!')).toBeInTheDocument();
   });
   it('로그인 화면에서 인사한다', async () => {
     render(<App container={tc(mockApiClient({ signedIn: false }))} memory={['/login']} locale="ko" />);

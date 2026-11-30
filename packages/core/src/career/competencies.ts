@@ -64,3 +64,41 @@ export function findSkills(text: string): string[] {
   const pretty: Record<string, string> = { sql: 'SQL', mysql: 'MySQL', postgresql: 'PostgreSQL', java: 'Java', spring: 'Spring', 'spring boot': 'Spring Boot', python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', react: 'React', vue: 'Vue', docker: 'Docker', kubernetes: 'Kubernetes', aws: 'AWS', linux: 'Linux', git: 'Git', github: 'GitHub', tcp: 'TCP', udp: 'UDP', flutter: 'Flutter', kotlin: 'Kotlin', swift: 'Swift', pytorch: 'PyTorch', tensorflow: 'TensorFlow', django: 'Django', fastapi: 'FastAPI', flask: 'Flask', jpa: 'JPA', html: 'HTML', css: 'CSS', 'c++': 'C++', toeic: 'TOEIC', opic: 'OPIc', sqld: 'SQLD', adsp: 'ADsP', ccna: 'CCNA', jira: 'Jira', gcp: 'GCP', azure: 'Azure', 'ci/cd': 'CI/CD', llm: 'LLM', pandas: 'pandas' };
   return [...out].map((s) => pretty[s] ?? s);
 }
+
+/**
+ * 역량 갈래 6개 (2026-12): 역량 지도를 육각형 그래프로 줄이고, 경험 카드의 역량 칩을 갈래별 같은 색으로 칠한다.
+ * 신입 기술 면접에서 기본기로 묻는 것(네트워크·OS·DB·보안)을 따로 묶었다.
+ */
+export type CompetencyGroupKey = 'dev' | 'data' | 'cs' | 'infra' | 'collab' | 'solve';
+export const COMPETENCY_GROUPS: { key: CompetencyGroupKey; name: string; nameEn: string }[] = [
+  { key: 'dev', name: '개발 언어·웹·앱', nameEn: 'Languages, web & apps' },
+  { key: 'data', name: '데이터·AI', nameEn: 'Data & AI' },
+  { key: 'cs', name: 'CS 기본기', nameEn: 'CS fundamentals' },
+  { key: 'infra', name: '배포·협업 도구', nameEn: 'Deploy & tools' },
+  { key: 'collab', name: '소통·협업', nameEn: 'Communication & teamwork' },
+  { key: 'solve', name: '문제해결·자기주도', nameEn: 'Problem solving & ownership' },
+];
+const GROUP_OF: Record<string, CompetencyGroupKey> = {
+  java: 'dev', python: 'dev', javascript: 'dev', c_cpp: 'dev', mobile: 'dev',
+  sql: 'data', ai_data: 'data', numeracy: 'data',
+  linux_network: 'cs', security: 'cs', certificate_it: 'cs', technology: 'cs', information: 'cs',
+  cloud: 'infra', git: 'infra',
+  communication: 'collab', interpersonal: 'collab', organization: 'collab', english: 'collab',
+  problem_solving: 'solve', self_development: 'solve', resource_management: 'solve', ethics: 'solve',
+};
+/** 기본 역량은 표로, 공고에서 새로 생긴 역량은 종류로 (직무 → 개발, 공통 → 문제해결) */
+export const competencyGroup = (id: string, kind: 'common' | 'job'): CompetencyGroupKey => GROUP_OF[id] ?? (kind === 'job' ? 'dev' : 'solve');
+
+/** 갈래 점수: 따질 역량(counted) 중 내 경험이 있는(have) 비율. 따질 역량이 없으면 pct는 null */
+export function groupScores(nodes: { id: string; kind: 'common' | 'job'; have: boolean; counted: boolean }[]) {
+  const out = {} as Record<CompetencyGroupKey, { have: number; total: number; pct: number | null }>;
+  for (const g of COMPETENCY_GROUPS) out[g.key] = { have: 0, total: 0, pct: null };
+  for (const n of nodes) {
+    if (!n.counted) continue;
+    const s = out[competencyGroup(n.id, n.kind)];
+    s.total += 1;
+    if (n.have) s.have += 1;
+  }
+  for (const g of COMPETENCY_GROUPS) { const s = out[g.key]; s.pct = s.total ? Math.round((s.have / s.total) * 100) : null; }
+  return out;
+}

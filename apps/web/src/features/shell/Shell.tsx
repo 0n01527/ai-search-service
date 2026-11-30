@@ -1,14 +1,14 @@
 import { NavLink, Outlet, Navigate, useNavigate } from 'react-router';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useAuthActions, useMe } from '../auth/session';
-import { BrandMark, IconBoard, IconCard, IconLibrary, IconLogout, IconChat, IconMap, IconPen, IconPlus, IconPosting, IconSearch, IconSettings, IconUniverse } from '../../ui/icons';
+import { BrandMark, IconBoard, IconCard, IconLibrary, IconLogout, IconChat, IconMap, IconPen, IconPlus, IconPosting, IconSearch, IconSettings, IconAcorn } from '../../ui/icons';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { IngestProvider } from '../ingest/IngestProvider';
 import { QuotaGauge } from './QuotaGauge';
 import { Mascot } from '../../ui/Mascot';
 
-/** 취업 준비 흐름 순서: 공고 → 경험 → 지원 현황 → 역량 지도. 자료함·우주는 넣은 자료 전체를 볼 때 */
+/** 취업 준비 흐름 순서: 공고 → 경험 → 지원 현황 → 역량 지도. 자료함은 넣은 자료 전체, 도토리 창고는 쌓인 준비를 볼 때 */
 const NAV = [
   { to: '/', id: 'nav.home', Icon: IconSearch, end: true },
   { to: '/postings', id: 'nav.postings', Icon: IconPosting },
@@ -18,7 +18,7 @@ const NAV = [
   { to: '/board', id: 'nav.board', Icon: IconBoard },
   { to: '/map', id: 'nav.map', Icon: IconMap },
   { to: '/library', id: 'nav.library', Icon: IconLibrary },
-  { to: '/universe', id: 'nav.universe', Icon: IconUniverse },
+  { to: '/storage', id: 'nav.storage', Icon: IconAcorn },
   { to: '/settings', id: 'nav.settings', Icon: IconSettings },
 ] as const;
 /** 모바일 하단 탭: 가운데 추가 버튼 양옆에 둘씩 */

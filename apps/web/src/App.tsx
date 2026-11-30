@@ -1,4 +1,4 @@
-import { createBrowserRouter, createHashRouter, createMemoryRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, createHashRouter, createMemoryRouter, Navigate, RouterProvider } from 'react-router';
 import type { RouteObject } from 'react-router';
 import type { SupportedLocale } from '@dmi/i18n';
 import { Providers } from './providers';
@@ -15,7 +15,7 @@ import { SearchPage } from './features/search/SearchPage';
 import { ItemPage } from './features/item/ItemPage';
 import { TrashPage } from './features/item/TrashPage';
 import { LibraryPage } from './features/library/LibraryPage';
-import { UniversePage } from './features/universe/UniversePage';
+import { StoragePage } from './features/storage/StoragePage';
 import { SharedPage } from './features/pwa/SharedPage';
 import { PostingsPage } from './features/career/PostingsPage';
 import { PostingPage } from './features/career/PostingPage';
@@ -50,7 +50,8 @@ export const routes: RouteObject[] = [
       { path: 'items/:id', element: <ItemPage /> },
       { path: 'trash', element: <TrashPage /> },
       { path: 'library', element: <LibraryPage /> },
-      { path: 'universe', element: <UniversePage /> },
+      { path: 'storage', element: <StoragePage /> },
+      { path: 'universe', element: <Navigate to="/storage" replace /> },
       { path: 'postings', element: <PostingsPage /> },
       { path: 'postings/:id', element: <PostingPage /> },
       { path: 'experiences', element: <ExperiencesPage /> },

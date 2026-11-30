@@ -2,20 +2,33 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import type { CategoryNodeDto } from '@dmi/api-contract';
 import { useContainer } from '../../providers';
-import { Thumb } from '../ingest/ItemRow';
 import { Modal } from '../../ui/Modal';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { Mascot } from '../../ui/Mascot';
 
-/** 라이브러리 (FR-17·33): 카테고리 트리(모바일은 가로 칩)·카드 격자·끝없이 이어 보기 */
+const extOf = (fileName: string, kind: string) => (/\.([a-z0-9]{1,6})$/iu.exec(fileName)?.[1] ?? kind).toUpperCase();
+function groupByExt<T extends { fileName: string; kind: string }>(items: T[]): [string, T[]][] {
+  const m = new Map<string, T[]>();
+  for (const it of items) { const k = extOf(it.fileName, it.kind); m.set(k, [...(m.get(k) ?? []), it]); }
+  return [...m.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+}
+function FolderIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true">
+      <path d="M1.5 4A2.5 2.5 0 0 1 4 1.5h6l2.5 2.5H22A2.5 2.5 0 0 1 24.5 6.5V18A2.5 2.5 0 0 1 22 20.5H4A2.5 2.5 0 0 1 1.5 18z" fill="var(--but)" stroke="var(--frame)" strokeWidth="1.8" strokeLinejoin="round" />
+      {open && <path d="M1.8 19.6 4.6 9.2A2 2 0 0 1 6.5 7.8h17a1.4 1.4 0 0 1 1.3 1.8l-2.5 9.4" fill="#FFE59A" stroke="var(--frame)" strokeWidth="1.8" strokeLinejoin="round" />}
+    </svg>
+  );
+}
+
+/** 라이브러리 (FR-17·33): 카테고리 트리(모바일은 가로 칩)·확장자 폴더(누르면 목록)·끝없이 이어 보기 */
 export function LibraryPage() {
   const { api } = useContainer();
   const intl = useIntl();
-  const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const cat = params.get('category') ?? '';
   const tree = useQuery({ queryKey: ['categories', 'tree'], queryFn: () => api.categoryTree() });
@@ -38,6 +51,10 @@ export function LibraryPage() {
   const selected = flat.find((c) => c.id === cat);
   const [manage, setManage] = useState(false);
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  // 폴더: 파일 확장자별로 묶는다 (MD·TXT·PDF…). 첫 폴더만 펼쳐 두고, 나머지는 누르면 목록이 나온다
+  const folders = groupByExt(items);
+  const [openSet, setOpenSet] = useState<Set<string>>(new Set());
+  const toggleFolder = (ext: string) => setOpenSet((s) => { const n = new Set(s); if (n.has(ext)) n.delete(ext); else n.add(ext); return n; });
   // 고르기 (FR-22 다시 분류): 카드를 눌러 고르고 아래 막대에서 처리
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -86,26 +103,36 @@ export function LibraryPage() {
           {!!tree.data?.uncategorized && btn('none', intl.formatMessage({ id: 'edit.uncategorized' }), tree.data.uncategorized)}
         </nav>
         <div>
-          <div className="grid" aria-busy={list.isFetching}>
-            {items.map((it) => (
-              picking ? (
-                <label key={it.id} className={`card pick${picked.has(it.id) ? ' on' : ''}`} data-busy={it.status !== 'ready' ? '1' : undefined}>
-                  <input type="checkbox" className="pick-box" checked={picked.has(it.id)} onChange={() => togglePick(it.id)} aria-label={it.title} />
-                  <Thumb kind={it.kind} name={it.fileName} />
-                  <div className="body">
-                    <h3>{it.title}</h3>
-                    <p>{intl.formatMessage({ id: `kind.${it.kind}` })}</p>
-                  </div>
-                </label>
-              ) :
-              <article key={it.id} className="card" tabIndex={0} onClick={() => nav(`/items/${it.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') nav(`/items/${it.id}`); }} data-busy={it.status !== 'ready' ? '1' : undefined}>
-                <Thumb kind={it.kind} name={it.fileName} />
-                <div className="body">
-                  <h3>{it.title}</h3>
-                  <p>{it.status !== 'ready' ? intl.formatMessage({ id: `ingest.status.${it.status}` }) : <>{intl.formatMessage({ id: `kind.${it.kind}` })} · <FormattedDate value={it.createdAt} month="short" day="numeric" /></>}</p>
-                </div>
-              </article>
-            ))}
+          <div className="folders" aria-busy={list.isFetching}>
+            {folders.map(([ext, its], fi) => {
+              const open = picking || (openSet.has(ext) !== (fi === 0));
+              return (
+                <section key={ext} className={`folder${open ? ' open' : ''}`}>
+                  <button type="button" className="folder-head" aria-expanded={open} onClick={() => toggleFolder(ext)}>
+                    <FolderIcon open={open} /><b>{ext}</b><span className="n">{its.length}</span>
+                  </button>
+                  {open && (
+                    <ul className="folder-list">
+                      {its.map((it) => (
+                        <li key={it.id} data-busy={it.status !== 'ready' ? '1' : undefined}>
+                          {picking ? (
+                            <label className={`frow pick${picked.has(it.id) ? ' on' : ''}`}>
+                              <input type="checkbox" checked={picked.has(it.id)} onChange={() => togglePick(it.id)} aria-label={it.title} />
+                              <span className="ft">{it.title}</span>
+                            </label>
+                          ) : (
+                            <Link className="frow" to={`/items/${it.id}`}>
+                              <span className="ft">{it.title}</span>
+                              <span className="fm">{it.status !== 'ready' ? intl.formatMessage({ id: `ingest.status.${it.status}` }) : <FormattedDate value={it.createdAt} month="short" day="numeric" />}</span>
+                            </Link>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
           </div>
           {!list.isPending && !items.length && <div className="empty"><Mascot mood="idle" size={84} /><FormattedMessage id="lib.empty" /></div>}
           <div ref={more} style={{ height: 1 }} />

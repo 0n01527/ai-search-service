@@ -23,9 +23,9 @@ body .taped::before{content:"";position:absolute;top:-11px;left:28px;width:96px;
 body .taped.tape-sky::before{background:var(--sky);left:auto;right:36px;rotate:5deg}
 
 /* ---------- 왼쪽 레일: 먹색 띠 ---------- */
-body .rail{background:var(--night);border-right:0;--ink:#FFFFFF;--ink-2:#D6D4EE;--ink-3:#A9A7C8;--line:rgba(255,255,255,.14);--line-strong:rgba(255,255,255,.3);--sheet:rgba(255,255,255,.06);--wash:rgba(255,255,255,.09);color:#fff}
+body .rail{background:var(--night);border-right:0;--ink:#FFF8EE;--ink-2:#F1D9C2;--ink-3:#D7B89C;--line:rgba(255,255,255,.14);--line-strong:rgba(255,255,255,.3);--sheet:rgba(255,255,255,.06);--wash:rgba(255,255,255,.09);color:#fff}
 body .rail .brand b{font-family:var(--f-display);font-weight:400;font-size:20px;letter-spacing:0}
-body .nav a{border-radius:12px;font-weight:650;color:#D6D4EE}
+body .nav a{border-radius:12px;font-weight:650;color:#F1D9C2}
 body .nav a:hover{background:rgba(255,255,255,.09);color:#fff}
 body .nav a[aria-current="page"]{background:var(--but);color:var(--on-fill)}
 body .rail .quota{border-radius:14px}
@@ -67,7 +67,7 @@ body .tabs button{font-weight:750}
 body .tabs button[aria-selected="true"]{border-bottom-width:4px;border-color:var(--teal);color:var(--ink)}
 body .preview{border:var(--bw) solid var(--frame);border-top:0}
 body .toast{background:var(--ink);color:var(--paper);border-radius:14px;font-weight:650;box-shadow:var(--pop)}
-body .overlay{background:rgba(59,61,255,.92)}
+body .overlay{background:rgba(184,72,26,.92)}
 body .overlay div{border:3px dashed #fff;border-radius:28px}
 
 /* ---------- 입력칸 ---------- */
@@ -107,7 +107,9 @@ body .evidence,body .peek{border-left:5px solid var(--mark);border-radius:0 10px
 
 /* ---------- D-day · 준비도 ---------- */
 body .dday{height:24px;padding:0 9px;border-radius:999px;border:1.5px solid var(--frame);background:var(--sheet);color:var(--ink);font-weight:800}
-body .dday.soon{background:var(--tan);color:var(--on-fill)}
+body .dday.soon{background:#F26B5B;color:var(--on-fill)}
+body .dday.mid{background:var(--but);color:var(--on-fill)}
+body .dday.far{background:var(--sky);color:var(--on-fill)}
 body .dday.past{border-style:dashed;color:var(--ink-3)}
 body .stage-chip{color:var(--ink-2);font-weight:750}
 body .readiness-top b{font-family:var(--f-display);font-weight:400;font-size:30px;letter-spacing:0}
@@ -129,13 +131,15 @@ body .stub::before,body .stub::after{content:"";position:absolute;left:-11px;wid
 body .stub::before{top:-12px}
 body .stub::after{bottom:-12px}
 body .stub small{font-size:13px;font-weight:800}
-body .stub b{font-family:var(--f-display);font-weight:400;font-size:38px;letter-spacing:0}
-body .stub.soon{background:var(--tan)}
+body .stub b{font-family:var(--f-display);font-weight:400;font-size:30px;letter-spacing:0;white-space:nowrap}
+body .stub.soon{background:#F26B5B}
+body .stub.mid{background:var(--but)}
+body .stub.far{background:var(--sky)}
 body .stub.today b{font-size:22px}
 body .stub.past{background:var(--wash);color:var(--ink-3)}
 body .stub.none{background:var(--lil)}
 body .stub.none b,body .stub.past b{font-size:18px;font-family:var(--f-body);font-weight:800}
-@media (max-width:560px){body .posting-row.ticket{grid-template-columns:minmax(0,1fr) 80px}body .ticket-body{flex-direction:column;align-items:flex-start;gap:10px;padding:14px 16px}body .stub b{font-size:30px}}
+@media (max-width:560px){body .posting-row.ticket{grid-template-columns:minmax(0,1fr) 80px}body .ticket-body{flex-direction:column;align-items:flex-start;gap:10px;padding:14px 16px}body .stub b{font-size:24px}}
 
 /* ---------- 오늘 할 일 = 아이콘 타일 카드 ---------- */
 body .today-list{gap:12px}
@@ -156,7 +160,11 @@ body .home-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;a
 body .home-hero h1{font-size:48px;line-height:1.14;max-width:16ch}
 body .home-hero p{margin:12px 0 0;color:var(--ink-2);max-width:56ch;font-weight:500}
 body .home-hero .hand-note{margin-top:14px;font-size:23px}
-body .drop{border:var(--bw) solid var(--frame);border-radius:var(--r-l);background:var(--sheet);box-shadow:var(--pop);padding:18px 20px;max-width:330px}
+body .drop{border:var(--bw) solid var(--frame);border-radius:var(--r-l);background:var(--sheet);box-shadow:var(--pop);padding:26px 24px 24px;max-width:330px}
+body .home-drop{display:flex;flex-direction:column;align-items:center;gap:6px}
+body .home-drop b{margin:12px 0 0;font-size:16px}
+body .home-drop>span{color:var(--ink-3)}
+body .home-drop .row{margin-top:16px;gap:10px}
 body .drop svg{stroke:var(--on-fill);background:var(--tan);border:var(--bw) solid var(--frame);border-radius:12px;padding:6px;width:44px;height:44px;box-sizing:border-box}
 body .first-drop{border:3px dashed var(--frame);border-radius:var(--r-l);background:var(--sheet)}
 body .first-drop svg{stroke:var(--teal)}
@@ -199,12 +207,12 @@ body .lg-must{border-color:var(--tan)}
 
 /* ---------- 로그인 ---------- */
 body .auth-art{background:var(--cob)}
-body .auth-art h2{font-family:var(--f-display);font-weight:400;font-size:40px}
-body .auth-art p{color:#E3E3FF}
-body .auth-art .doc-chip{border:var(--bw) solid #17152F;border-radius:14px;box-shadow:5px 5px 0 #17152F;color:#17152F;background:#fff}
+body .auth-art h2{font-family:var(--f-display);font-weight:400;font-size:40px;white-space:pre-line;line-height:1.2}
+body .auth-art p{color:var(--ink-2)}
+body .auth-art .doc-chip{border:var(--bw) solid var(--frame);border-radius:14px;box-shadow:5px 5px 0 var(--frame);color:var(--frame);background:#fff}
 body .auth-art .doc-chip:nth-child(odd){rotate:-4deg}
 body .auth-art .doc-chip:nth-child(even){rotate:3deg}
-body .auth-art .doc-chip .badge{background:var(--but);color:#17152F;border:0}
+body .auth-art .doc-chip .badge{background:var(--but);color:var(--frame);border:0}
 body .auth-form h1{font-size:32px}
 
 /* ---------- 모바일 하단 탭 ---------- */
@@ -221,3 +229,29 @@ body{word-break:keep-all;overflow-wrap:break-word}
 body .mobile-top{gap:8px;min-width:0}
 body .mobile-top .mobile-more{min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 @media (max-width:399px){body .mobile-top .row > b{display:none}body .mobile-more .btn{padding:8px 6px}}
+
+/* ---------- 자료함 폴더 (2026-12): 확장자별 폴더, 누르면 목록 ---------- */
+body .folders{display:grid;gap:10px}
+body .folder{border:var(--bw) solid var(--frame);border-radius:var(--r-m);background:var(--sheet);overflow:hidden}
+body .folder.open{box-shadow:var(--pop)}
+body .folder-head{display:flex;align-items:center;gap:10px;width:100%;padding:12px 16px;border:0;background:transparent;text-align:left;font-size:16px}
+body .folder-head b{font-family:var(--f-display);font-weight:400;font-size:20px;letter-spacing:.02em}
+body .folder-head .n{margin-left:auto;min-width:26px;padding:1px 8px;border-radius:999px;background:var(--wash);font-size:12.5px;font-weight:800;text-align:center}
+body .folder-head:hover{background:var(--wash-2)}
+body .folder-head::after{content:'';width:9px;height:9px;border-right:2.5px solid var(--ink-2);border-bottom:2.5px solid var(--ink-2);rotate:45deg;margin:-4px 4px 0 6px;transition:rotate .15s}
+body .folder.open .folder-head::after{rotate:225deg;margin-top:4px}
+body .folder-list{list-style:none;margin:0;padding:0 8px 8px;border-top:1.5px dashed var(--line-strong)}
+body .frow{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:10px;text-decoration:none;color:var(--ink)}
+body .frow:hover{background:var(--wash)}
+body .frow .ft{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+body .frow .fm{flex:none;font-size:12.5px;color:var(--ink-3)}
+body .frow.pick{cursor:pointer}
+body .frow.pick.on{background:var(--teal-soft)}
+body .folder-list li[data-busy] .ft{color:var(--ink-3)}
+
+/* ---------- 위계 (2026-12): 페이지마다 가장 중요한 것 하나를 먼저 보이게 ---------- */
+/* 경험 카드의 역량 칩: 갈래별 색 (역량 지도의 육각형과 같은 색) */
+body .chip.comp-chip{background:var(--g);color:var(--on-fill);border-color:var(--frame)}
+/* 홈: 오늘 할 일의 첫 번째는 "가장 먼저" — 크게, 은행잎 바탕 */
+body .today-item:first-child{background:color-mix(in srgb,var(--but) 30%,var(--sheet));box-shadow:6px 6px 0 var(--edge);padding:18px 18px}
+body .today-item:first-child h3{font-size:17px}

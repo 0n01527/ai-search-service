@@ -169,14 +169,12 @@ with sync_playwright() as p:
                 # 추천이 없을 수도 있다 (급한 일 없음): 칸과 안내만 확인
                 pg.wait_for_selector('.today .today-item, .today p.muted:not(:has-text("…"))', timeout=15000)
                 report[f'today-{tag}'] = pg.locator('.today-item h3').all_inner_texts() or pg.locator('.today p.muted').all_inner_texts()
-                # 6. 지식 우주
-                step = 'universe'
-                nav(pg, '/universe')
-                pg.wait_for_selector('.universe[data-renderer]:not([data-renderer=loading])', timeout=30000)
-                pg.wait_for_selector('.u-legend, .u-controls', timeout=15000)
-                pg.wait_for_timeout(1000)
-                report[f'renderer-{tag}'] = pg.get_attribute('.universe', 'data-renderer')
-                pg.screenshot(path=f'{out}/universe-{tag}.png')
+                # 6. 도토리 창고 (지식 우주 대신)
+                step = 'storage'
+                nav(pg, '/storage')
+                pg.wait_for_selector('.st-level', timeout=15000)
+                report[f'storage-{tag}'] = pg.locator('.st-level').inner_text()
+                pg.screenshot(path=f'{out}/storage-{tag}.png')
                 # 7. 전체 내보내기: zip 안에 올린 두 개 + manifest
                 step = 'export'
                 go(pg, '/settings')

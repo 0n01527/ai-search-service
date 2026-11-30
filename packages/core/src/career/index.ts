@@ -1,5 +1,6 @@
 export * from './types';
 export * from './competencies';
+export * from './storage';
 export * from './posting';
 export * from './experience';
 export * from './gap';

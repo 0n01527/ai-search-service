@@ -8,6 +8,7 @@ import { Modal } from '../../ui/Modal';
 import { useToast } from '../../ui/Toast';
 import { useErrorText } from '../../i18n/errors';
 import { useTasks } from '../ingest/IngestProvider';
+import { competencyGroup } from '@dmi/core';
 import { AddSource, careerKey } from './common';
 import { Mascot } from '../../ui/Mascot';
 
@@ -46,7 +47,7 @@ export function ExperiencesPage() {
               <h3>{e.title}</h3>
               <p className="exp-meta">{[e.period, e.role].filter(Boolean).join(' · ') || <FormattedMessage id="career.exps.noMeta" />}</p>
               <p className="exp-result">{e.star.r || e.star.a || <span className="muted"><FormattedMessage id="career.exps.noStar" /></span>}</p>
-              <div className="tags">{e.competencyIds.filter((c) => byId.has(c)).slice(0, 4).map((c) => <span key={c} className="chip">{compName(byId.get(c), intl.locale, c)}</span>)}</div>
+              <div className="tags">{e.competencyIds.filter((c) => byId.has(c)).slice(0, 4).map((c) => <span key={c} className={`chip comp-chip g-${competencyGroup(c, byId.get(c)!.kind)}`}>{compName(byId.get(c), intl.locale, c)}</span>)}</div>
               <p className="exp-source">{e.itemTitle ? <FormattedMessage id="career.exps.from" values={{ t: e.itemTitle }} /> : <FormattedMessage id="career.exps.manual" />}</p>
             </Link>
           </li>

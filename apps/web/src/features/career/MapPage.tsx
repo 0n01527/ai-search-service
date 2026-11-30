@@ -6,21 +6,17 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { Link, useSearchParams } from 'react-router';
 import type { MapNodeDto } from '@dmi/api-contract';
 import { useContainer } from '../../providers';
+import { COMPETENCY_GROUPS, competencyGroup, groupScores } from '@dmi/core';
 import { careerKey } from './common';
 import { compName } from './ExperiencesPage';
 
-const W = 640, H = 560, CX = W / 2, CY = H / 2;
-
-/** 원 위에 고르게: 직업기초능력은 안쪽 원, 직무 역량은 바깥 원 */
-function place(nodes: MapNodeDto[]) {
-  const inner = nodes.filter((n) => n.competency.kind === 'common');
-  const outer = nodes.filter((n) => n.competency.kind !== 'common');
-  const ring = (xs: MapNodeDto[], r: number, turn: number) => xs.map((n, i) => {
-    const a = turn + (i / Math.max(1, xs.length)) * Math.PI * 2;
-    return { n, x: CX + r * Math.cos(a), y: CY + r * Math.sin(a) };
-  });
-  return [...ring(inner, 120, -Math.PI / 2), ...ring(outer, 228, -Math.PI / 2 + 0.2)];
-}
+const RW = 460, RH = 350, RX = RW / 2, RY = RH / 2 + 4, RR = 112;
+/** 육각형 꼭짓점: 위에서 시작해 시계 방향 */
+const vertex = (i: number, r: number) => {
+  const a = -Math.PI / 2 + (i / COMPETENCY_GROUPS.length) * Math.PI * 2;
+  return [RX + r * Math.cos(a), RY + r * Math.sin(a)] as const;
+};
+const poly = (rs: number[]) => rs.map((r, i) => vertex(i, r).map((v) => v.toFixed(1)).join(',')).join(' ');
 
 /** 역량 지도: 역량마다 내 경험이 있는지(채움), 고른 공고가 요구하는지(테두리), 공고들에서 얼마나 자주 나오는지(크기) */
 export function MapPage() {
@@ -43,7 +39,12 @@ export function MapPage() {
     onError: (e) => toast(errText(e), 'error'),
   });
   const nodes = map.data ?? [];
-  const placed = place(nodes);
+  // 따질 역량: 공고를 고르면 그 공고의 요구, 아니면 넣은 공고들이 한 번이라도 요구한 역량 (공고가 없으면 전부)
+  const anyDemand = nodes.some((n) => n.demand > 0);
+  const counted = (n: MapNodeDto) => (posting ? n.required !== null : anyDemand ? n.demand > 0 : true);
+  const scores = groupScores(nodes.map((n) => ({ id: n.competency.id, kind: n.competency.kind, have: n.experiences.length > 0, counted: counted(n) })));
+  const gName = (g: (typeof COMPETENCY_GROUPS)[number]) => (intl.locale.startsWith('ko') ? g.name : g.nameEn);
+  const summary = COMPETENCY_GROUPS.map((g) => `${gName(g)} ${scores[g.key].pct ?? '-'}${scores[g.key].pct === null ? '' : '%'}`).join(', ');
   const sel = nodes.find((n) => n.competency.id === picked) ?? null;
   const name = (n: MapNodeDto) => compName(n.competency, intl.locale, n.competency.id);
   const holes = nodes.filter((n) => n.required === 'must' && !n.experiences.length);
@@ -68,33 +69,58 @@ export function MapPage() {
 
       <div className="map-layout">
         <figure className="map-figure">
-          <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={intl.formatMessage({ id: 'career.map.title' })}>
-            <circle cx={CX} cy={CY} r={120} className="orbit" />
-            <circle cx={CX} cy={CY} r={228} className="orbit" />
-            {placed.map(({ n, x, y }) => {
-              const r = 9 + Math.min(n.demand, 8) * 2.2;
-              const cls = ['node', n.experiences.length ? 'have' : 'none', n.required ? `req-${n.required}` : '', picked === n.competency.id ? 'on' : ''].join(' ');
+          <svg className="radar" viewBox={`0 0 ${RW} ${RH}`} role="img" aria-label={intl.formatMessage({ id: 'career.map.radar' }, { s: summary })}>
+            {[0.25, 0.5, 0.75, 1].map((k) => <polygon key={k} points={poly(COMPETENCY_GROUPS.map(() => RR * k))} className={`grid${k === 1 ? ' outer' : ''}`} />)}
+            {COMPETENCY_GROUPS.map((g, i) => { const [x, y] = vertex(i, RR); return <line key={g.key} x1={RX} y1={RY} x2={x} y2={y} className="axis" />; })}
+            <polygon points={poly(COMPETENCY_GROUPS.map((g) => (RR * (scores[g.key].pct ?? 0)) / 100))} className="mine" />
+            {COMPETENCY_GROUPS.map((g, i) => { const [x, y] = vertex(i, (RR * (scores[g.key].pct ?? 0)) / 100); return <circle key={g.key} cx={x} cy={y} r={5} className={`pt g-${g.key}`} />; })}
+            {COMPETENCY_GROUPS.map((g, i) => {
+              const [x, y] = vertex(i, RR + 30);
+              const sc = scores[g.key];
               return (
-                <g key={n.competency.id} className={cls} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`} role="button" tabIndex={0} aria-label={name(n)} aria-pressed={picked === n.competency.id}
-                  onClick={() => setPicked(n.competency.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(n.competency.id); } }}>
-                  {/* 보이는 점보다 넓게 누를 수 있게 */}
-                  <circle r={Math.max(r, 22)} className="hit" />
-                  {n.required && <circle r={r + 5} className="ring" />}
-                  <circle r={r} className="dot" />
-                  <text y={r + 15} textAnchor="middle">{name(n)}</text>
-                </g>
+                <text key={g.key} x={x} y={y} textAnchor={Math.abs(x - RX) < 4 ? 'middle' : x > RX ? 'start' : 'end'} className={sc.pct === null ? 'lab off' : 'lab'}>
+                  <tspan x={x} dy="-.2em">{gName(g)}</tspan>
+                  <tspan x={x} dy="1.25em" className="lab-n">{sc.pct === null ? '–' : `${sc.pct}%`}</tspan>
+                </text>
               );
             })}
           </svg>
-          <figcaption className="map-legend">
-            <span><i className="lg lg-have" /><FormattedMessage id="career.map.lg.have" /></span>
-            <span><i className="lg lg-none" /><FormattedMessage id="career.map.lg.empty" /></span>
-            {posting && <span><i className="lg lg-must" /><FormattedMessage id="career.map.lg.must" /></span>}
-            {posting && <span><i className="lg lg-pref" /><FormattedMessage id="career.map.lg.pref" /></span>}
-            <span className="muted"><FormattedMessage id="career.map.lg.size" /></span>
-          </figcaption>
+          <figcaption className="map-legend"><FormattedMessage id={posting ? 'career.map.basis.posting' : 'career.map.basis.all'} /></figcaption>
         </figure>
 
+        <section className="grp-bars" aria-label={intl.formatMessage({ id: 'career.map.groups' })}>
+          {COMPETENCY_GROUPS.map((g) => {
+            const sc = scores[g.key];
+            const mine = nodes.filter((n) => competencyGroup(n.competency.id, n.competency.kind) === g.key);
+            return (
+              <div key={g.key} className={`grp g-${g.key}`}>
+                <div className="grp-head">
+                  <b>{gName(g)}</b>
+                  <span className="grp-bar" aria-hidden="true"><i style={{ width: `${sc.pct ?? 0}%` }} /></span>
+                  <span className="grp-n">{sc.pct === null ? <FormattedMessage id="career.map.groupNone" /> : <><b>{sc.pct}%</b> <FormattedMessage id="career.map.groupCount" values={{ have: sc.have, total: sc.total }} /></>}</span>
+                </div>
+                <div className="grp-comps">
+                  {mine.map((n) => {
+                    const cls = ['comp', n.experiences.length ? 'have' : 'none', n.required ? `req-${n.required}` : '', picked === n.competency.id ? 'on' : ''].join(' ');
+                    return (
+                      <button key={n.competency.id} type="button" className={cls} aria-pressed={picked === n.competency.id} onClick={() => setPicked(n.competency.id)}
+                        title={intl.formatMessage({ id: n.experiences.length ? 'career.map.lg.have' : 'career.map.lg.empty' })}>
+                        {name(n)}{n.required && <small><FormattedMessage id={`career.map.req.${n.required}`} /></small>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          <p className="map-key muted">
+            <span><i className="lg lg-have" /><FormattedMessage id="career.map.lg.have" /></span>
+            <span><i className="lg lg-none" /><FormattedMessage id="career.map.lg.empty" /></span>
+          </p>
+        </section>
+      </div>
+
+      <div className="map-under">
         <aside className="map-side">
           {sel ? (
             <div className="map-panel" aria-live="polite">

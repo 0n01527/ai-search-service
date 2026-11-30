@@ -16,10 +16,14 @@ import './career.css';
 export const STAGE_LIST = STAGES as StageDto[];
 export const careerKey = (...k: (string | undefined)[]) => ['career', ...k.filter((x): x is string => !!x)];
 
+/** 마감 색: 7일까지 빨강(soon), 14일까지 노랑(mid), 그 뒤 파랑(far). 보드 칩과 탑승권 조각이 같이 쓴다 */
+export type DDayTone = 'none' | 'past' | 'soon' | 'mid' | 'far';
+export const ddayTone = (d: number | null): DDayTone => (d === null ? 'none' : d < 0 ? 'past' : d <= 7 ? 'soon' : d <= 14 ? 'mid' : 'far');
+
 /** D-day: 지난 공고는 "마감", 없으면 표시하지 않는다 */
 export function DDay({ d }: { d: number | null }) {
   if (d === null) return null;
-  const tone = d < 0 ? 'past' : d <= 3 ? 'soon' : 'ok';
+  const tone = ddayTone(d);
   return (
     <span className={`dday ${tone}`}>
       {d < 0 ? <FormattedMessage id="career.dday.past" /> : d === 0 ? <FormattedMessage id="career.dday.today" /> : <FormattedMessage id="career.dday.left" values={{ n: d }} />}
@@ -29,13 +33,13 @@ export function DDay({ d }: { d: number | null }) {
 
 /** 탑승권 오른쪽 조각: 남은 날을 크게 (글은 왼쪽 DDay가 읽어 주므로 장식) */
 export function TicketStub({ d }: { d: number | null }) {
-  const tone = d === null ? 'none' : d < 0 ? 'past' : d === 0 ? 'today' : d <= 3 ? 'soon' : 'ok';
+  const tone = d === 0 ? 'soon today' : ddayTone(d);
   return (
     <div className={`stub ${tone}`} aria-hidden="true">
       {d === null ? <b><FormattedMessage id="career.dday.none" /></b>
         : d < 0 ? <b><FormattedMessage id="career.dday.past" /></b>
         : d === 0 ? <b><FormattedMessage id="career.dday.today" /></b>
-        : <><small>D-</small><b>{d}</b></>}
+        : <b>D-{d}</b>}
     </div>
   );
 }

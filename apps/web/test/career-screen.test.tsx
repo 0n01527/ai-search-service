@@ -47,7 +47,9 @@ describe('공고 → 갭 분석', () => {
     const { api } = await seeded();
     render(<App container={tc(api)} memory={['/postings']} locale="ko" />);
     const link = await screen.findByRole('link', { name: /호서테크/u });
-    expect(within(link).getByText(/D-\d+/u)).toBeInTheDocument();
+    // 읽어 주는 D-day 칩 + 장식인 탑승권 조각(화면 읽기에서 숨김)
+    expect(within(link).getAllByText(/D-\d+/u)).toHaveLength(2);
+    expect(link.querySelector('.stub')).toHaveAttribute("aria-hidden", "true");
     expect(within(link).getByRole('meter', { name: '준비도' })).toBeInTheDocument();
     await userEvent.click(link);
     expect(await screen.findByRole('heading', { level: 1, name: '호서테크' })).toBeInTheDocument();

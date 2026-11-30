@@ -57,7 +57,7 @@ export function HomePage() {
           <span className="hand-note" aria-hidden="true"><FormattedMessage id="home.note" /></span>
         </div>
         <div className="drop home-drop taped tape-sky">
-          <Mascot mood={mood} size={104} say={intl.formatMessage({ id: `dokuri.say.${mood}` })} live />
+          <Mascot mood={mood} size={76} say={intl.formatMessage({ id: `dokuri.say.${mood}` })} live />
           <b><FormattedMessage id="home.drop.title" /></b>
           <span style={{ fontSize: 13 }}><FormattedMessage id="home.drop.kinds" /></span>
           <div className="row">

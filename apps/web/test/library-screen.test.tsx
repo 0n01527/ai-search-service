@@ -38,3 +38,19 @@ describe('고른 항목 다시 분류 (FR-22)', () => {
     expect(screen.queryByRole('toolbar', { name: '고른 자료로 할 일' })).toBeNull();
   });
 });
+
+describe('자료함 폴더 (2026-12)', () => {
+  it('확장자별 폴더로 묶고, 첫 폴더만 펼쳐 둔다. 접힌 폴더를 누르면 목록이 나온다', async () => {
+    const api = mockApiClient({ signedIn: true, processMs: 0 });
+    for (const n of ['a.md', 'b.md', 'c.txt']) await api.items.create({ meta: { fileName: n, mime: 'text/plain', size: 1, sha256: n.padEnd(64, '0'), kind: 'text', textLength: 3 }, chunks: [{ text: n }], storeOriginal: false });
+    render(<App container={tc(api)} memory={['/library']} locale="ko" />);
+    const md = await screen.findByRole('button', { name: /MD\s*2/u });
+    const txt = screen.getByRole('button', { name: /TXT\s*1/u });
+    expect(md).toHaveAttribute('aria-expanded', 'true');
+    expect(txt).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('link', { name: /a\.md/u })).toBeInTheDocument();
+    expect(screen.queryByText('c.txt')).toBeNull();
+    await userEvent.click(txt);
+    expect(await screen.findByRole('link', { name: /c\.txt/u })).toBeInTheDocument();
+  });
+});
