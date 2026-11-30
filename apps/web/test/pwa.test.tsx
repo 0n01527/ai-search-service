@@ -35,7 +35,7 @@ describe('안드로이드 공유 받기 (FR-01, Web Share Target)', () => {
   it('서비스 워커가 아직 없던 첫 공유·빈 공유는 이유를 알려 준다', async () => {
     const api = mockApiClient({ signedIn: true });
     render(<App container={{ ...tc(api), sharedInbox: { take: async () => null } }} memory={['/share?error=nosw']} locale="ko" />);
-    expect(await screen.findByText(/DropMyInfo를 한 번 연 뒤 다시 공유해 주세요/u)).toBeInTheDocument();
+    expect(await screen.findByText(/잡도리를 한 번 연 뒤 다시 공유해 주세요/u)).toBeInTheDocument();
     cleanup();
     render(<App container={{ ...tc(api), sharedInbox: { take: async () => null } }} memory={['/share']} locale="ko" />);
     expect(await screen.findByText(/공유받은 것이 없어요/u)).toBeInTheDocument();
@@ -43,7 +43,7 @@ describe('안드로이드 공유 받기 (FR-01, Web Share Target)', () => {
   });
   it('매니페스트: 설치 조건(이름·아이콘 192·512·maskable·standalone)과 공유 대상', () => {
     const m = JSON.parse(readFileSync(resolve(process.cwd(), 'apps/web/public/manifest.webmanifest'), 'utf8'));
-    expect(m).toMatchObject({ name: 'DropMyInfo', display: 'standalone', start_url: expect.stringMatching(/^\//u), share_target: { action: '/share-target', method: 'POST', enctype: 'multipart/form-data' } });
+    expect(m).toMatchObject({ name: '잡도리', display: 'standalone', start_url: expect.stringMatching(/^\//u), share_target: { action: '/share-target', method: 'POST', enctype: 'multipart/form-data' } });
     const sizes = m.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes}:${i.purpose}`);
     expect(sizes).toEqual(expect.arrayContaining(['192x192:any', '512x512:any', '512x512:maskable']));
     expect(m.share_target.params.files[0].name).toBe('files');

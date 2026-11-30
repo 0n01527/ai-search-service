@@ -1,7 +1,7 @@
-/* DropMyInfo 서비스 워커 (Day 50)
+/* 잡도리 서비스 워커 (Day 50)
  * - 화면 껍데기만 캐시한다: index.html(네트워크 우선), /assets/*(파일 이름에 해시가 있어 캐시 우선), 아이콘·매니페스트.
  * - /api/* 는 절대 캐시하지 않는다: 개인 자료가 기기 캐시에 남지 않게, 로그인 상태가 꼬이지 않게.
- * - 안드로이드 "공유 → DropMyInfo"(Web Share Target): POST /share-target 을 여기서 받아
+ * - 안드로이드 "공유 → 잡도리"(Web Share Target): POST /share-target 을 여기서 받아
  *   파일·링크를 잠깐 캐시(dmi-share)에 두고 /share 화면으로 보낸다. 화면이 꺼내 저장하고 바로 지운다.
  */
 const SHELL = 'dmi-shell-v1';

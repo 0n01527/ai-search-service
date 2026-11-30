@@ -1,7 +1,7 @@
 import type { Source } from '../ingest/queue';
 
 /**
- * 안드로이드 "공유 → DropMyInfo"로 받은 것 (Web Share Target, Day 50).
+ * 안드로이드 "공유 → 잡도리"로 받은 것 (Web Share Target, Day 50).
  * 서비스 워커(public/sw.js)가 캐시 `dmi-share`에 넣어 두면, 화면이 한 번 꺼내고 바로 지운다.
  */
 export interface SharedPayload { title: string; text: string; url: string; files: File[] }

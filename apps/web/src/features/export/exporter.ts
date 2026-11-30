@@ -89,12 +89,12 @@ export class ExportSession {
     const manifest: ExportZipManifest = { ...m, files };
     const enc = new TextEncoder();
     const readme = [
-      'DropMyInfo 내보내기 / export',
+      '잡도리 내보내기 / export',
       '',
       `- 항목 ${Object.keys(files).length}개 / ${Object.keys(files).length} items`,
       '- files/ : 올린 원본 (카테고리 폴더별) / original files by category',
       '- text/ : 원본을 남기지 않은 항목의 본문 / extracted text when no original was kept',
-      '- manifest.json : 제목·요약·태그·카테고리·메모. DropMyInfo 설정 > 복원에서 이 zip을 그대로 넣으면 돌아옵니다.',
+      '- manifest.json : 제목·요약·태그·카테고리·메모. 잡도리 설정 > 복원에서 이 zip을 그대로 넣으면 돌아옵니다.',
       '                  titles, summaries, tags, categories, memos. Restore this zip in Settings > Restore.',
     ].join('\n');
     const zip = writeZip([
@@ -103,6 +103,6 @@ export class ExportSession {
       ...inputs,
     ]);
     const day = new Date(m.exportedAt).toISOString().slice(0, 10);
-    return { zip, fileName: `dropmyinfo-${day}.zip`, manifest, failed: [...this.failed.values()] };
+    return { zip, fileName: `jobdori-${day}.zip`, manifest, failed: [...this.failed.values()] };
   }
 }

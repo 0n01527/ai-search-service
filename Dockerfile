@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# DropMyInfo — 나만의 취업 준비 워크스페이스. 내 PC 전용 이미지 1개 (설계서 8장)
+# 잡도리 — 나만의 취업 준비 워크스페이스. 내 PC 전용 이미지 1개 (설계서 8장)
 # 빌드: docker compose build   (처음 한 번 인터넷 필요: npm 패키지, Claude CLI, 임베딩 모델 약 120MB)
 
 ARG NODE_VERSION=22

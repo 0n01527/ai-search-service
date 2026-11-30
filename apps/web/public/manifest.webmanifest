@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "DropMyInfo",
-  "short_name": "DropMyInfo",
+  "name": "잡도리",
+  "short_name": "잡도리",
   "description": "공고와 내 경험을 원문 근거와 함께 잇는 나만의 취업 준비 워크스페이스",
   "lang": "ko",
   "start_url": "/?source=pwa",

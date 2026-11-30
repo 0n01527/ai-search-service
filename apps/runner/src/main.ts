@@ -1,5 +1,5 @@
 /**
- * DropMyInfo 노트북 러너 (D-25·28): 소유자 자료의 AI 분류(claude -p, Pro 구독)와 HWP 추출을 맡는다.
+ * 잡도리 노트북 러너 (D-25·28): 소유자 자료의 AI 분류(claude -p, Pro 구독)와 HWP 추출을 맡는다.
  * 환경 변수: DMI_URL, RUNNER_TOKEN, RUNNER_ID(기본 laptop), CLAUDE_BIN(기본 claude), CLAUDE_MODEL(기본 haiku)
  */
 import { hostname } from 'node:os';

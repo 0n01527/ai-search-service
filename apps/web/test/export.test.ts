@@ -64,7 +64,7 @@ describe('전체 내보내기 (FR-31)', () => {
     const seen: number[] = [];
     const r = await new ExportSession(api).run((p) => seen.push(p.done));
     expect(r.failed).toEqual([]);
-    expect(r.fileName).toMatch(/^dropmyinfo-\d{4}-\d{2}-\d{2}\.zip$/u);
+    expect(r.fileName).toMatch(/^jobdori-\d{4}-\d{2}-\d{2}\.zip$/u);
     const server = await api.exportManifest();
     const entries = await readZip(r.zip);
     expect(entries.map((e) => e.path).sort()).toEqual(['README.txt', 'files/네트워크/udp (2).txt', 'files/네트워크/udp.txt', 'manifest.json', 'text/memo.txt']);

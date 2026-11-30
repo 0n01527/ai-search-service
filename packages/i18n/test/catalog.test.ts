@@ -26,7 +26,7 @@ describe('언어 고르기', () => {
     expect(pickLocale({ navigator: ['ja'] })).toBe('ko');
   });
   it('없는 키는 영어로 채운다', () => {
-    expect(messagesFor('ko')['app.name']).toBe('DropMyInfo');
+    expect(messagesFor('ko')['app.name']).toBe('잡도리');
   });
 });
 

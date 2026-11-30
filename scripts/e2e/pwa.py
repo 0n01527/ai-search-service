@@ -49,7 +49,7 @@ with sync_playwright() as p:
     # 4. 오프라인이어도 화면 껍데기는 뜬다
     ctx.set_offline(True)
     pg.goto(f'{base}/library')
-    report['offline_shell'] = pg.evaluate("!!document.getElementById('root')") and pg.title() == 'DropMyInfo'
+    report['offline_shell'] = pg.evaluate("!!document.getElementById('root')") and pg.title().startswith('잡도리')
     ctx.set_offline(False)
     assert report['offline_shell']
     b.close()

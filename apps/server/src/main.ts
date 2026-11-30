@@ -1,5 +1,5 @@
 /**
- * DropMyInfo — 내 PC 전용 서버 (Docker 컨테이너 안에서 실행).
+ * 잡도리 — 내 PC 전용 서버 (Docker 컨테이너 안에서 실행).
  * 1) SQLite 열기·마이그레이션 2) 처음이면 내 계정 만들기 3) HTTP(API + 화면) 4) 작업 루프(Cron 대신) 5) Claude 러너(자식 프로세스)
  */
 import { spawn } from 'node:child_process';

@@ -1,4 +1,4 @@
-# DropMyInfo — 내 PC 전용. 켜기: docker compose up -d --build / 끄기: docker compose stop
+# 잡도리 — 내 PC 전용. 켜기: docker compose up -d --build / 끄기: docker compose stop
 # 설정은 .env (.env.example을 복사). 토큰·비밀번호가 들어가므로 .env는 커밋하지 않는다.
 services:
   app:

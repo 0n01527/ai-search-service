@@ -1,6 +1,6 @@
 # 설계 요약 — 나만의 취업 준비 워크스페이스
 
-> 원본(그림 포함, 최신): [DropMyInfo 설계서](https://claude.ai/artifact/T4UzUE2JUviPTdu5sSNUqn) · 요구사항: [SRS + PRD v1.0](https://claude.ai/artifact/3wZxT4cbovnVdwrajysRRg)
+> 원본(그림 포함, 최신): [잡도리 설계서](https://claude.ai/artifact/T4UzUE2JUviPTdu5sSNUqn) · 요구사항: [SRS + PRD v1.0](https://claude.ai/artifact/3wZxT4cbovnVdwrajysRRg)
 > 이 파일은 코드와 같이 바뀌는 요약이다. 원본과 다르면 코드가 맞고, 원본을 고친다. 지난 판(Cloudflare 검색 서비스)은 `docs/archive/`.
 
 ## 1. 실행 모양

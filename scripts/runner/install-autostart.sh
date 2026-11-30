@@ -39,7 +39,7 @@ PL
     mkdir -p "$(dirname "$UNIT")"
     cat > "$UNIT" <<UN
 [Unit]
-Description=DropMyInfo 노트북 러너
+Description=잡도리 노트북 러너
 After=network-online.target
 
 [Service]

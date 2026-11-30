@@ -20,7 +20,7 @@ export function htmlRewriterFetcher(fetchFn: typeof fetch = fetch, opts: { timeo
         if (!c.ok) throw new Error(`blocked:${c.reason}`);
         res = await fetchFn(c.url.toString(), {
           redirect: 'manual',
-          headers: { 'user-agent': 'DropMyInfoBot/1.0 (+personal archive)', accept: 'text/html,application/xhtml+xml,text/plain;q=0.8' },
+          headers: { 'user-agent': 'JobdoriBot/1.0 (+personal archive)', accept: 'text/html,application/xhtml+xml,text/plain;q=0.8' },
           signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
         });
         if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
