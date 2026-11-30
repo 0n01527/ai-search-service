@@ -28,7 +28,7 @@ AI로 만든 학생 과제 화면이 서로 비슷해 보인다는 문제(차분
 색·크기 값은 `apps/web/src/ui/tokens.css`, 모양은 `apps/web/src/ui/theme.css`, 글꼴은 `apps/web/src/ui/fonts.css`에 있다.
 
 ## 마스코트 도큐리 (2026-11-30)
-꼬리에 자료를 모아 두는 다람쥐. 그림은 직접 준비한 4장(투명 배경)을 360px webp(장당 약 30KB)로 줄여 `apps/web/src/ui/mascot/`에 넣었다. 컴포넌트는 `apps/web/src/ui/Mascot.tsx`.
+이름은 **도큐**먼트 + 도토**리**: 다람쥐가 도토리를 모으듯 내 자료를 모아 정리한다. 그림은 직접 준비한 4장(투명 배경)을 360px webp(장당 약 30KB)로 줄여 `apps/web/src/ui/mascot/`에 넣었다. 컴포넌트는 `apps/web/src/ui/Mascot.tsx`.
 
 | 표정 | 쓰는 곳 |
 |---|---|
