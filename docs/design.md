@@ -56,7 +56,8 @@ apps/runner (claude -p) ◀── 러너 API(임대·완료·실패) ── core
 | `GET /competencies`, `POST /competencies/:id/merge`, `GET /map?posting=`, `GET /trends?role=` | 역량 사전·합치기, 역량 지도, 직무 트렌드 |
 | `GET /today` | 오늘 할 일 추천: 마감 임박·지원 전, 면접 단계·답 안 쓴 질문, 부족한 필수(없으면 우대) 역량을 메울 내 자료, 숫자 없는 근거 카드 (점수로 정렬, LLM 0번) |
 | `GET /postings/:id/recommend` | 공고 맞춤 추천: 요구 역량이 겹치는 다른 공고(가중 자카드, 필수 2·우대 1), 부족한 역량이 드러나는 내 자료 |
-| `POST /drill`, `GET /practice?posting=` | 대화 연습: 꼬리질문 훈련(지금까지 문답 → 빠진 디테일부터, 이미 말한 숫자·도구는 그 단어로 한 단계 더, 6단계, 새 디테일 없는 답은 "막힘"), 20분 모의 대화 순서(4·8·5·3분). 기록은 저장하지 않음, LLM 0번 |
+| `POST /drill`, `GET /practice?posting=` | 대화 연습: 꼬리질문 훈련(지금까지 문답 → 빠진 디테일부터, 이미 말한 숫자·도구는 그 단어로 한 단계 더, 6단계, 새 디테일 없는 답은 "막힘"), 20분 모의 대화 순서(4·8·5·3분). 질문·답 기록은 저장하지 않음, LLM 0번 |
+| `GET·POST /practice/notes`, `DELETE /practice/notes/:id` | 대화 연습 메모: 떠오른 생각과 어디서(몇 단계·카드·모의 대화 단계) 떠올렸는지. 사용자별 설정 한 칸(`practice_notes:<userId>`, 최대 200개 × 1000자, 넘치면 오래된 것부터), 탈퇴하면 지움 |
 | `POST /essay` | 자소서 도우미: 문항에 맞는 경험 카드 3장(임베딩 + 역량 단어 + 공고 필수), 초안 점검 (LLM 0번) |
 | `GET /docs/:itemId`, `PUT /docs/:itemId/purpose` | 자료 용도 보기·바꾸기 (바꾸면 그 자료에서 나온 것을 지우고 다시 해석) |
 
@@ -64,16 +65,17 @@ apps/runner (claude -p) ◀── 러너 API(임대·완료·실패) ── core
 
 ## 5. 화면 (`apps/web/src/features/career/`)
 
-홈 요약(오늘 할 일 추천) · 공고 목록 · 공고 맞춤 추천 · 자소서 도우미 · 대화 연습(꼬리질문·20분 모의) · 공고 하나(갭 분석) · 경험 카드 목록·편집 · 면접 준비 · 지원 현황 보드 · 역량 지도(SVG, 키보드로 점 선택) · 자료 화면의 용도 바꾸기.
+홈 요약(오늘 할 일 추천) · 공고 목록 · 공고 맞춤 추천 · 자소서 도우미 · 대화 연습(꼬리질문·20분 모의·떠오른 생각 메모) · 공고 하나(갭 분석) · 경험 카드 목록·편집 · 면접 준비 · 지원 현황 보드 · 역량 지도(SVG, 키보드로 점 선택) · 자료 화면의 용도 바꾸기.
 데스크톱은 왼쪽 메뉴, 모바일은 하단 탭(홈·공고·추가·경험·지원 현황)과 위쪽 아이콘(역량 지도·자료함·우주·설정). 문구는 모두 ko·en 키.
+설정의 사용량은 사람이 읽는 순서로: 한 줄 요약 → 누가 했나(Claude·내 PC·AI 없이) → 무엇에 썼나(용도별) → 날마다 → 접힌 토큰 숫자. 마스코트 도큐리(평소·올릴 때·완료·오류)는 `ui/Mascot.tsx`, 쓰는 곳은 [디자인 시스템](design-system.md).
 가짜 API(`VITE_API=mock`)는 서버와 같은 core 유스케이스를 메모리 저장소로 돌린다 (`api/mock-career.ts`).
 
 ## 6. 테스트
 
 | 층 | 어디 |
 | --- | --- |
-| 도메인 규칙·유스케이스 | `packages/core/test/career.test.ts`, `recommend.test.ts`, `drill.test.ts`, `runner.test.ts` |
+| 도메인 규칙·유스케이스 | `packages/core/test/career.test.ts`, `recommend.test.ts`, `drill.test.ts`, `practice-notes.test.ts`, `runner.test.ts` |
 | 계약 (메모리·SQLite) | `packages/contracts/src/career.ts` → `adapters-local`, `adapters-node/test/sqlite-contracts.test.ts` |
 | API | `apps/api/test/career.worker.test.ts` |
-| 화면 | `apps/web/test/career-screen.test.tsx` |
+| 화면 | `apps/web/test/career-screen.test.tsx`, `usage-screen.test.tsx`, `mascot-screen.test.tsx` |
 | 전체 | `scripts/e2e/full.py` 5단계 (3크기 × ko·en) |

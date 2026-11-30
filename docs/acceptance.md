@@ -18,7 +18,7 @@ SRS+PRD v1.0의 JR 요구사항마다 통과한 자동 테스트가 어디 있�
 | JR-11 | 역량 합치기 (직업기초능력은 보호) | `career.test.ts`(mergeCompetencies), `career.worker.test.ts`, `career-screen.test.tsx` | — |
 | JR-12 | 오늘 할 일 추천: 마감·준비도·빈 칸·면접 단계로 고르고 이유를 함께 (LLM 0번) | `recommend.test.ts`, `career.worker.test.ts`(추천 API), `career-screen.test.tsx` | 홈의 오늘 할 일 칸 |
 | JR-13 | 공고 맞춤 추천: 비슷한 공고, 부족한 역량을 메울 내 자료 → 카드로 만들기 | `recommend.test.ts`, `career.worker.test.ts`, `career-screen.test.tsx` | — |
-| JR-14 | 대화 연습: 경험 카드 디테일 7가지 점검, 내 답에서 단어를 집는 꼬리질문(6단계·막힘 표시), 20분 모의 대화(구간 시계) | `drill.test.ts`, `career.worker.test.ts`(대화 연습 API), `career-screen.test.tsx` | — |
+| JR-14 | 대화 연습: 경험 카드 디테일 7가지 점검, 내 답에서 단어를 집는 꼬리질문(6단계·막힘 표시), 20분 모의 대화(구간 시계), 떠오른 생각 메모(남음) | `drill.test.ts`, `practice-notes.test.ts`, `career.worker.test.ts`(대화 연습·메모 API), `career-screen.test.tsx` | — |
 | JR-10 | 직무 트렌드 (LLM 0번) | `career.test.ts`(roleTrends), `career.worker.test.ts` | 역량 지도 오른쪽 |
 | NFR | Claude 출력 검증: 스키마, 원문 인용, 후보 밖 경험 버림, 금지 표현 | `career.test.ts`(parse*Output·locateQuote·hasBannedClaim·completeCareerTask) | — |
 | NFR | 러너: 낡은 작업은 넘기지 않음, 실패 재시도, 규칙 결과 유지 | `packages/core/test/runner.test.ts`(러너와 취업 준비 작업) | — |
@@ -26,3 +26,5 @@ SRS+PRD v1.0의 JR 요구사항마다 통과한 자동 테스트가 어디 있�
 | NFR | 비용 0원: 종량제 키가 있으면 시작하지 않음 | `apps/server/test/server.test.ts`(guardBilling) | — |
 | NFR | 휴지통·영구 삭제와 취업 데이터 | `career.worker.test.ts`(휴지통이면 숨김), `edit.ts` deleteItemForever | — |
 | NFR | 반응형·한영·가로 넘침 없음 | `career-screen.test.tsx`(ko), i18n 카탈로그 테스트(ko·en 키 같음) | 360·768·1440 × ko·en, 넘침 검사 |
+| NFR | 사용량을 사람이 읽기 쉽게: 누가·무엇에·날마다, 토큰은 접어 둠 | `usage-screen.test.tsx` | — |
+| NFR | 마스코트 도큐리: 표정이 상태를 따르고, 뜻은 글로도 (그림은 화면 읽기에서 숨김), 없는 주소 안내 | `mascot-screen.test.tsx` | — |
