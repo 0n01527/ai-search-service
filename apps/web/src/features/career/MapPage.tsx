@@ -10,7 +10,7 @@ import { COMPETENCY_GROUPS, competencyGroup, groupScores } from '@dmi/core';
 import { careerKey } from './common';
 import { compName } from './ExperiencesPage';
 
-const RW = 460, RH = 350, RX = RW / 2, RY = RH / 2 + 4, RR = 112;
+const RW = 460, RH = 430, RX = RW / 2, RY = RH / 2 + 2, RR = 104;
 /** 육각형 꼭짓점: 위에서 시작해 시계 방향 */
 const vertex = (i: number, r: number) => {
   const a = -Math.PI / 2 + (i / COMPETENCY_GROUPS.length) * Math.PI * 2;
@@ -77,10 +77,16 @@ export function MapPage() {
             {COMPETENCY_GROUPS.map((g, i) => {
               const [x, y] = vertex(i, RR + 30);
               const sc = scores[g.key];
+              const nm = gName(g);
+              const cut = nm.length > 6 ? nm.indexOf('·') : -1;
+              const lines = cut > 0 ? [nm.slice(0, cut + 1), nm.slice(cut + 1)] : [nm];
+              const total = lines.length + 1;
+              const first = y < RY - 20 ? -(total - 1) * 1.15 : y > RY + 20 ? 0.9 : -((total - 1) * 1.15) / 2 + 0.35;
               return (
                 <text key={g.key} x={x} y={y} textAnchor={Math.abs(x - RX) < 4 ? 'middle' : x > RX ? 'start' : 'end'} className={sc.pct === null ? 'lab off' : 'lab'}>
-                  <tspan x={x} dy="-.2em">{gName(g)}</tspan>
-                  <tspan x={x} dy="1.25em" className="lab-n">{sc.pct === null ? '–' : `${sc.pct}%`}</tspan>
+                  {/* 긴 이름은 첫 '·'에서 두 줄로. 위쪽 꼭짓점은 글을 위로, 아래쪽은 아래로 쌓아 꼭짓점을 가리지 않는다 */}
+                  {lines.map((part, k) => <tspan key={k} x={x} dy={k === 0 ? `${first}em` : '1.15em'}>{part}</tspan>)}
+                  <tspan x={x} dy="1.15em" className="lab-n">{sc.pct === null ? '–' : `${sc.pct}%`}</tspan>
                 </text>
               );
             })}

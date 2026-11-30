@@ -157,10 +157,10 @@ with sync_playwright() as p:
                 pg.locator('.board-card button').nth(1).click()
                 pg.wait_for_function("() => document.querySelectorAll('.column')[1].querySelector('.board-card')", timeout=10000)
                 nav(pg, '/map')
-                pg.wait_for_selector('.node', timeout=15000)
+                pg.wait_for_selector('.radar', timeout=15000)
                 pg.select_option('#map-posting', index=1)
-                pg.wait_for_selector('.node.req-must', timeout=15000)
-                pg.locator('.node.have').first.click()
+                pg.wait_for_selector('.comp.req-must', timeout=15000)
+                pg.locator('.comp.have').first.click()
                 pg.wait_for_selector('.map-panel a', timeout=10000)
                 pg.screenshot(path=f'{out}/map-{tag}.png', full_page=True)
                 # 5b. 추천: 공고 맞춤 추천(비슷한 공고·메울 자료)과 홈의 오늘 할 일

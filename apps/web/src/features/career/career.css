@@ -187,7 +187,7 @@
 .t-bar i{display:block;height:100%;background:var(--ink-2);border-radius:0 4px 4px 0}
 .t-n{color:var(--ink-3);font-variant-numeric:tabular-nums}
 @media (max-width:900px){.map-layout{grid-template-columns:1fr}}
-@media (max-width:560px){.grp-head{grid-template-columns:1fr auto}.grp-bar{grid-column:1/-1;grid-row:2}}
+@media (max-width:560px){.grp-head{grid-template-columns:1fr auto}.grp-bar{grid-column:1/-1;grid-row:2}.radar .lab{font-size:18px}.radar .lab .lab-n{font-size:21px}}
 
 /* 홈의 취업 요약 */
 .career-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
