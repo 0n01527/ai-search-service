@@ -1,7 +1,7 @@
 /** 취업 준비 API (설계서 8장): 공고 · 경험 카드 · 갭 분석 · 면접 · 지원 현황 · 역량 지도 */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { knownValue, analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, refreshInterview, githubRepos, githubRepoReport, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
+import { knownValue, analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, refreshInterview, PRACTICE_STYLES, githubRepos, githubRepoReport, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
 import type { Application, CareerDoc, Experience, GapView, InterviewQuestion, Item, ItemId, Match, Posting, Requirement, User } from '@dmi/core';
 import { drillBody, practiceNoteBody, answerQuestionBody, applicationBody, createExperienceBody, essayBody, experienceBody, matchBody, mergeBody, patchPostingBody, patchRequirementBody, purposeBody } from '@dmi/api-contract';
 import type { ApplicationDto, CareerDocDto, ExperienceDto, GapDto, MatchDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
@@ -141,7 +141,9 @@ export const careerRoutes = new Hono<AppEnv>()
   })
   .get('/career/practice', async (c) => {
     const q = c.req.query('posting');
-    const r = await practiceFor(deps(c), me(c), q ? asItemId(q.slice(0, 200)) : undefined);
+    const st = c.req.query('style');
+    const style = PRACTICE_STYLES.find((x) => x === st) ?? 'standard';
+    const r = await practiceFor(deps(c), me(c), q ? asItemId(q.slice(0, 200)) : undefined, style);
     return r.ok ? c.json({ segments: r.value }) : fail(c, r.error);
   })
   // 연습하다 떠오른 생각 메모 (연습 기록과 달리 남는다)

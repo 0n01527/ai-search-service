@@ -65,7 +65,8 @@ export interface RecommendDto {
 export type DetailKeyDto = 'self' | 'number' | 'tool' | 'why' | 'obstacle' | 'alternative' | 'lesson';
 export interface DetailProfileDto { checks: Record<DetailKeyDto, boolean>; score: number; numbers: string[]; tools: string[] }
 export interface DrillDto { next: string | null; start: string; level: number; profile: DetailProfileDto; gained: number; stuck: number; missing: DetailKeyDto[]; experienceId: string | null; cardMissing: DetailKeyDto[] }
-export interface PracticeSegmentDto { key: 'life' | 'hardest' | 'role' | 'reverse'; minutes: number; question: string; experienceId?: string; requirementId?: string }
+export type PracticeStyleDto = 'standard' | 'tech' | 'personality' | 'executive';
+export interface PracticeSegmentDto { key: 'life' | 'hardest' | 'role' | 'reverse' | 'design' | 'cs' | 'conflict' | 'failure' | 'value' | 'motive' | 'pressure' | 'assume' | 'future'; minutes: number; question: string; experienceId?: string; requirementId?: string }
 export interface TrendDto { competencyId: string; name: string; count: number; postings: number }
 
 /** GitHub 포트폴리오 (2026-12) */

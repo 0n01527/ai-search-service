@@ -3,7 +3,7 @@ import type { ItemId, User } from '../domain/types';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { cardDepth, drillNext, drillStart, MAX_DRILL, practicePlan } from './drill';
-import type { DetailKey, DrillStep, DrillTurn, PracticeSegment } from './drill';
+import type { DetailKey, DrillStep, DrillTurn, PracticeSegment, PracticeStyle } from './drill';
 import type { CareerDeps } from './usecases';
 
 export interface DrillView extends DrillStep { start: string; experienceId: string | null; cardMissing: DetailKey[] }
@@ -18,8 +18,9 @@ export async function drillTurn(d: CareerDeps, user: User, a: { experienceId?: s
   return ok({ ...step, start, experienceId: card?.id ?? null, cardMissing: card ? cardDepth(card).missing : [] });
 }
 
-export async function practiceFor(d: CareerDeps, user: User, postingId?: ItemId): Promise<Result<PracticeSegment[]>> {
-  if (postingId && !(await d.career.getPosting(user.id, postingId))) return err('not_found');
+export async function practiceFor(d: CareerDeps, user: User, postingId?: ItemId, style: PracticeStyle = 'standard'): Promise<Result<PracticeSegment[]>> {
+  const posting = postingId ? await d.career.getPosting(user.id, postingId) : null;
+  if (postingId && !posting) return err('not_found');
   const must = postingId ? (await d.career.listRequirements(user.id, postingId)).filter((r) => r.kind === 'must').sort((x, y) => x.ord - y.ord) : [];
-  return ok(practicePlan({ locale: user.locale, exps: await d.career.listExperiences(user.id), must }));
+  return ok(practicePlan({ locale: user.locale, exps: await d.career.listExperiences(user.id), must, style, company: posting?.company || undefined, role: posting?.role }));
 }

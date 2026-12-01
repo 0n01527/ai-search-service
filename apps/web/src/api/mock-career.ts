@@ -139,7 +139,7 @@ export function mockCareer(d: CareerDeps, user: () => User): MockCareer {
     async trends(role) { await pump(); return roleTrends(d, user(), role); },
     async doc(id) { await pump(); const x = await d.career.getDoc(user().id, asItemId(id)); return x ? docDto(x) : null; },
     async drill(b) { await pump(); return unwrap(await drillTurn(d, user(), { experienceId: b.experienceId, chain: b.chain ?? [] })); },
-    async practice(id) { await pump(); return unwrap(await practiceFor(d, user(), id ? asItemId(id) : undefined)); },
+    async practice(id, style) { await pump(); return unwrap(await practiceFor(d, user(), id ? asItemId(id) : undefined, style ?? 'standard')); },
     async notes() { return listPracticeNotes(d, user()); },
     async addNote(b) { return unwrap(await addPracticeNote(d, user(), { text: b.text, mode: b.mode, context: b.context })); },
     async deleteNote(id) { unwrap(await deletePracticeNote(d, user(), id)); },

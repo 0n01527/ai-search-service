@@ -132,7 +132,7 @@ export function httpApiClient(base = ''): ApiClient {
       notes: async () => (await call<{ notes: PracticeNoteDto[] }>('/api/career/practice/notes')).notes,
       addNote: (b) => call<PracticeNoteDto>('/api/career/practice/notes', { method: 'POST', body: JSON.stringify(b) }),
       deleteNote: async (id) => { await call<void>(`/api/career/practice/notes/${e(id)}`, { method: 'DELETE' }); },
-      practice: async (id) => (await call<{ segments: PracticeSegmentDto[] }>(`/api/career/practice${id ? `?posting=${e(id)}` : ''}`)).segments,
+      practice: async (id, style) => { const q = new URLSearchParams(); if (id) q.set('posting', id); if (style && style !== 'standard') q.set('style', style); const s = q.toString(); return (await call<{ segments: PracticeSegmentDto[] }>(`/api/career/practice${s ? `?${s}` : ''}`)).segments; },
       today: async () => (await call<{ actions: TodayActionDto[] }>('/api/career/today')).actions,
       recommend: (id) => call<RecommendDto>(`/api/career/postings/${e(id)}/recommend`),
       essay: (b) => call<EssayDto>('/api/career/essay', { method: 'POST', body: JSON.stringify(b) }),

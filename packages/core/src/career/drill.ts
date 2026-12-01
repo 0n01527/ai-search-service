@@ -5,6 +5,7 @@
  * 그래서 여기서는 ① 경험 카드의 디테일 점검, ② 내 답에서 단어를 집어 계속 파고드는 꼬리질문, ③ 20분 모의 대화 순서를 만든다.
  * 성격·인성은 판단하지 않는다. 보는 것은 답에 디테일이 있느냐뿐이다.
  */
+import { csExperience, csQuestionText, pickCsTopics } from './cs';
 import type { Locale } from '../domain/types';
 import { findSkills } from './competencies';
 import type { Experience } from './types';
@@ -64,6 +65,18 @@ const Q = {
     role: '“{req}”[이/가] 필요한 자리예요. 이와 관련해 실제로 해 본 일을 말해 주세요.',
     roleFree: '이 직무에서 처음 석 달 동안 무엇을 하고 싶은지, 그 이유와 함께 말해 주세요.',
     reverse: '마지막으로 저희에게 궁금한 점이 있나요? (역질문 2개 준비)',
+    design: '“{title}”의 구조를 처음부터 설명해 주세요. 왜 그 기술과 그 구조를 골랐고, 다른 방법은 왜 버렸나요?',
+    designFree: '직접 만든 것 중 하나를 골라 구조를 설명해 주세요. 왜 그렇게 짰고, 다시 만든다면 무엇을 바꾸겠나요?',
+    conflict: '{title}에서 팀원과 의견이 부딪힌 순간이 있었나요? 상대는 무엇을 주장했고, 당신은 어떻게 풀었나요?',
+    conflictFree: '팀에서 의견이 부딪혔던 순간과, 그때 당신이 실제로 한 행동을 말해 주세요.',
+    failure: '가장 크게 실패한 경험은 무엇이고, 그 뒤에 무엇을 바꿨나요? 바꾼 뒤 결과도 말해 주세요.',
+    value: '일할 때 절대 양보하지 않는 원칙 하나와, 그 원칙 때문에 손해를 본 적이 있는지 말해 주세요.',
+    motive: '{company}에 지원한 진짜 이유는 무엇인가요? 더 큰 회사에 붙는다면 그래도 여기에 오겠습니까?',
+    motiveFree: '왜 이 직무를 골랐나요? 더 조건이 좋은 다른 곳에 붙는다면 어떻게 하겠습니까?',
+    pressure: '“{title}”에서 말한 성과, 그 숫자는 어떻게 쟀나요? 측정 방법이 틀렸다면 결론은 어떻게 달라지나요?',
+    pressureFree: '지금까지 말한 성과 중 하나를 골라, 그 숫자를 어떻게 쟀는지와 틀렸을 가능성을 말해 주세요.',
+    assume: '입사 후 맡은 일이 원하던 일과 전혀 다르다면 어떻게 하겠습니까? 그래도 남을 이유는 무엇인가요?',
+    future: '10년 뒤 이 분야에서 어떤 사람이 되어 있고, 그걸 위해 내년에 무엇을 하겠습니까?',
   },
   en: {
     start: 'In “{title}”, what was the hardest problem, and how did you solve it? Start from the beginning.',
@@ -85,6 +98,18 @@ const Q = {
     role: 'This role needs “{req}”. Tell me about something you actually did related to it.',
     roleFree: 'What would you want to do in your first three months in this role, and why?',
     reverse: 'Finally, do you have any questions for us? (Prepare two.)',
+    design: 'Walk me through how “{title}” is built. Why that tech and that structure, and why not the alternatives?',
+    designFree: 'Pick something you built and explain its structure. Why did you build it that way, and what would you change?',
+    conflict: 'In {title}, was there a moment you disagreed with a teammate? What did they want, and how did you resolve it?',
+    conflictFree: 'Tell me about a time your team disagreed and what you actually did.',
+    failure: 'What is your biggest failure, what did you change afterwards, and what happened then?',
+    value: 'What principle do you never compromise on at work, and has it ever cost you?',
+    motive: 'What is the real reason you applied to {company}? If a bigger company made you an offer, would you still come?',
+    motiveFree: 'Why this role? If a better-paying company made you an offer, what would you do?',
+    pressure: 'You mentioned results in “{title}”. How did you measure that number? If the measurement was wrong, how would the conclusion change?',
+    pressureFree: 'Pick one result you mentioned. How did you measure it, and how could it be wrong?',
+    assume: 'If the work you get after joining is completely different from what you wanted, what would you do? Why would you stay?',
+    future: 'Who will you be in this field in ten years, and what will you do next year to get there?',
   },
 };
 /** 한국어 조사([받침형/받침없는형])도 앞말에 맞춘다 */
@@ -149,20 +174,57 @@ export function drillNext(chain: DrillTurn[], locale: Locale): DrillStep {
   return { ...base, next: candidates.find((q) => !asked.has(q)) ?? null };
 }
 
-export type PracticeSegmentKey = 'life' | 'hardest' | 'role' | 'reverse';
+export type PracticeSegmentKey = 'life' | 'hardest' | 'role' | 'reverse' | 'design' | 'cs' | 'conflict' | 'failure' | 'value' | 'motive' | 'pressure' | 'assume' | 'future';
+/** 면접 종류 (2026-12, 프리터뷰 참고): 표준 20분 / 1차 실무 · 인성 · 임원(압박) 각 15분 */
+export type PracticeStyle = 'standard' | 'tech' | 'personality' | 'executive';
+export const PRACTICE_STYLES: PracticeStyle[] = ['standard', 'tech', 'personality', 'executive'];
 export interface PracticeSegment { key: PracticeSegmentKey; minutes: number; question: string; experienceId?: string; requirementId?: string }
 
 /**
  * 20분 모의 대화: 인생 이야기와 결정(4분) → 가장 어려운 문제 + 꼬리질문(8분) → 직무 질문(5분) → 역질문(3분).
  * 어려운 문제는 디테일이 가장 많은 카드로 시작한다 (공고를 고르면 그 공고 필수 역량을 가진 카드를 먼저).
  */
-export function practicePlan(a: { locale: Locale; exps: Experience[]; must?: { id: string; text: string; competencyId: string | null }[] }): PracticeSegment[] {
+export function practicePlan(a: { locale: Locale; exps: Experience[]; must?: { id: string; text: string; competencyId: string | null }[]; style?: PracticeStyle; company?: string; role?: string }): PracticeSegment[] {
   const t = L(a.locale);
   const mustComps = new Set((a.must ?? []).map((r) => r.competencyId).filter(Boolean) as string[]);
   const ranked = [...a.exps].sort((x, y) =>
     Number(y.competencyIds.some((c) => mustComps.has(c))) - Number(x.competencyIds.some((c) => mustComps.has(c))) || cardDepth(y).score - cardDepth(x).score || y.updatedAt - x.updatedAt);
   const card = ranked[0];
   const req = (a.must ?? [])[0];
+  const withCard = (k: PracticeSegmentKey, minutes: number, q: string, free: string, c: Experience | undefined) => ({ key: k, minutes, question: c ? fill(q, { title: c.title }) : free, ...(c ? { experienceId: c.id } : {}) });
+  if (a.style === 'tech') {
+    // 1차 실무: 설계·구현을 꼬리질문으로 깊게, 공고 필수 요구, CS 기본기
+    const cs = pickCsTopics({ reqs: (a.must ?? []).map((r) => ({ text: r.text, competencyId: r.competencyId })), role: a.role ?? '', max: 1 })[0]!;
+    const csCard = csExperience(cs, a.exps);
+    return [
+      withCard('design', 5, t.design, t.designFree, card),
+      { key: 'role', minutes: 4, question: req ? fill(t.role, { req: req.text.slice(0, 60) }) : t.roleFree, ...(req ? { requirementId: req.id } : {}) },
+      { key: 'cs', minutes: 4, question: csQuestionText(cs, csCard, a.locale), ...(csCard ? { experienceId: csCard.id } : {}) },
+      { key: 'reverse', minutes: 2, question: t.reverse },
+    ];
+  }
+  if (a.style === 'personality') {
+    // 인성: 협업·갈등·실패·원칙을 내 경험으로
+    const teamy = (e: Experience) => Number(e.competencyIds.some((c) => c === 'communication' || c === 'interpersonal' || c === 'organization' || c === 'git'));
+    const team = [...a.exps].sort((x, y) => teamy(y) - teamy(x) || cardDepth(y).score - cardDepth(x).score)[0];
+    return [
+      { key: 'life', minutes: 3, question: t.life },
+      withCard('conflict', 4, t.conflict, t.conflictFree, team),
+      { key: 'failure', minutes: 4, question: t.failure },
+      { key: 'value', minutes: 2, question: t.value },
+      { key: 'reverse', minutes: 2, question: t.reverse },
+    ];
+  }
+  if (a.style === 'executive') {
+    // 임원(압박): 동기를 흔들고, 숫자의 근거와 가정을 끝까지 따진다
+    const numbered = ranked.find((e) => /\d/u.test(e.star?.r ?? '')) ?? card;
+    return [
+      { key: 'motive', minutes: 3, question: a.company ? fill(t.motive, { company: a.company }) : t.motiveFree },
+      withCard('pressure', 5, t.pressure, t.pressureFree, numbered),
+      { key: 'assume', minutes: 4, question: t.assume },
+      { key: 'future', minutes: 3, question: t.future },
+    ];
+  }
   return [
     { key: 'life', minutes: 4, question: t.life },
     { key: 'hardest', minutes: 8, question: card ? fill(t.start, { title: card.title }) : t.hardest, ...(card ? { experienceId: card.id } : {}) },

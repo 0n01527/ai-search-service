@@ -124,8 +124,8 @@ const ESSAY = {
   },
 };
 /** AI가 쓴 자소서에 흔한 상투 표현 (2025년 자소서 64%가 생성형 AI로 쓴 것으로 추정되며, 기업은 이를 걸러 낸다) */
-const CLICHES_KO = ['끊임없이', '시너지', '열정', '최선을 다하', '귀사', '인재가 되겠', '다양한 경험을 통해', '소통의 중요성', '성장할 수 있었', '배울 수 있었', '밑거름', '역량을 키울 수', '한 걸음 더'];
-const CLICHES_EN = ['passionate', 'synergy', 'fast-paced', 'team player', 'go-getter', 'think outside the box', 'proven track record', 'leverage my skills'];
+export const CLICHES_KO = ['끊임없이', '시너지', '열정', '최선을 다하', '귀사', '인재가 되겠', '다양한 경험을 통해', '소통의 중요성', '성장할 수 있었', '배울 수 있었', '밑거름', '역량을 키울 수', '한 걸음 더'];
+export const CLICHES_EN = ['passionate', 'synergy', 'fast-paced', 'team player', 'go-getter', 'think outside the box', 'proven track record', 'leverage my skills'];
 /** 자소서 문항 점검 (JR-09): 글자 수(공백 포함, 채용 사이트 기준)와 STAR·직무 연결. 글을 대신 쓰지 않는다 */
 export function reviewEssayRules(text: string, o: { locale: Locale; limit: number; question?: string }): string[] {
   const L = ESSAY[o.locale === 'en' ? 'en' : 'ko'];

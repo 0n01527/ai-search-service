@@ -46,7 +46,8 @@ describe('공고 → 갭 분석', () => {
   it('공고 목록에 회사·직무·마감·준비도가 보이고, 열면 요구 항목마다 판정과 원문 근거가 있다', async () => {
     const { api } = await seeded();
     render(<App container={tc(api)} memory={['/postings']} locale="ko" />);
-    const link = await screen.findByRole('link', { name: /호서테크/u });
+    // 요약 칸에도 같은 공고 링크가 있어서, 탑승권 카드를 고른다
+    const link = (await screen.findAllByRole('link', { name: /호서테크/u })).find((l) => l.classList.contains('ticket'))!;
     // 읽어 주는 D-day 칩 + 장식인 탑승권 조각(화면 읽기에서 숨김)
     expect(within(link).getAllByText(/D-\d+/u)).toHaveLength(2);
     expect(link.querySelector('.stub')).toHaveAttribute("aria-hidden", "true");
@@ -93,7 +94,7 @@ describe('공고 붙여넣기 · 용도', () => {
     await userEvent.click(within(box).getByRole('textbox'));
     await userEvent.paste(POSTING);
     await userEvent.click(within(box).getByRole('button', { name: '저장' }));
-    expect(await screen.findByRole('link', { name: /호서테크/u }, { timeout: 4000 })).toBeInTheDocument();
+    expect((await screen.findAllByRole('link', { name: /호서테크/u }, { timeout: 4000 })).length).toBeGreaterThan(0);
   });
   it('자료 화면에서 용도를 바꿀 수 있다', async () => {
     const { api } = await seeded();

@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { lintEssay } from '@dmi/core';
+import type { EssayIssueKind } from '@dmi/core';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link, useSearchParams } from 'react-router';
@@ -39,6 +41,7 @@ export function EssayPage() {
   });
   const n = [...d.text].length;
   const r = run.data;
+  const [blind, setBlind] = useState(params.get('blind') === '1');
   return (
     <div className="page career">
       <header className="career-head">
@@ -75,6 +78,7 @@ export function EssayPage() {
           </div>
         </form>
         <aside className="map-side">
+          <SentencePanel text={d.text} question={d.question} limit={limit} blind={blind} setBlind={setBlind} />
           <div className="map-panel">
             <h3><FormattedMessage id="career.essay.cards" /></h3>
             {!r && <p className="muted"><FormattedMessage id="career.essay.cardsHint" /></p>}
@@ -100,5 +104,50 @@ export function EssayPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+const ISSUE_ORDER: EssayIssueKind[] = ['blind', 'tone', 'long', 'vague', 'cliche', 'repeat', 'self'];
+/**
+ * 문장 점검 (2026-12, 프리터뷰 참고): 쓰는 동안 바로, 브라우저에서만 계산 (AI 0번).
+ * 글자 수(공백 포함·제외·바이트), 문항 유형, 고칠 문장. 블라인드 채용은 공공기관·공기업에 낼 때 켠다
+ */
+function SentencePanel({ text, question, limit, blind, setBlind }: { text: string; question: string; limit: number; blind: boolean; setBlind: (b: boolean) => void }) {
+  const intl = useIntl();
+  const t = useDeferredValue(text);
+  const q = useDeferredValue(question);
+  const r = useMemo(() => lintEssay(t, { locale: intl.locale === 'en' ? 'en' : 'ko', question: q, blind }), [t, q, blind, intl.locale]);
+  const pct = Math.min(100, Math.round((r.counts.withSpace / Math.max(1, limit)) * 100));
+  const issues = [...r.issues].sort((a, b) => ISSUE_ORDER.indexOf(a.kind) - ISSUE_ORDER.indexOf(b.kind));
+  return (
+    <section className="map-panel sent-panel" aria-labelledby="sp-h">
+      <div className="sp-head"><h3 id="sp-h"><FormattedMessage id="career.essay.lint.title" /></h3><small className="muted"><FormattedMessage id="career.essay.lint.local" /></small></div>
+      <p className="sp-count"><b className={r.counts.withSpace > limit ? 'over' : ''}>{r.counts.withSpace}</b> <span>/ {limit}<FormattedMessage id="career.essay.lint.chars" /></span></p>
+      <div className="sp-bar" aria-hidden><i style={{ width: `${pct}%` }} className={r.counts.withSpace > limit ? 'over' : ''} /></div>
+      <dl className="sp-grid">
+        <div><dt><FormattedMessage id="career.essay.lint.withSpace" /></dt><dd>{r.counts.withSpace}</dd></div>
+        <div><dt><FormattedMessage id="career.essay.lint.noSpace" /></dt><dd>{r.counts.noSpace}</dd></div>
+        <div><dt><FormattedMessage id="career.essay.lint.bytesKs" /></dt><dd>{r.counts.bytesKs}</dd></div>
+        <div><dt><FormattedMessage id="career.essay.lint.bytesUtf8" /></dt><dd>{r.counts.bytesUtf8}</dd></div>
+      </dl>
+      <p className="sp-type"><span><FormattedMessage id="career.essay.lint.type" /></span><b><FormattedMessage id={`career.essay.qtype.${r.type}`} /></b></p>
+      <label className="check sp-blindtoggle"><input type="checkbox" checked={blind} onChange={(e) => setBlind(e.target.checked)} /> <FormattedMessage id="career.essay.lint.blind" /></label>
+      {[...text].length < 30
+        ? <p className="muted small"><FormattedMessage id="career.essay.lint.wait" /></p>
+        : !issues.length
+          ? <p className="sp-ok"><FormattedMessage id="career.essay.lint.clean" /></p>
+          : (
+            <ul className="sp-issues" aria-live="polite">
+              {issues.map((i, k) => (
+                <li key={`${i.kind}-${k}`} className={`sp-${i.kind}`}>
+                  <b><FormattedMessage id={`career.essay.lint.k.${i.kind}`} values={{ n: i.detail ?? '' }} /></b>
+                  {i.kind === 'blind' && i.detail && <span className="chip"><FormattedMessage id={`career.essay.lint.blindKind.${i.detail}`} /></span>}
+                  <q>{i.quote}</q>
+                  <small><FormattedMessage id={`career.essay.lint.tip.${i.kind}`} /></small>
+                </li>
+              ))}
+            </ul>
+          )}
+    </section>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link, useSearchParams } from 'react-router';
-import type { DetailKeyDto, DrillDto, PracticeSegmentDto } from '@dmi/api-contract';
+import type { DetailKeyDto, DrillDto, PracticeSegmentDto, PracticeStyleDto } from '@dmi/api-contract';
 import { DETAIL_KEYS } from '@dmi/core';
 import { useContainer } from '../../providers';
 import { useToast } from '../../ui/Toast';
@@ -157,13 +157,16 @@ function Drill() {
   );
 }
 
+const STYLES: PracticeStyleDto[] = ['standard', 'tech', 'personality', 'executive'];
+
 function Mock() {
   const { api } = useContainer();
   const intl = useIntl();
   const [params, setParams] = useSearchParams();
   const posting = params.get('posting') ?? '';
+  const style = STYLES.find((s) => s === params.get('style')) ?? 'standard';
   const postings = useQuery({ queryKey: careerKey('postings'), queryFn: () => api.career.postings() });
-  const plan = useQuery({ queryKey: careerKey('practice', posting), queryFn: () => api.career.practice(posting || undefined) });
+  const plan = useQuery({ queryKey: careerKey('practice', `${posting}|${style}`), queryFn: () => api.career.practice(posting || undefined, style) });
   const [at, setAt] = useState(-1);
   const [used, setUsed] = useState<number[]>([]);
   const [tick, setTick] = useState(0);
@@ -190,11 +193,25 @@ function Mock() {
           </select>
         </div>
         {at < 0 && (
+          <fieldset className="mock-styles">
+            <legend><FormattedMessage id="career.practice.styleLabel" /></legend>
+            <div className="mock-style-grid">
+              {STYLES.map((s) => (
+                <label key={s} className={`mock-style${style === s ? ' on' : ''}`}>
+                  <input type="radio" name="mock-style" className="sr" checked={style === s} onChange={() => { const p = new URLSearchParams(params); if (s === 'standard') p.delete('style'); else p.set('style', s); setParams(p); }} />
+                  <b><FormattedMessage id={`career.practice.style.${s}`} /></b>
+                  <span><FormattedMessage id={`career.practice.styleHint.${s}`} /></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {at < 0 && (
           <div className="mock-intro">
             <ol className="mock-plan">
               {segs.map((s) => <li key={s.key}><b><FormattedMessage id={`career.practice.seg.${s.key}`} /></b> <span className="muted"><FormattedMessage id="career.practice.min" values={{ n: s.minutes }} /></span><p>{s.question}</p></li>)}
             </ol>
-            <button className="btn primary" disabled={!segs.length} onClick={start}><FormattedMessage id="career.practice.startMock" /></button>
+            <button className="btn primary" disabled={!segs.length} onClick={start}><FormattedMessage id="career.practice.startMock" values={{ n: total / 60 }} /></button>
           </div>
         )}
         {seg && (
@@ -232,7 +249,7 @@ function Mock() {
         <div className="map-panel">
           <h3><FormattedMessage id="career.practice.clockTitle" /></h3>
           <p className="big-clock">{mmss(Math.max(0, total - spent))}</p>
-          <p className="muted"><FormattedMessage id="career.practice.clockNote" /></p>
+          <p className="muted"><FormattedMessage id="career.practice.clockNote" values={{ n: total / 60, parts: segs.map((x) => `${intl.formatMessage({ id: `career.practice.seg.${x.key}` })} ${x.minutes}`).join(' · ') }} /></p>
         </div>
         <div className="map-panel">
           <h3><FormattedMessage id="career.practice.tipsTitle" /></h3>

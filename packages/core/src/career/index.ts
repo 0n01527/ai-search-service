@@ -8,6 +8,7 @@ export * from './interview';
 export * from './cs';
 export * from './coding';
 export * from './github';
+export * from './essayLint';
 export * from './board';
 export * from './prompts';
 export * from './ports';
