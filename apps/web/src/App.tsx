@@ -26,6 +26,7 @@ import { BoardPage } from './features/career/BoardPage';
 import { MapPage } from './features/career/MapPage';
 import { EssayPage } from './features/career/EssayPage';
 import { PracticePage } from './features/career/PracticePage';
+import { PrepPage } from './features/prep/PrepPage';
 import { useMe } from './features/auth/session';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -61,6 +62,7 @@ export const routes: RouteObject[] = [
       { path: 'map', element: <MapPage /> },
       { path: 'essay', element: <EssayPage /> },
       { path: 'practice', element: <PracticePage /> },
+      { path: 'prep', element: <PrepPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'share', element: <SharedPage /> },
       { path: '*', element: <NotFoundPage /> },

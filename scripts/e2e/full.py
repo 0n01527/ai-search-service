@@ -159,6 +159,21 @@ with sync_playwright() as p:
                 assert '0.4' in pg.locator('.question textarea').first.input_value(), '다시 만들었더니 쓴 답이 사라졌다'
                 assert pg.locator('.question').count() >= n_before - 1, '다시 만든 질문 수가 너무 적다'
                 report[f'refresh-{tag}'] = pg.locator('.question').count()
+                # 면접 준비에 CS 기본기 질문이 들어 있다
+                assert pg.locator('.kind-cs').count() >= 1, 'CS 기본기 질문이 없다'
+                # 기술 준비: CS 답 점검, 코딩 테스트 기록 (GitHub은 바깥 인터넷이 필요해 시연판·단위 테스트에서 본다)
+                nav(pg, '/prep')
+                pg.wait_for_selector('.cs-list', timeout=15000)
+                pg.locator('.cs-q').first.click()
+                pg.locator('.cs-body textarea').fill('프로세스는 메모리를 따로 쓰고 스레드는 힙을 공유합니다. 제가 채팅 서버 과제에서 스레드로 접속을 나눠 문맥 전환 비용을 줄였습니다.')
+                pg.locator('.cs-body .btn').click()
+                pg.wait_for_selector('.cs-body .feedback li', timeout=5000)
+                pg.locator('.seg-tabs [role=tab]').nth(1).click()
+                pg.wait_for_selector('.coding-form', timeout=10000)
+                pg.fill('#co-title', 'BOJ 1260')
+                pg.locator('.coding-form button.primary').click()
+                pg.wait_for_selector('.coding-logs li', timeout=5000)
+                assert pg.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), '기술 준비 화면이 옆으로 넘친다'
                 nav(pg, '/board')
                 pg.wait_for_selector('.board-card', timeout=15000)
                 pg.locator('.board-card button').nth(1).click()

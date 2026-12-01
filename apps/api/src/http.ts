@@ -16,6 +16,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   INVITE_EXPIRED: 410,
   FILE_TOO_LARGE: 413,
   RATE_LIMITED: 429,
+  github_off: 503, github_not_found: 404, github_rate: 429, github_failed: 502,
 };
 
 export function fail(c: Context, e: AppError) {

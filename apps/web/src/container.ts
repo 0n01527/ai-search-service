@@ -2,6 +2,7 @@
 import type { ApiClient } from './api/client';
 import { httpApiClient } from './api/http';
 import { mockApiClient } from './api/mock';
+import { sampleGithub } from './api/sample-github';
 import { ExtractorRegistry } from './features/ingest/extract';
 import type { Extractors } from './features/ingest/extract';
 import type { Ocr } from '@dmi/extractors';
@@ -17,7 +18,7 @@ export function mockCareerDeps(owner = 'u_owner', now: () => number = () => Date
   let n = 0;
   const settings = memorySettings();
   void settings.set(`ai_mode:${owner}`, 'workers-ai');
-  return { career: memoryCareer(), items: memoryItems(), chunks: memoryChunks(), jobs: memoryJobs(), embedder: hashEmbedder(256), clock: { now }, ids: { next: () => `m${++n}` }, settings, usage: memoryUsage() };
+  return { career: memoryCareer(), items: memoryItems(), chunks: memoryChunks(), jobs: memoryJobs(), embedder: hashEmbedder(256), clock: { now }, ids: { next: () => `m${++n}` }, settings, usage: memoryUsage(), github: sampleGithub(now) };
 }
 
 export interface Container {

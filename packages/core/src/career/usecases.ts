@@ -15,7 +15,12 @@ import { ALL_SEEDS, JOB_SEEDS, tagCompetencies } from './competencies';
 import { experienceText, extractExperienceRules } from './experience';
 import { competencyOfText, enforceEvidence, gapFingerprint, judgeRules, nextStepsRules, pickCandidates, readiness } from './gap';
 import type { Readiness } from './gap';
-import { interviewQuestionsRules, reviewAnswerRules, reviewEssayRules } from './interview';
+import { csQuestionsRules, interviewQuestionsRules, reviewAnswerRules, reviewEssayRules } from './interview';
+import { csTopic, reviewCsAnswer } from './cs';
+import { analyzeRepo, repoToExperience, repoVsPosting } from './github';
+import type { RepoAnalysis } from './github';
+import { GithubError } from '../ports/io';
+import type { GithubReader, GithubRepoDetail, GithubRepoInfo } from '../ports/io';
 import { dDay, moveStage } from './board';
 import { guessPurpose, parsePostingRules } from './posting';
 import { buildExperiencePrompt, buildGapPrompt, buildInterviewPrompt, buildPostingPrompt, labels, parseExperienceOutput, parseGapOutput, parseInterviewOutput, parsePostingOutput } from './prompts';
@@ -32,6 +37,8 @@ export interface CareerDeps {
   ids: IdGenerator;
   settings: SettingsStore;
   usage: UsageLedger;
+  /** GitHub 공개 저장소 읽기 (없으면 포트폴리오 분석을 끈다) */
+  github?: GithubReader;
 }
 
 const today = (d: Pick<CareerDeps, 'clock'>) => utcDay(d.clock.now());
@@ -243,7 +250,12 @@ export async function completeCareerTask(d: CareerDeps, job: Job, text: string, 
     const old = await d.career.listQuestions(u, postingId);
     if (old.some((q) => q.answer.trim())) return 'answered'; // 이미 답을 쓰기 시작했으면 질문을 바꾸지 않는다
     const now = d.clock.now();
-    await d.career.replaceQuestions(u, postingId, qs.map((q, i): InterviewQuestion => ({ id: `${postingId}:q${i}:${now}`, userId: u, postingId, ord: i, text: unlabel(q.text), kind: q.kind, source: { requirementId: (q.req && reqOf(q.req)?.id) || undefined, experienceId: (q.exp && expOf(q.exp)) || undefined }, answer: '', feedback: [], by: 'claude', updatedAt: now })));
+    const list = qs.map((q, i): InterviewQuestion => ({ id: `${postingId}:q${i}:${now}`, userId: u, postingId, ord: i, text: unlabel(q.text), kind: q.kind, source: { requirementId: (q.req && reqOf(q.req)?.id) || undefined, experienceId: (q.exp && expOf(q.exp)) || undefined }, answer: '', feedback: [], by: 'claude', updatedAt: now }));
+    // CS 기본기 질문은 규칙 문제 은행에서 (Claude가 다듬은 뒤에도 남는다). 태도 질문 앞에 둔다
+    const cs = csQuestionsRules({ reqs: ctx.reqs, exps: new Map(ctx.exps.map((e) => [e.id, e])), role: ctx.posting.role, locale: list.some((q) => /[가-힣]/u.test(q.text)) ? 'ko' : 'en' }).map((q, i): InterviewQuestion => ({ id: `${postingId}:cs${i}:${now}`, userId: u, postingId, ord: 0, ...q, answer: '', feedback: [], by: 'rules', updatedAt: now }));
+    const at = list.findIndex((q) => q.kind === 'attitude');
+    const merged = at < 0 ? [...list, ...cs] : [...list.slice(0, at), ...cs, ...list.slice(at)];
+    await d.career.replaceQuestions(u, postingId, merged.map((q, i) => ({ ...q, ord: i })));
     return true;
   }
   return 'missing';
@@ -409,7 +421,7 @@ export async function refreshInterview(d: CareerDeps, user: User, postingId: Ite
   const now = d.clock.now();
   // 같은 질문 = 글이 같거나, 같은 종류로 같은 요구 항목·경험 카드를 묻는 것. 답은 그대로 두고 글만 새 판으로 바꾼다 (예전 조사 오류 등)
   const same = (k: InterviewQuestion, q: Omit<InterviewQuestion, 'id' | 'ord'>) =>
-    k.text === q.text || (k.kind === q.kind && !!k.source.requirementId && k.source.requirementId === q.source.requirementId && k.source.experienceId === q.source.experienceId);
+    k.text === q.text || (k.kind === 'cs' && q.kind === 'cs' && !!k.source.csTopic && k.source.csTopic === q.source.csTopic) || (k.kind === q.kind && !!k.source.requirementId && k.source.requirementId === q.source.requirementId && k.source.experienceId === q.source.experienceId);
   const fresh = rules.value.filter((q) => !kept.some((k) => same(k, q)));
   const qs: InterviewQuestion[] = [
     ...kept.map((k, i) => ({ ...k, text: (k.by === 'rules' && rules.value.find((q) => same(k, q))?.text) || k.text, ord: i })),
@@ -430,7 +442,9 @@ export async function answerQuestion(d: CareerDeps, user: User, postingId: ItemI
   const q = qs.find((x) => x.id === questionId);
   if (!q) return err('not_found');
   const req = q.source.requirementId ? (await d.career.listRequirements(user.id, postingId)).find((r) => r.id === q.source.requirementId) : undefined;
-  const next: InterviewQuestion = { ...q, answer: answer.slice(0, 3000), feedback: answer.trim() ? reviewAnswerRules(answer, { locale: user.locale, requirement: req?.text }) : [], updatedAt: d.clock.now() };
+  const topic = q.kind === 'cs' ? csTopic(q.source.csTopic) : undefined;
+  const feedback = !answer.trim() ? [] : topic ? reviewCsAnswer(answer, topic, user.locale) : reviewAnswerRules(answer, { locale: user.locale, requirement: req?.text });
+  const next: InterviewQuestion = { ...q, answer: answer.slice(0, 3000), feedback, updatedAt: d.clock.now() };
   await d.career.saveQuestion(next);
   return ok(next);
 }
@@ -552,3 +566,34 @@ export async function suggestForEssay(d: CareerDeps, user: User, a: { question: 
 
 export { JOB_SEEDS };
 export type { JobId };
+
+// ---------- GitHub 포트폴리오 ----------
+const GH_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98})$/u;
+async function gh<T>(d: CareerDeps, f: (g: GithubReader) => Promise<T>): Promise<Result<T>> {
+  if (!d.github) return err('github_off');
+  try { return ok(await f(d.github)); } catch (e) { return err(e instanceof GithubError ? e.code : 'github_failed'); }
+}
+export async function githubRepos(d: CareerDeps, login: string): Promise<Result<GithubRepoInfo[]>> {
+  if (!GH_NAME.test(login)) return err('VALIDATION', { field: 'login' });
+  const r = await gh(d, (g) => g.repos(login));
+  return r.ok ? ok([...r.value].sort((a, b) => Number(a.fork) - Number(b.fork) || Date.parse(b.pushedAt) - Date.parse(a.pushedAt))) : r;
+}
+export interface RepoReport { repo: Omit<GithubRepoDetail, 'readme' | 'commits' | 'files'> & { readmeLength: number; commitCount: number }; analysis: RepoAnalysis; posting: { id: string; title: string; shown: string[]; hidden: string[] } | null; draft: ReturnType<typeof repoToExperience> }
+export async function githubRepoReport(d: CareerDeps, user: User, owner: string, name: string, postingId?: ItemId): Promise<Result<RepoReport>> {
+  if (!GH_NAME.test(owner) || !GH_NAME.test(name)) return err('VALIDATION', { field: 'repo' });
+  const r = await gh(d, (g) => g.repo(owner, name));
+  if (!r.ok) return r;
+  const detail = r.value;
+  const analysis = analyzeRepo(detail, d.clock.now());
+  let posting: RepoReport['posting'] = null;
+  if (postingId) {
+    const p = await d.career.getPosting(user.id, postingId);
+    if (p) {
+      const cmp = repoVsPosting(analysis, await d.career.listRequirements(user.id, postingId));
+      posting = { id: postingId, title: [p.company, p.role].filter(Boolean).join(' · '), shown: cmp.shown.map((x) => x.text), hidden: cmp.hidden.map((x) => x.text) };
+    }
+  }
+  const { readme, commits, files, ...rest } = detail;
+  void files;
+  return ok({ repo: { ...rest, readmeLength: readme.length, commitCount: commits.length }, analysis, posting, draft: repoToExperience(detail, analysis, user.locale) });
+}

@@ -15,6 +15,7 @@ export interface ServerConfig {
   pbkdf2Iterations: number;
   jobIntervalMs: number;
   videoFetch: boolean;
+  githubFetch: boolean;
   https: boolean;
 }
 
@@ -42,6 +43,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     pbkdf2Iterations: Number(env.PBKDF2_ITERATIONS ?? 100_000),
     jobIntervalMs: Number(env.DMI_JOB_INTERVAL_MS ?? 5_000),
     videoFetch: env.VIDEO_FETCH !== 'off',
+    githubFetch: env.GITHUB_FETCH !== 'off',
     https: env.DMI_HTTPS === '1',
   };
 }

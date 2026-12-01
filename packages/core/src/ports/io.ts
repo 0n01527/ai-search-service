@@ -37,3 +37,33 @@ export interface RunnerPresence {
   heartbeat(runnerId: string, at: number): Promise<void>;
   isOnline(now: number): Promise<boolean>;
 }
+/** GitHub 공개 저장소 읽기 (2026-12 포트폴리오 분석). 공개 API만, 로그인·토큰 없이 */
+export interface GithubRepoInfo {
+  name: string;
+  fullName: string;
+  description: string;
+  language: string | null;
+  stars: number;
+  fork: boolean;
+  pushedAt: string;
+  htmlUrl: string;
+  topics: string[];
+  homepage: string | null;
+}
+export interface GithubRepoDetail extends GithubRepoInfo {
+  readme: string;
+  /** 언어별 바이트 수 */
+  languages: Record<string, number>;
+  /** 최근 커밋 (최대 50개) */
+  commits: { message: string; date: string }[];
+  /** 맨 위 폴더의 파일·폴더 이름과 .github/workflows 안의 이름 ('.github/workflows/x.yml') */
+  files: string[];
+}
+export interface GithubReader {
+  repos(login: string): Promise<GithubRepoInfo[]>;
+  repo(owner: string, name: string): Promise<GithubRepoDetail>;
+}
+/** GitHub 응답 오류: 없음, 요청 한도(비로그인 시간당 60회), 그 밖 */
+export class GithubError extends Error {
+  constructor(readonly code: 'github_not_found' | 'github_rate' | 'github_failed') { super(code); }
+}

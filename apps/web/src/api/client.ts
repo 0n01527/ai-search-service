@@ -1,4 +1,4 @@
-import type { DrillBody, DrillDto, PracticeNoteBody, PracticeNoteDto, PracticeSegmentDto, RecommendDto, TodayActionDto, EssayBody, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceBody, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, PurposeDto, QuestionDto, RequirementDto, StageDto, TrendDto, VerdictDto } from '@dmi/api-contract';
+import type { GithubRepoDto, RepoReportDto, DrillBody, DrillDto, PracticeNoteBody, PracticeNoteDto, PracticeSegmentDto, RecommendDto, TodayActionDto, EssayBody, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceBody, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, PurposeDto, QuestionDto, RequirementDto, StageDto, TrendDto, VerdictDto } from '@dmi/api-contract';
 import type { CommentDto, InboxItemDto, InboxSendBody, AnswerBody, AnswerDto, AnswerJobDto, GuestItemDto, GuestSearchHitDto, CreateShareBody, OpenShareDto, ShareDto, PutLayoutBody, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, RestoreMetaDto, CategoryDto, ChunkInputDto, SearchResponse, InviteDto, ItemDto, ItemMetaDto, MemberDto, PatchMeBody, PublicUserDto, SignupBody } from '@dmi/api-contract';
 
 /** 화면이 바깥 세계를 부르는 포트 (10장). HTTP 구현과 가짜 구현이 있다 */
@@ -99,6 +99,9 @@ export interface CareerApi {
   interview(postingId: string): Promise<InterviewDto>;
   /** 질문 다시 만들기 (답을 쓴 질문은 남긴다) */
   refreshInterview(postingId: string): Promise<InterviewDto>;
+  /** GitHub 공개 저장소 목록·점검 (포트폴리오) */
+  githubRepos(login: string): Promise<GithubRepoDto[]>;
+  githubReport(owner: string, name: string, postingId?: string): Promise<RepoReportDto>;
   answer(questionId: string, answer: string): Promise<QuestionDto>;
   move(postingId: string, stage: StageDto, memo?: string): Promise<ApplicationDto>;
   experiences(): Promise<ExperienceDto[]>;

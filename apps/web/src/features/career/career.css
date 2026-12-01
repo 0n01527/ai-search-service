@@ -282,3 +282,4 @@
 .practice-notes .pn-del:hover{color:var(--pen,#C42A22)}
 .practice-notes .pn-del:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
 .interview-actions{flex-wrap:wrap}
+.kind-cs{background:var(--but-soft,#FFF1C2);color:var(--ink)}

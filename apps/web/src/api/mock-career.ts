@@ -4,7 +4,7 @@
  */
 import {
   knownValue, analyzeGap, answerQuestion, asChunkId, asItemId, careerMap, createExperience, ensureCompetencies, listPostingCards, moveApplication,
-  drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, mergeCompetencies, patchExperience, practiceFor, recommendForPosting, todayActions, prepareInterview, refreshInterview, registerCareerDoc, roleTrends, runCareerJob, setMatch, setPurpose, suggestForEssay,
+  drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, mergeCompetencies, patchExperience, practiceFor, recommendForPosting, todayActions, prepareInterview, refreshInterview, githubRepos, githubRepoReport, registerCareerDoc, roleTrends, runCareerJob, setMatch, setPurpose, suggestForEssay,
 } from '@dmi/core';
 import type { AppError, Application, CareerDeps, CareerDoc, Competency, Experience, InterviewQuestion, Item, Match, Posting, Purpose, Requirement, Result, User } from '@dmi/core';
 import type { ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, MatchDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
@@ -104,6 +104,8 @@ export function mockCareer(d: CareerDeps, user: () => User): MockCareer {
       const r = unwrap(await prepareInterview(d, user(), asItemId(id)));
       return { questions: r.questions.sort((a, b) => a.ord - b.ord).map(qDto), refining: r.refining };
     },
+    async githubRepos(login) { return unwrap(await githubRepos(d, login)); },
+    async githubReport(owner, name, postingId) { return unwrap(await githubRepoReport(d, user(), owner, name, postingId ? asItemId(postingId) : undefined)); },
     async refreshInterview(id) {
       await postingOf(id);
       const r = unwrap(await refreshInterview(d, user(), asItemId(id)));

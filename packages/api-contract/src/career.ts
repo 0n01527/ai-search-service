@@ -52,7 +52,7 @@ export interface ExperienceDto {
   id: string; itemId: string | null; itemTitle: string | null; ord: number; title: string; period: string; role: string;
   star: { s: string; t: string; a: string; r: string }; skills: string[]; competencyIds: string[]; evidence: string[]; edited: string[]; updatedAt: number;
 }
-export interface QuestionDto { id: string; postingId: string; ord: number; text: string; kind: 'job' | 'experience' | 'attitude'; source: { requirementId?: string; experienceId?: string }; answer: string; feedback: string[]; by: DecidedByDto; updatedAt: number }
+export interface QuestionDto { id: string; postingId: string; ord: number; text: string; kind: 'job' | 'experience' | 'attitude' | 'cs'; source: { requirementId?: string; experienceId?: string; csTopic?: string }; answer: string; feedback: string[]; by: DecidedByDto; updatedAt: number }
 export interface InterviewDto { questions: QuestionDto[]; refining: boolean }
 export interface MapNodeDto { competency: CompetencyDto; experiences: { id: string; title: string }[]; required: 'must' | 'pref' | null; demand: number }
 export interface EssayDto { suggestions: { experience: { id: string; title: string; star: { s: string; t: string; a: string; r: string } }; score: number; competencyIds: string[]; forPosting: boolean }[]; feedback: string[] }
@@ -67,3 +67,13 @@ export interface DetailProfileDto { checks: Record<DetailKeyDto, boolean>; score
 export interface DrillDto { next: string | null; start: string; level: number; profile: DetailProfileDto; gained: number; stuck: number; missing: DetailKeyDto[]; experienceId: string | null; cardMissing: DetailKeyDto[] }
 export interface PracticeSegmentDto { key: 'life' | 'hardest' | 'role' | 'reverse'; minutes: number; question: string; experienceId?: string; requirementId?: string }
 export interface TrendDto { competencyId: string; name: string; count: number; postings: number }
+
+/** GitHub 포트폴리오 (2026-12) */
+export interface GithubRepoDto { name: string; fullName: string; description: string; language: string | null; stars: number; fork: boolean; pushedAt: string; htmlUrl: string; topics: string[]; homepage: string | null }
+export type RepoCheckIdDto = 'readme' | 'run' | 'stack' | 'visual' | 'story' | 'tests' | 'ci' | 'commits' | 'messages' | 'recent' | 'description' | 'own';
+export interface RepoReportDto {
+  repo: GithubRepoDto & { languages: Record<string, number>; readmeLength: number; commitCount: number };
+  analysis: { checks: { id: RepoCheckIdDto; ok: boolean; detail?: string }[]; score: number; competencies: string[]; skills: string[]; languages: { name: string; pct: number }[] };
+  posting: { id: string; title: string; shown: string[]; hidden: string[] } | null;
+  draft: { title: string; period: string; role: string; star: { s: string; t: string; a: string; r: string }; skills: string[]; competencyIds: string[] };
+}

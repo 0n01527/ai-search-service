@@ -4,6 +4,7 @@
 import type { Locale } from '../domain/types';
 import type { Experience, InterviewQuestion, Requirement, Verdict } from './types';
 import { fillKo } from '../domain/util';
+import { csExperience, csQuestionText, pickCsTopics } from './cs';
 
 type Q = Pick<InterviewQuestion, 'text' | 'kind' | 'source'>;
 const T = {
@@ -52,10 +53,20 @@ export function interviewQuestionsRules(a: { reqs: Requirement[]; verdicts: Map<
   out.push({ text: L.aiUse, kind: 'job', source: {} });
   const aiExp = [...a.exps.values()].find((e) => (e.competencyIds ?? []).includes('ai_tools'));
   out.push(aiExp ? { text: fill(L.aiExp, { exp: aiExp.title }), kind: 'experience', source: { experienceId: aiExp.id } } : { text: L.aiBasic, kind: 'job', source: {} });
+  out.push(...csQuestionsRules(a));
   out.push({ text: fill(L.motive, { company: a.company || L.company, role: a.role || L.role }), kind: 'attitude', source: {} });
   out.push({ text: L.conflict, kind: 'attitude', source: {} });
   out.push({ text: L.failure, kind: 'attitude', source: {} });
-  return out.slice(0, 10);
+  return out.slice(0, 12);
+}
+
+/** CS 기본기 질문 2개: 공고의 기술 요구(없으면 직무)에서 주제를 고르고 내 경험 카드와 잇는다. Claude가 다듬은 뒤에도 붙인다 */
+export function csQuestionsRules(a: { reqs: Pick<Requirement, 'text' | 'competencyId'>[]; exps: Map<string, Experience>; role: string; locale: Locale }): Q[] {
+  const exps = [...a.exps.values()];
+  return pickCsTopics({ reqs: a.reqs, role: a.role }).map((t) => {
+    const e = csExperience(t, exps);
+    return { text: csQuestionText(t, e, a.locale), kind: 'cs' as const, source: { csTopic: t.id, ...(e ? { experienceId: e.id } : {}) } };
+  });
 }
 
 const FB = {

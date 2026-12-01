@@ -94,6 +94,7 @@ body .kind-pref{background:var(--sheet);color:var(--ink);border-style:dashed}
 body .kind-job{background:var(--lil)}
 body .kind-experience{background:var(--sky)}
 body .kind-attitude{background:var(--pink)}
+body .kind-cs{background:var(--but)}
 body .by{border-radius:8px;border-width:1.5px;font-weight:750}
 body .by-claude{background:var(--lil);border-color:var(--frame);color:var(--on-fill)}
 body .by-me{background:var(--ink);color:var(--paper);border-color:var(--frame)}

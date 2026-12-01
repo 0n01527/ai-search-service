@@ -1,7 +1,7 @@
 /** 취업 준비 API (설계서 8장): 공고 · 경험 카드 · 갭 분석 · 면접 · 지원 현황 · 역량 지도 */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { knownValue, analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, refreshInterview, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
+import { knownValue, analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, refreshInterview, githubRepos, githubRepoReport, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
 import type { Application, CareerDoc, Experience, GapView, InterviewQuestion, Item, ItemId, Match, Posting, Requirement, User } from '@dmi/core';
 import { drillBody, practiceNoteBody, answerQuestionBody, applicationBody, createExperienceBody, essayBody, experienceBody, matchBody, mergeBody, patchPostingBody, patchRequirementBody, purposeBody } from '@dmi/api-contract';
 import type { ApplicationDto, CareerDocDto, ExperienceDto, GapDto, MatchDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
@@ -241,6 +241,16 @@ export const careerRoutes = new Hono<AppEnv>()
     if (!b.ok) return b.res;
     const r = await suggestForEssay(deps(c), me(c), { ...b.data, postingId: b.data.postingId ? asItemId(b.data.postingId) : undefined });
     return c.json(r);
+  })
+  // GitHub 포트폴리오: 공개 저장소 목록과 한 저장소 점검 (서버가 api.github.com만 부른다)
+  .get('/career/github/users/:login', async (c) => {
+    const r = await githubRepos(deps(c), c.req.param('login'));
+    return r.ok ? c.json({ repos: r.value }) : fail(c, r.error);
+  })
+  .get('/career/github/repos/:owner/:name', async (c) => {
+    const posting = c.req.query('posting');
+    const r = await githubRepoReport(deps(c), me(c), c.req.param('owner'), c.req.param('name'), posting ? asItemId(posting) : undefined);
+    return r.ok ? c.json(r.value) : fail(c, r.error);
   })
   .get('/career/map', async (c) => {
     const q = c.req.query('posting');

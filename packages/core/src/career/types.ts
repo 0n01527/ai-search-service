@@ -108,8 +108,9 @@ export interface InterviewQuestion {
   postingId: ItemId;
   ord: number;
   text: string;
-  kind: 'job' | 'experience' | 'attitude';
-  source: { requirementId?: string; experienceId?: string };
+  kind: 'job' | 'experience' | 'attitude' | 'cs';
+  /** csTopic: CS 기본기 질문이면 그 주제 (cs.ts) */
+  source: { requirementId?: string; experienceId?: string; csTopic?: string };
   answer: string;
   feedback: string[];
   by: DecidedBy;
