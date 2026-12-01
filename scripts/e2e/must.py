@@ -1,5 +1,5 @@
 """Day 35 완료 기준: Must 시나리오 E2E (가짜 API 빌드)
-가입(초대) → 드롭 → AI 정리 → 검색 → 상세·편집 → 지식 우주 → 공유 → 게스트, 3크기 × ko·en.
+로그인(혼자 쓰는 계정) → 드롭 → AI 정리 → 검색 → 상세·편집 → 도토리 창고 → 로그아웃, 3크기 × ko·en.
 NFR-01(드롭 → 처리 중 카드 1초)과 NFR-02 브라우저 쪽(20쪽 PDF 추출·업로드 시간)도 잰다."""
 import sys, os, json, time
 from playwright.sync_api import sync_playwright
@@ -26,12 +26,10 @@ with sync_playwright() as p:
             pg.on('pageerror', lambda e, t=tag: errors.append(f'{t}: {e}'))
             pg.on('console', lambda m, t=tag: m.type == 'error' and errors.append(f'{t}: {m.text}'))
             try:
-                # 1. 초대 코드로 가입
-                pg.goto(f'{base}/login?invite=HOSEO-7K2F'); pg.wait_for_selector('#invite')
-                pg.fill('#displayName', '민아'); pg.fill('#email', f'mina-{tag}@hoseo.ac.kr'); pg.fill('#pw', 'password2')
+                # 1. 로그인 (혼자 쓰는 앱이라 가입 화면은 없다)
+                pg.goto(f'{base}/login'); pg.wait_for_selector('form')
+                pg.fill('#email', 'doyun@hoseo.ac.kr'); pg.fill('#pw', 'password1')
                 pg.click('form button.primary')
-                pg.wait_for_url('**/welcome')
-                nav(pg, '/')
                 pg.wait_for_selector('[data-testid=file-input]', state='attached')
                 # 2. 드롭 (파일 선택) → 처리 중 카드 (NFR-01)
                 t0 = time.perf_counter()
@@ -57,18 +55,9 @@ with sync_playwright() as p:
                 pg.wait_for_selector('.st-level', timeout=15000)
                 report[f'storage-{tag}'] = pg.locator('.st-level').inner_text()
                 pg.screenshot(path=f'{out}/storage-{tag}.png')
-                # 7. 공유 → 로그아웃 → 게스트로 열기
+                # 7. 고친 제목이 다시 열어도 남아 있다
                 go(pg, item_path)
-                pg.wait_for_selector('#fTitle')
-                pg.locator('.detail button', has_text='공유' if lang == 'ko' else 'Share').first.click()
-                pg.click('.modal form button[type=submit]')
-                link = pg.input_value('#share-link', timeout=5000)
-                share_path = link[link.index('/s/'):]
-                pg.keyboard.press('Escape')
-                pg.evaluate('window.__dmiMock.logout()')
-                go(pg, share_path)
-                pg.wait_for_selector('.guest-detail h1:has-text("7주차 소켓 강의")', timeout=10000)
-                pg.screenshot(path=f'{out}/guest-{tag}.png')
+                pg.wait_for_selector('h1:has-text("7주차 소켓 강의")', timeout=10000)
                 # 넘침 검사
                 sw = pg.evaluate('document.documentElement.scrollWidth')
                 if sw > w: errors.append(f'{tag}: 가로 넘침 {sw}px')
