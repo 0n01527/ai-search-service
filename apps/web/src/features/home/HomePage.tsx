@@ -76,6 +76,24 @@ export function HomePage() {
             <button className="btn" onClick={() => fileRef.current?.click()}><FormattedMessage id="home.drop.pick" /></button>
             <button className="btn" onClick={() => setPaste(true)}><FormattedMessage id="home.drop.paste" /></button>
           </div>
+          {/* 넣은 자료가 있으면 드롭 카드 안에서 바로 보이게: 이름 + 상태 + 보기 */}
+          {tasks.length > 0 && (
+            <div className="drop-added" role="status">
+              <b><FormattedMessage id="home.drop.added" values={{ n: tasks.length }} /></b>
+              <ul>
+                {tasks.slice(0, 3).map((t) => (
+                  <li key={t.key} data-stage={t.stage}>
+                    <span className="drop-added-mark" aria-hidden="true">{t.stage === 'done' ? '✓' : t.stage === 'error' ? '!' : '…'}</span>
+                    <span className="drop-added-name" title={t.name}>{t.name}</span>
+                    {t.stage === 'done' && t.itemId
+                      ? <a href={`/items/${t.itemId}`} onClick={(e) => { e.preventDefault(); nav(`/items/${t.itemId}`); }}><FormattedMessage id="home.drop.open" /></a>
+                      : <span className="muted"><FormattedMessage id={t.stage === 'error' ? 'home.drop.failed' : 'home.drop.working'} /></span>}
+                  </li>
+                ))}
+              </ul>
+              {tasks.length > 3 && <span className="muted"><FormattedMessage id="home.drop.more" values={{ n: tasks.length - 3 }} /></span>}
+            </div>
+          )}
           <input ref={fileRef} type="file" multiple hidden data-testid="file-input" onChange={(e) => { q.add(Array.from(e.target.files ?? []).map((file) => ({ type: 'file' as const, file }))); e.target.value = ''; }} />
         </div>
       </div>

@@ -413,3 +413,9 @@
 .pj-tools input{min-height:44px;box-sizing:border-box;border-radius:12px}
 .pj-why{font-size:12.5px;color:var(--ink-2)}
 .pj-why b{color:var(--ink);font-weight:700}
+/* 이 공고에서 하게 될 일: 지원 전에 직무부터 */
+.job-brief{margin-top:18px;padding:16px 18px;border:2px solid var(--line-strong,#3a2a1e);border-radius:14px;background:var(--paper,#fffaf1)}
+.job-brief h2{font-size:15px;margin:0 0 6px}
+.job-brief-role{font-size:16px;margin:0 0 6px}
+.job-brief ul{margin:0 0 6px;padding-left:18px;font-size:14.5px;line-height:1.6}
+.job-brief-note{font-size:12.5px;color:var(--ink-3);margin:0}

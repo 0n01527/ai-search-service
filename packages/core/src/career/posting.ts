@@ -108,6 +108,8 @@ export function parsePostingRules(chunks: Pick<Chunk, 'id' | 'text'>[], o: { tit
     // 전형 절차 칸의 "~확인해 주시기 바랍니다." 같은 안내 문장은 단계가 아니다
     else if (sec === 'stages' && !findDates(text, o.today).length && !/(니다|세요|바람)\.?$/u.test(text)) stages.push(...text.split(/\s*(?:→|->|>|›|»|⇒|→)\s*/u).map((s) => s.trim()).filter((s) => s.length > 1));
   }
+  // 하는 일 칸이 없는 공고(공공기관 공고 등): 직무 분야·근무지 줄로 "어떤 일을 하게 되는지" 짐작할 단서를 남긴다 (원문에 있는 말만)
+  if (!duties.length) duties.push(...briefFromMeta(all));
   // 머리글이 없는 공고: "~가능자", "~우대" 같은 줄을 모은다
   if (!requirements.length) {
     for (const l of lines) {
@@ -140,6 +142,14 @@ export function parsePostingRules(chunks: Pick<Chunk, 'id' | 'text'>[], o: { tit
     duties,
     requirements: dedupe(requirements).slice(0, 20),
   };
+}
+
+/** "직무(NCS): 정보통신 > 정보기술", "근무지: 서울" 같은 줄 → 하는 일 단서 (최대 2줄) */
+export function briefFromMeta(all: string): string[] {
+  const pick = (re: RegExp) => all.match(re)?.[1]?.replace(/\s+/gu, ' ').trim().slice(0, 120);
+  const field = pick(/(?:직무\s*\(NCS\)|직무\s*분야|모집\s*분야|채용\s*분야|NCS\s*분류)\s*[:：]\s*([^\n]{2,160})/iu);
+  const place = pick(/(?:근무지|근무\s*지역|근무\s*장소)\s*[:：]\s*([^\n]{2,160})/u);
+  return [field && `직무 분야: ${field}`, place && `근무지: ${place}`].filter((x): x is string => !!x);
 }
 
 function dedupe(rs: ParsedRequirement[]): ParsedRequirement[] {

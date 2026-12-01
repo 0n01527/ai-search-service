@@ -71,10 +71,19 @@ export function PostingPage() {
         </div>
       </header>
 
-      {(p.duties.length > 0 || p.stages.length > 0) && (
+      {/* 지원하기 전에 "붙으면 무슨 일을 하나"부터 한눈에 */}
+      <section className="job-brief" aria-labelledby="job-brief-h">
+        <h2 id="job-brief-h"><FormattedMessage id="career.posting.brief" /></h2>
+        <p className="job-brief-role"><b>{p.role || p.title}</b>{p.employment ? <span className="muted"> · {p.employment}</span> : null}</p>
+        {p.duties.length > 0
+          ? <ul>{p.duties.map((d) => <li key={d}>{d}</li>)}</ul>
+          : <p className="muted"><FormattedMessage id="career.posting.briefNone" /></p>}
+        <p className="job-brief-note"><FormattedMessage id="career.posting.briefNote" /> <Link to={`/items/${encodeURIComponent(id)}`}><FormattedMessage id="career.posting.source" /></Link></p>
+      </section>
+
+      {p.stages.length > 0 && (
         <section className="posting-facts">
-          {p.duties.length > 0 && <div><h3><FormattedMessage id="career.posting.duties" /></h3><ul>{p.duties.map((d) => <li key={d}>{d}</li>)}</ul></div>}
-          {p.stages.length > 0 && <div><h3><FormattedMessage id="career.posting.stages" /></h3><ol className="steps">{p.stages.map((s) => <li key={s}>{s}</li>)}</ol></div>}
+          <div><h3><FormattedMessage id="career.posting.stages" /></h3><ol className="steps">{p.stages.map((s) => <li key={s}>{s}</li>)}</ol></div>
         </section>
       )}
 

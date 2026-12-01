@@ -35,3 +35,13 @@ body .empty .dokuri{display:flex;justify-content:center;margin:0 auto 6px}
 /* 휴대폰 홈: 드롭 카드 대신 도큐리 상태 한 줄 (넓은 화면에서는 드롭 카드가 같은 일을 한다) */
 .dk-status{display:none}
 @media (max-width:639px){.dk-status{display:block;margin:14px 0 4px}}
+/* 드롭 카드 안 "자료 N개를 넣었어요" */
+.drop-added{width:100%;margin-top:8px;padding:8px 10px;border-radius:10px;background:#eaf6ee;border:1.5px solid #6fae84;font-size:12.5px;text-align:left}
+.drop-added>b{display:block;font-size:13px;margin-bottom:4px;color:#245c37}
+.drop-added ul{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.drop-added li{display:flex;align-items:center;gap:6px;min-width:0}
+.drop-added-mark{flex:none;width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-weight:800;background:#6fae84;color:#fff}
+.drop-added li[data-stage=error] .drop-added-mark{background:#c4513a}
+.drop-added li:not([data-stage=done]):not([data-stage=error]) .drop-added-mark{background:#d9b25a}
+.drop-added-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop-added a{flex:none;font-weight:700;color:#245c37}

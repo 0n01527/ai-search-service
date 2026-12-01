@@ -18,6 +18,9 @@ describe('도큐리', () => {
     // 드롭 카드와 휴대폰용 상태 줄 둘 다 같은 표정 (화면 폭에 따라 하나만 보인다)
     const done = await screen.findAllByText('다 정리했어요!', {}, { timeout: 8000 });
     expect(done.map(mood)).toEqual(['done', 'done']);
+    // 드롭 카드 안에서 무엇을 넣었는지 바로 보인다
+    expect(screen.getByText('자료 1개를 넣었어요')).toBeInTheDocument();
+    expect(screen.getAllByText('udp.txt').length).toBeGreaterThan(0);
     // 끝난 뒤 잠깐만 보이고 평소 표정으로 돌아간다 (계속 떠 있으면 어색하다)
     await waitFor(() => expect(screen.queryByText('다 정리했어요!')).toBeNull(), { timeout: 6000 });
     expect(mood(screen.getByText('자료 주세요!'))).toBe('idle');

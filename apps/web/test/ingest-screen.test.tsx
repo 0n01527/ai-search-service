@@ -20,7 +20,7 @@ describe('드롭 화면과 처리 중 카드 (FR-01·05)', () => {
     render(<App container={tc(api)} memory={['/']} locale="ko" />);
     const input = await screen.findByTestId('file-input');
     fireEvent.change(input, { target: { files: [txt('소켓.txt', 'UDP 소켓은 경계가 있다.\n\nTCP는 스트림이다.')] } });
-    expect(await screen.findByText('소켓.txt')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '소켓.txt' })).toBeInTheDocument();
     await waitFor(async () => expect((await api.items.list()).items).toHaveLength(1));
     await waitFor(() => expect(screen.getByText('저장했어요')).toBeInTheDocument(), { timeout: 8000 });
   }, 15_000);
