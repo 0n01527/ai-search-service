@@ -43,6 +43,7 @@
   "auth.submit.login": "Log in",
   "auth.help": "Your account is created on first start from the email and password in .env. It opens on this PC only.",
   "auth.demo": "This is the demo. A sample account is filled in, so just press Log in. Anything you add resets when you reload.",
+  "landing.enter": "Enter",
   "landing.login": "Log in",
   "landing.tagline": "Jobs with Jobdori, files with Dokuri",
   "landing.lead": "Add job postings and your experiences, and see each required skill linked to your own experience with the original sentence as evidence.",

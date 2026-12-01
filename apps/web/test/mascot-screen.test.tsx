@@ -44,16 +44,13 @@ describe('도큐리', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.querySelector('.dokuri')!.getAttribute('data-mood')).toBe('error');
   });
-  it('없는 주소는 "곧 채워져요"가 아니라 없는 화면이라고 말하고 홈으로 돌려보낸다. 옛 /welcome은 홈으로', async () => {
+  it('없는 주소는 "곧 채워져요"가 아니라 없는 화면이라고 말하고 홈으로 돌려보낸다. ', async () => {
     const api = mockApiClient({ signedIn: true, processMs: 0 });
     render(<App container={tc(api)} memory={['/nowhere']} locale="ko" />);
     const box = await screen.findByRole('alert');
     expect(box).toHaveTextContent('주소가 바뀌었거나 없는 화면이에요.');
     expect(box.querySelector('.dokuri')!.getAttribute('data-mood')).toBe('error');
     expect(screen.getByRole('link', { name: '처음으로' })).toHaveAttribute('href', '/');
-    cleanup();
-    render(<App container={tc(api)} memory={['/welcome']} locale="ko" />);
-    expect(await screen.findByText('자료 주세요!')).toBeInTheDocument();
   });
   it('로그인 화면에서 인사한다', async () => {
     render(<App container={tc(mockApiClient({ signedIn: false }))} memory={['/login']} locale="ko" />);

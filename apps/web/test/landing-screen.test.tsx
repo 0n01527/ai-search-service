@@ -28,9 +28,11 @@ describe('첫 화면 (가을 숲의 도큐리) → 도토리 → 로그인 → �
     expect(scene.getAttribute('aria-hidden')).toBe('true');
     expect(document.querySelector('.ld-dk img')).toHaveAttribute('alt', '');
   });
-  it('이미 로그인했으면 첫 화면 대신 홈으로', async () => {
+  it('로그인했어도 첫 화면을 보여 주고, 도토리를 누르면 홈으로', async () => {
     render(<App container={tc(mockApiClient({ signedIn: true, processMs: 0 }))} memory={['/welcome']} locale="ko" />);
-    expect(await screen.findByText('자료 주세요!')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '들어가기' })).toHaveAttribute('href', '/');
+    await userEvent.click(document.querySelector('.ld-acorn') as HTMLElement);
+    expect(await screen.findByText('자료 주세요!', {}, { timeout: 3000 })).toBeInTheDocument();
   });
   it('로그인하면 홈, 로그아웃하면 첫 화면으로 돌아간다', async () => {
     render(<App container={tc(mockApiClient())} memory={['/login']} locale="ko" />);

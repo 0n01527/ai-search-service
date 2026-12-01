@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useMe } from '../auth/session';
 import { LanguageSwitch } from '../auth/LanguageSwitch';
 import idle from '../../ui/mascot/dokuri-idle.webp';
@@ -27,7 +27,8 @@ export function LandingPage() {
   const intl = useIntl();
   const root = useRef<HTMLElement>(null);
   const [going, setGoing] = useState(false);
-  if (me.data) return <Navigate to="/" replace />;
+  // 로그인한 상태여도 첫 화면은 보여 준다(발표·시작 화면). 도토리를 누르면 로그인했으면 홈, 아니면 로그인으로
+  const next = me.data ? '/' : '/login';
 
   const move = (e: PointerEvent<HTMLElement>) => {
     const el = root.current;
@@ -38,9 +39,9 @@ export function LandingPage() {
   };
   const go = () => {
     if (going) return;
-    if (reducedMotion()) { nav('/login'); return; }
+    if (reducedMotion()) { nav(next); return; }
     setGoing(true);
-    window.setTimeout(() => nav('/login'), 650);
+    window.setTimeout(() => nav(next), 650);
   };
 
   return (
@@ -49,7 +50,7 @@ export function LandingPage() {
         <span className="ld-brand"><Acorn size={30} /><b><FormattedMessage id="app.name" /></b></span>
         <nav className="ld-nav">
           <LanguageSwitch />
-          <Link to="/login" className="btn"><FormattedMessage id="landing.login" /></Link>
+          <Link to={next} className="btn"><FormattedMessage id={me.data ? 'landing.enter' : 'landing.login'} /></Link>
         </nav>
       </header>
 
