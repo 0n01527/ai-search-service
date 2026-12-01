@@ -256,7 +256,7 @@ export const careerRoutes = new Hono<AppEnv>()
   })
   // 공공기관 실제 공고 (공공데이터포털 공식 API, 서버가 apis.data.go.kr만 부른다)
   .get('/career/public-jobs', async (c) => {
-    const r = await publicJobs(deps(c), { q: (c.req.query('q') ?? '').slice(0, 60), itOnly: c.req.query('it') === '1', newcomer: c.req.query('newcomer') === '1' });
+    const r = await publicJobs(deps(c), me(c), { q: (c.req.query('q') ?? '').slice(0, 60), itOnly: c.req.query('it') === '1', newcomer: c.req.query('newcomer') === '1', forMe: c.req.query('me') === '1' });
     return r.ok ? c.json(r.value) : fail(c, r.error);
   })
   .get('/career/map', async (c) => {

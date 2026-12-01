@@ -4,6 +4,7 @@
  * 이용허락범위 "제한 없음"·무료. 그래도 가져온 공고마다 출처와 원문 링크를 남긴다.
  * 인증키는 사용자가 공공데이터포털에서 직접 발급받아 .env(DATA_GO_KR_KEY)에 넣는다. 키가 없으면 이 기능만 꺼진다.
  */
+import { tagCompetencies } from './competencies';
 export const PUBLIC_JOBS_SOURCE = {
   name: '재정경제부_공공기관 채용정보 조회서비스',
   portal: '공공데이터포털',
@@ -102,7 +103,7 @@ export function parsePublicJobs(body: string): { jobs: PublicJob[]; total: numbe
 const IT_WORDS = /(전산|정보\s*(기술|보안|화|시스템|통신)|\bIT\b|ICT|소프트웨어|\bSW\b|개발자|(웹|앱|SW|시스템|서비스|플랫폼|프로그램)\s*개발|프로그래|빅데이터|데이터\s*(분석|엔지니어|관리)|인공지능|\bAI\b|클라우드|네트워크|사이버|보안\s*(관제|엔지니어|운영))/iu;
 export const isItJob = (j: PublicJob) => /정보\s*통신/u.test(j.ncs) || IT_WORDS.test(j.title.split(j.institution).join(' '));
 
-export interface PublicJobFilter { q?: string; itOnly?: boolean; newcomer?: boolean }
+export interface PublicJobFilter { q?: string; itOnly?: boolean; newcomer?: boolean; forMe?: boolean }
 export function filterPublicJobs(jobs: PublicJob[], f: PublicJobFilter, today: string): PublicJob[] {
   const words = (f.q ?? '').toLowerCase().split(/\s+/u).filter(Boolean);
   return jobs
@@ -146,4 +147,32 @@ export function publicJobText(j: PublicJob): string {
 export interface PublicJobsReader {
   /** 접수 중인 공고 한 쪽 (rows ≤ 100) */
   list(page: number, rows: number): Promise<{ jobs: PublicJob[]; total: number }>;
+}
+
+/**
+ * 내 경험과 맞는 순 (2026-12): 경험 카드에 드러난 역량으로 공공기관 공고에 순서를 매긴다. AI 호출 없음.
+ * 목록 API의 글은 짧아서(실제 200건 중 85%는 역량 낱말이 없다) 역량 겹침 하나로는 부족하다.
+ * 그래서 세 신호를 더하고, 각 공고에 왜 위에 왔는지를 그대로 보여 준다.
+ *  - 직무: 내 경험이 IT 쪽일 때, 공고 제목이 IT 직무면 +3, 여러 직무 중 정보통신이 끼어 있기만 하면 +1
+ *  - 겹치는 역량: 공고 글(제목·직무 분류·자격·우대)에 나오는 역량 중 내 카드에 있는 것마다 +2
+ *  - 신입 가능: +1
+ *  - 석·박사를 요구하는 공고(박사후 연구원 등): −4, 학부생·신입이 지원하기 어렵다
+ */
+export interface PublicJobMatch { score: number; it: boolean; /** 제목부터 IT 직무 (아니면 직무 분류에 정보통신이 끼어 있을 뿐) */ itTitle: boolean; shared: string[]; newcomer: boolean; degree: boolean }
+export interface MyProfile {
+  /** 경험 카드에 드러난 역량 id → 이름 */
+  have: Map<string, string>;
+  /** 내 경험이 개발·데이터·CS·인프라 쪽인지 */
+  it: boolean;
+  /** 공고 글에서 역량을 찾을 사전 (사용자 역량 목록) */
+  seeds: { key: string; name: string; aliases: string[] }[];
+}
+export function matchPublicJob(j: PublicJob, me: MyProfile): PublicJobMatch {
+  const tags = tagCompetencies([j.title.split(j.institution).join(' '), j.ncs, j.qualification, j.preference].join('\n'), me.seeds);
+  const shared = tags.filter((k) => me.have.has(k)).map((k) => me.have.get(k)!);
+  const itTitle = me.it && IT_WORDS.test(j.title.split(j.institution).join(' '));
+  const it = me.it && (itTitle || isItJob(j));
+  const degree = /박사|석사/u.test(`${j.title} ${j.education}`) && !/학력\s*무관|학사|대졸/u.test(j.education);
+  const newcomer = !degree && /신입|무관/u.test(`${j.recruitType} ${j.title}`);
+  return { score: (itTitle ? 3 : it ? 1 : 0) + shared.length * 2 + (newcomer ? 1 : 0) - (degree ? 4 : 0), it, shared: shared.slice(0, 4), newcomer, degree, itTitle };
 }

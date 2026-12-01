@@ -104,7 +104,7 @@ export function mockCareer(d: CareerDeps, user: () => User): MockCareer {
       const r = unwrap(await prepareInterview(d, user(), asItemId(id)));
       return { questions: r.questions.sort((a, b) => a.ord - b.ord).map(qDto), refining: r.refining };
     },
-    async publicJobs(q) { return unwrap(await publicJobs(d, { q: q.q, itOnly: q.it, newcomer: q.newcomer })); },
+    async publicJobs(q) { return unwrap(await publicJobs(d, user(), { q: q.q, itOnly: q.it, newcomer: q.newcomer, forMe: q.forMe })); },
     async githubRepos(login) { return unwrap(await githubRepos(d, login)); },
     async githubReport(owner, name, postingId) { return unwrap(await githubRepoReport(d, user(), owner, name, postingId ? asItemId(postingId) : undefined)); },
     async refreshInterview(id) {

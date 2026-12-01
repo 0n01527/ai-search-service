@@ -102,7 +102,7 @@ export interface CareerApi {
   /** GitHub 공개 저장소 목록·점검 (포트폴리오) */
   githubRepos(login: string): Promise<GithubRepoDto[]>;
   /** 공공기관 실제 공고 (인증키가 없으면 public_jobs_off) */
-  publicJobs(q: { q?: string; it?: boolean; newcomer?: boolean }): Promise<PublicJobsDto>;
+  publicJobs(q: { q?: string; it?: boolean; newcomer?: boolean; forMe?: boolean }): Promise<PublicJobsDto>;
   githubReport(owner: string, name: string, postingId?: string): Promise<RepoReportDto>;
   answer(questionId: string, answer: string): Promise<QuestionDto>;
   move(postingId: string, stage: StageDto, memo?: string): Promise<ApplicationDto>;

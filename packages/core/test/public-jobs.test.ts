@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { asChunkId, filterPublicJobs, isItJob, parsePostingRules, parsePublicJobs, publicJobText, publicJobs, PublicJobsError, toPublicJob, ymd } from '../src';
-import type { CareerDeps, PublicJob, PublicJobsReader } from '../src';
+import { asChunkId, filterPublicJobs, isItJob, matchPublicJob, parsePostingRules, parsePublicJobs, publicJobText, publicJobs, PublicJobsError, toPublicJob, ymd, ALL_SEEDS } from '../src';
+import type { CareerDeps, Experience, PublicJob, PublicJobsReader } from '../src';
+import { aUser } from '@dmi/core/testing';
+import { memoryCareer } from '@dmi/adapters-local';
 
 const row = (p: Record<string, unknown> = {}) => ({
   recrutPblntSn: 290001, instNm: '한국예시공단', recrutPbancTtl: '2026년 하반기 신입사원(전산직) 채용', pbancBgngYmd: '20261125', pbancEndYmd: '20261210',
@@ -92,18 +94,57 @@ describe('공공기관 공고 유스케이스', () => {
   const now = Date.UTC(2026, 11, 1, 3);
   const deps = (reader?: PublicJobsReader) => ({ clock: { now: () => now }, publicJobs: reader }) as unknown as CareerDeps;
   it('키가 없으면 꺼짐', async () => {
-    expect(await publicJobs(deps(), {})).toMatchObject({ ok: false, error: { code: 'public_jobs_off' } });
+    expect(await publicJobs(deps(), aUser(), {})).toMatchObject({ ok: false, error: { code: 'public_jobs_off' } });
   });
   it('100건이 넘으면 두 쪽까지만 받고, 같은 공고는 한 번만', async () => {
     const pages: number[] = [];
     const reader: PublicJobsReader = { async list(page) { pages.push(page); return { total: 250, jobs: [toPublicJob(row({ recrutPblntSn: page === 1 ? 1 : 2 }))!, toPublicJob(row({ recrutPblntSn: 1 }))!] }; } };
-    const r = await publicJobs(deps(reader), {});
+    const r = await publicJobs(deps(reader), aUser(), {});
     expect(pages).toEqual([1, 2]);
     expect(r.ok && r.value.jobs.map((j) => j.id).sort()).toEqual(['1', '2']);
     expect(r.ok && r.value.source.license).toBe('이용허락범위 제한 없음');
   });
   it('어댑터 오류는 코드로', async () => {
-    const r = await publicJobs(deps({ async list() { throw new PublicJobsError('public_jobs_key'); } }), {});
+    const r = await publicJobs(deps({ async list() { throw new PublicJobsError('public_jobs_key'); } }), aUser(), {});
     expect(r).toMatchObject({ ok: false, error: { code: 'public_jobs_key' } });
+  });
+});
+
+describe('내 경험과 맞는 순', () => {
+  const seeds = ALL_SEEDS.map((x) => ({ key: x.key, name: x.name, aliases: x.aliases }));
+  const name = (k: string) => ALL_SEEDS.find((x) => x.key === k)!.name;
+  const sql = ALL_SEEDS.find((x) => x.kind === 'job' && /SQL/u.test(x.name))!.key;
+  const me = { have: new Map([[sql, name(sql)]]), it: true, seeds };
+  it('IT 직무 +3, 겹치는 역량 +2, 신입 +1, 이유를 그대로 돌려준다', () => {
+    const j = toPublicJob(row({ recrutPbancTtl: '전산직 신입 채용', prefCondCn: 'SQL 활용 가능자 우대', recrutSeNm: '신입' }))!;
+    const m = matchPublicJob(j, me);
+    expect(m).toEqual({ score: 6, it: true, itTitle: true, shared: [name(sql)], newcomer: true, degree: false });
+    // 제목은 IT가 아니고 직무 분류에 정보통신이 끼어 있을 뿐이면 +1
+    const mixed = toPublicJob(row({ recrutPbancTtl: '시설운영 특수직 채용', ncsCdNmLst: '건설,정보통신', recrutSeNm: '경력', prefCondCn: '' }))!;
+    expect(matchPublicJob(mixed, me)).toMatchObject({ it: true, itTitle: false, score: 1 });
+  });
+  it('석·박사 요구 공고는 −4, 신입 가산점도 없다', () => {
+    const j = toPublicJob(row({ recrutPbancTtl: '박사후 연수연구원(AI융합연구팀) 채용', recrutSeNm: '신입+경력', acbgCondNmLst: '박사', prefCondCn: '' }))!;
+    expect(matchPublicJob(j, me)).toMatchObject({ degree: true, newcomer: false, score: -1 });
+    expect(matchPublicJob(toPublicJob(row({ acbgCondNmLst: '학력무관', recrutPbancTtl: '전산직(석사 우대)' }))!, me).degree).toBe(false);
+  });
+  it('내 경험이 IT가 아니면 IT 가산점은 없다', () => {
+    const j = toPublicJob(row({ recrutPbancTtl: '전산직 경력 채용', recrutSeNm: '경력', prefCondCn: '' }))!;
+    expect(matchPublicJob(j, { ...me, it: false }).score).toBe(0);
+  });
+  it('유스케이스: 경험 카드가 있으면 점수 순, 없으면 마감 순 그대로', async () => {
+    const career = memoryCareer();
+    const u = aUser();
+    const reader: PublicJobsReader = { async list() { return { total: 2, jobs: [
+      toPublicJob(row({ recrutPblntSn: 1, recrutPbancTtl: '시설관리 경력', ncsCdNmLst: '건설', recrutSeNm: '경력', prefCondCn: '', pbancEndYmd: '20261203' }))!,
+      toPublicJob(row({ recrutPblntSn: 2, recrutPbancTtl: '전산직 신입', prefCondCn: 'SQL 우대', pbancEndYmd: '20261220' }))!,
+    ] }; } };
+    const d = { clock: { now: () => Date.UTC(2026, 11, 1, 3) }, publicJobs: reader, career, ids: { next: () => 'x' } } as unknown as CareerDeps;
+    const none = await publicJobs(d, u, { forMe: true });
+    expect(none.ok && [none.value.forMe, none.value.jobs.map((j) => j.id)]).toEqual([false, ['1', '2']]);
+    await career.saveExperience({ id: 'e1', userId: u.id, itemId: null, ord: 0, title: 'DB 팀 프로젝트', period: '', role: '', star: { s: '', t: '', a: '', r: '' }, skills: [], competencyIds: [sql], evidence: [], edited: [], updatedAt: 0 } as unknown as Experience);
+    const r = await publicJobs(d, u, { forMe: true });
+    expect(r.ok && [r.value.forMe, r.value.experiences, r.value.jobs.map((j) => j.id)]).toEqual([true, 1, ['2', '1']]);
+    expect(r.ok && r.value.jobs[0]!.match).toMatchObject({ it: true, newcomer: true });
   });
 });

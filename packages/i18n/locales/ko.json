@@ -917,7 +917,7 @@
   "dokuri.say.hello": "안녕하세요, 도큐리예요!",
   "page.notFound": "주소가 바뀌었거나 없는 화면이에요.",
   "career.pj.title": "공공기관 실제 공고",
-  "career.pj.lead": "공공데이터포털 공식 API로 잡알리오의 접수 중인 공공기관 공고를 받아 와요. 고른 공고만 내 공고로 가져오고, 원문 링크와 출처가 함께 저장돼요.",
+  "career.pj.lead": "공공데이터포털 공식 API로 잡알리오의 접수 중인 공공기관 공고를 받아, 내 경험 카드와 맞는 순으로 보여 줘요. 고른 공고만 내 공고로 가져오고, 원문 링크와 출처가 함께 저장돼요.",
   "career.pj.open": "실제 공고 보기",
   "career.pj.search": "기관·직무·지역으로 찾기",
   "career.pj.go": "찾기",
@@ -940,5 +940,14 @@
   "errors.public_jobs_off": "공공기관 공고 받기가 꺼져 있어요. .env에 DATA_GO_KR_KEY를 넣어 주세요.",
   "errors.public_jobs_key": "공공데이터포털 인증키가 맞지 않거나 아직 활용신청이 승인되지 않았어요. 승인 뒤 1시간쯤 지나야 쓸 수 있는 경우도 있어요.",
   "errors.public_jobs_rate": "오늘 공공데이터포털 호출 한도(개발계정 하루 1,000회)를 다 썼어요. 내일 다시 시도해 주세요.",
-  "errors.public_jobs_failed": "공공데이터포털에서 공고를 받지 못했어요. 잠시 뒤 다시 시도해 주세요."
+  "errors.public_jobs_failed": "공공데이터포털에서 공고를 받지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+  "career.pj.forMe": "내 경험과 맞는 순",
+  "career.pj.forMeOn": "경험 카드 {n}장의 역량으로 순서를 매겼어요",
+  "career.pj.forMeNone": "경험 카드가 아직 없어서 마감 순으로 보여 줘요",
+  "career.pj.why": "추천 이유",
+  "career.pj.why.it": "내 경험과 같은 IT 직무",
+  "career.pj.why.shared": "겹치는 역량 {list}",
+  "career.pj.why.newcomer": "신입 가능",
+  "career.pj.why.degree": "석·박사 요구(아래로 내림)",
+  "career.pj.why.itPart": "여러 직무 중 정보통신 포함"
 }

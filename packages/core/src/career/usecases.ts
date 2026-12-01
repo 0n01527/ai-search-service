@@ -11,7 +11,7 @@ import type { Clock, IdGenerator } from '../ports/system';
 import type { Embedder } from '../ports/ai';
 import type { ChunkRepository, ItemRepository, JobQueue, SettingsStore, UsageLedger } from '../ports/storage';
 import { getAiMode } from '../usecases/classify';
-import { ALL_SEEDS, JOB_SEEDS, tagCompetencies } from './competencies';
+import { ALL_SEEDS, JOB_SEEDS, competencyGroup, tagCompetencies } from './competencies';
 import { experienceText, extractExperienceRules } from './experience';
 import { competencyOfText, enforceEvidence, gapFingerprint, judgeRules, nextStepsRules, pickCandidates, readiness } from './gap';
 import type { Readiness } from './gap';
@@ -22,8 +22,8 @@ import type { RepoAnalysis } from './github';
 import { GithubError } from '../ports/io';
 import type { GithubReader, GithubRepoDetail, GithubRepoInfo } from '../ports/io';
 import { dDay, moveStage } from './board';
-import { PUBLIC_JOBS_SOURCE, PublicJobsError, filterPublicJobs } from './publicJobs';
-import type { PublicJob, PublicJobFilter, PublicJobsReader } from './publicJobs';
+import { PUBLIC_JOBS_SOURCE, PublicJobsError, filterPublicJobs, matchPublicJob } from './publicJobs';
+import type { MyProfile, PublicJob, PublicJobFilter, PublicJobMatch, PublicJobsReader } from './publicJobs';
 import { guessPurpose, parsePostingRules } from './posting';
 import { buildExperiencePrompt, buildGapPrompt, buildInterviewPrompt, buildPostingPrompt, labels, parseExperienceOutput, parseGapOutput, parseInterviewOutput, parsePostingOutput } from './prompts';
 import type { CareerRepository } from './ports';
@@ -603,8 +603,25 @@ export async function githubRepoReport(d: CareerDeps, user: User, owner: string,
 }
 
 /** 공공기관 실제 공고: 접수 중인 것을 최대 200건 받아 거른다 (개발계정 하루 1,000회라 2번만 부른다) */
-export interface PublicJobsResult { jobs: PublicJob[]; total: number; fetched: number; source: typeof PUBLIC_JOBS_SOURCE }
-export async function publicJobs(d: CareerDeps, f: PublicJobFilter): Promise<Result<PublicJobsResult>> {
+export interface PublicJobsResult {
+  jobs: (PublicJob & { match?: PublicJobMatch })[];
+  total: number;
+  fetched: number;
+  source: typeof PUBLIC_JOBS_SOURCE;
+  /** 내 경험과 맞는 순으로 정렬했는지, 근거가 된 경험 카드 수 */
+  forMe: boolean;
+  experiences: number;
+}
+const IT_GROUPS = new Set(['dev', 'data', 'cs', 'infra']);
+async function myProfile(d: CareerDeps, user: User): Promise<{ me: MyProfile; experiences: number }> {
+  const [exps, list] = await Promise.all([d.career.listExperiences(user.id), ensureCompetencies(d, user.id)]);
+  const byId = new Map(list.map((c) => [c.id, c]));
+  const have = new Map<string, string>();
+  for (const e of exps) for (const id of e.competencyIds) { const c = byId.get(id); if (c) have.set(id, c.name); }
+  const it = [...have.keys()].some((id) => IT_GROUPS.has(competencyGroup(id, byId.get(id)!.kind)));
+  return { me: { have, it, seeds: list.map((c) => ({ key: c.id, name: c.name, aliases: c.aliases })) }, experiences: exps.length };
+}
+export async function publicJobs(d: CareerDeps, user: User, f: PublicJobFilter): Promise<Result<PublicJobsResult>> {
   if (!d.publicJobs) return err('public_jobs_off');
   try {
     const first = await d.publicJobs.list(1, 100);
@@ -614,7 +631,17 @@ export async function publicJobs(d: CareerDeps, f: PublicJobFilter): Promise<Res
     const today = utcDay(d.clock.now() + 9 * 3_600_000);
     const seen = new Set<string>();
     const unique = all.filter((j) => !seen.has(j.id) && seen.add(j.id));
-    return ok({ jobs: filterPublicJobs(unique, f, today).slice(0, 60), total: first.total, fetched: unique.length, source: PUBLIC_JOBS_SOURCE });
+    let jobs: PublicJobsResult['jobs'] = filterPublicJobs(unique, f, today);
+    let experiences = 0;
+    if (f.forMe) {
+      const p = await myProfile(d, user);
+      experiences = p.experiences;
+      if (experiences) {
+        // 점수가 같으면 filterPublicJobs의 마감 순을 그대로 둔다 (sort는 안정 정렬)
+        jobs = jobs.map((j) => ({ ...j, match: matchPublicJob(j, p.me) })).sort((a, b) => b.match!.score - a.match!.score);
+      }
+    }
+    return ok({ jobs: jobs.slice(0, 60), total: first.total, fetched: unique.length, source: PUBLIC_JOBS_SOURCE, forMe: !!f.forMe && experiences > 0, experiences });
   } catch (e) {
     return err(e instanceof PublicJobsError ? e.code : 'public_jobs_failed');
   }

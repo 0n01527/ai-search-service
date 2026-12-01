@@ -22,8 +22,9 @@ export function PublicJobs() {
   const [q, setQ] = useState('');
   const [it, setIt] = useState(true);
   const [newcomer, setNewcomer] = useState(false);
+  const [forMe, setForMe] = useState(true);
   const [taken, setTaken] = useState<Set<string>>(new Set());
-  const list = useQuery({ queryKey: ['career', 'public-jobs', q, it, newcomer], queryFn: () => api.career.publicJobs({ q, it, newcomer }), enabled: open, staleTime: 10 * 60_000, retry: false });
+  const list = useQuery({ queryKey: ['career', 'public-jobs', q, it, newcomer, forMe], queryFn: () => api.career.publicJobs({ q, it, newcomer, forMe }), enabled: open, staleTime: 10 * 60_000, retry: false });
   const off = list.error instanceof ApiError && list.error.code === 'public_jobs_off';
   const take = (j: PublicJobDto) => {
     ingest.add([{ type: 'text', text: publicJobText(j), title: `${j.institution} ${j.title}`.slice(0, 120), purpose: 'posting' }]);
@@ -45,6 +46,7 @@ export function PublicJobs() {
             <input id="pj-q" type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={intl.formatMessage({ id: 'career.pj.search' })} />
             <button className="btn" type="submit"><FormattedMessage id="career.pj.go" /></button>
             <div className="tags">
+              <button type="button" className={`chip toggle${forMe ? ' on' : ''}`} aria-pressed={forMe} onClick={() => setForMe(!forMe)}><FormattedMessage id="career.pj.forMe" /></button>
               <button type="button" className={`chip toggle${it ? ' on' : ''}`} aria-pressed={it} onClick={() => setIt(!it)}><FormattedMessage id="career.pj.it" /></button>
               <button type="button" className={`chip toggle${newcomer ? ' on' : ''}`} aria-pressed={newcomer} onClick={() => setNewcomer(!newcomer)}><FormattedMessage id="career.pj.newcomer" /></button>
             </div>
@@ -64,7 +66,10 @@ export function PublicJobs() {
           {list.isError && !off && <p className="err" role="alert">{errText(list.error)}</p>}
           {list.data && (
             <>
-              <p className="muted pj-count"><FormattedMessage id="career.pj.count" values={{ n: list.data.jobs.length, all: list.data.fetched }} /></p>
+              <p className="muted pj-count">
+                <FormattedMessage id="career.pj.count" values={{ n: list.data.jobs.length, all: list.data.fetched }} />
+                {forMe && <> · <FormattedMessage id={list.data.forMe ? 'career.pj.forMeOn' : 'career.pj.forMeNone'} values={{ n: list.data.experiences }} /></>}
+              </p>
               {!list.data.jobs.length && <p className="muted"><FormattedMessage id="career.pj.none" /></p>}
               <ul className="pj-list">
                 {list.data.jobs.map((j) => (
@@ -73,6 +78,12 @@ export function PublicJobs() {
                       <span className="pj-org">{j.institution}</span>
                       <a className="pj-title" href={j.url} target="_blank" rel="noopener noreferrer">{j.title}</a>
                       <span className="pj-meta">{[j.recruitType, j.hireTypes, j.regions, j.headcount ? intl.formatMessage({ id: 'career.pj.people' }, { n: j.headcount }) : ''].filter(Boolean).join(' / ')}</span>
+                      {j.match && (j.match.score > 0 || j.match.degree) && (
+                        <span className="pj-why">
+                          <b><FormattedMessage id="career.pj.why" /></b>{' '}
+                          {[j.match.it && intl.formatMessage({ id: j.match.itTitle ? 'career.pj.why.it' : 'career.pj.why.itPart' }), j.match.shared.length && intl.formatMessage({ id: 'career.pj.why.shared' }, { list: j.match.shared.join('·') }), j.match.newcomer && intl.formatMessage({ id: 'career.pj.why.newcomer' }), j.match.degree && intl.formatMessage({ id: 'career.pj.why.degree' })].filter(Boolean).join(' · ')}
+                        </span>
+                      )}
                     </div>
                     <div className="pj-side">
                       <span className="pj-end">{j.end ? <FormattedMessage id="career.pj.until" values={{ d: <FormattedDate value={`${j.end}T00:00:00`} month="numeric" day="numeric" weekday="short" /> }} /> : <FormattedMessage id="career.pj.noEnd" />}</span>
