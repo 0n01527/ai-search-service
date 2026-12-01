@@ -16,9 +16,9 @@ export function SettingsPage() {
       <h1><FormattedMessage id="nav.settings" /></h1>
       <div className="settings">
         <AccountBox />
+        <ExportBox />
         <UsageBox />
         <QueueBox />
-        <ExportBox />
         <RestoreBox />
       </div>
     </div>

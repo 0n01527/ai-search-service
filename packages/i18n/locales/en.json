@@ -810,7 +810,7 @@
   "errors.github_rate": "GitHub's limit (60 requests per hour) was reached. Try again later.",
   "errors.github_failed": "GitHub didn't respond. Check your connection and try again.",
   "career.practice.title": "Interview practice",
-  "career.practice.lead": "What does not fit on paper shows up in conversation. Practice with follow-up questions that dig into words from your answer, and a timed 20-minute mock talk. Questions and answers stay on this screen only; notes you jot down are kept.",
+  "career.practice.lead": "What does not fit on paper shows up in conversation. Practice with follow-up questions that dig into words from your answer, and a timed mock interview (15–20 minutes, by type). Questions and answers stay on this screen only; notes you jot down are kept.",
   "career.practice.drill": "Follow-up drill",
   "career.practice.mock": "Mock interview",
   "career.practice.pickCard": "Experience card to practice",

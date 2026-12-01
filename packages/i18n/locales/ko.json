@@ -810,7 +810,7 @@
   "errors.github_rate": "GitHub 요청 한도(시간당 60회)를 넘었어요. 잠시 뒤에 다시 해 주세요.",
   "errors.github_failed": "GitHub에서 응답을 받지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.",
   "career.practice.title": "대화 연습",
-  "career.practice.lead": "서류에 다 담기지 않는 것은 대화에서 드러나요. 내 답에서 단어를 집어 계속 파고드는 꼬리질문과, 시간을 재는 20분 모의 대화로 연습해요. 질문과 답은 이 화면에만 두고, 떠오른 생각은 메모로 남길 수 있어요.",
+  "career.practice.lead": "서류에 다 담기지 않는 것은 대화에서 드러나요. 내 답에서 단어를 집어 계속 파고드는 꼬리질문과, 시간을 재는 모의면접(종류에 따라 15~20분)으로 연습해요. 질문과 답은 이 화면에만 두고, 떠오른 생각은 메모로 남길 수 있어요.",
   "career.practice.drill": "꼬리질문 훈련",
   "career.practice.mock": "모의면접",
   "career.practice.pickCard": "연습할 경험 카드",

@@ -68,3 +68,6 @@
 .coding-form label.chip input{position:absolute;inset:0;width:1px!important;height:1px!important;min-height:0;opacity:0;margin:0;padding:0;border:0;pointer-events:none}
 .coding-form label.chip:has(input:focus-visible){outline:3px solid var(--teal);outline-offset:2px}
 .gh-repo .chip{justify-self:start}
+.prep>section>p.muted,.prep>p.muted{max-width:68ch}
+.prep-tools .gh-form{display:flex;align-items:flex-end;gap:10px}
+.prep-tools .gh-form .field{margin:0}
