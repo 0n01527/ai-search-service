@@ -28,19 +28,21 @@ export function guessPurpose(text: string): Purpose {
 
 type Section = 'must' | 'pref' | 'duties' | 'stages' | 'other' | null;
 const HEADERS: [Section, RegExp][] = [
-  ['pref', /(우대\s*사항|우대\s*조건|우대함|preferred|nice to have|plus)/iu],
+  ['pref', /(우대\s*사항|우대\s*조건|우대함|^우대$|preferred|nice to have|plus)/iu],
   ['must', /(자격\s*요건|지원\s*자격|필수\s*(요건|사항|역량)?|필요\s*역량|requirements|qualifications|must have|who we are looking for)/iu],
   ['duties', /(주요\s*업무|담당\s*업무|업무\s*내용|하는\s*일|직무\s*내용|responsibilities|what you.ll do|role description)/iu],
   ['stages', /(전형\s*절차|채용\s*절차|전형\s*방법|채용\s*과정|hiring process|selection process)/iu],
-  ['other', /(근무\s*조건|근무\s*환경|근무지|복리\s*후생|혜택|접수\s*(기간|방법)|마감\s*일?|제출\s*서류|문의|benefits|how to apply|deadline)/iu],
+  // 원문·출처·기관 홈페이지: 가져온 공고 끝에 붙인 줄 (공공기관 실제 공고)
+  ['other', /(원문|출처|기관\s*홈페이지|근무\s*조건|근무\s*환경|근무지|복리\s*후생|혜택|접수\s*(기간|방법)|마감\s*일?|제출\s*서류|문의|benefits|how to apply|deadline)/iu],
 ];
-const BULLET = /^\s*(?:[-–•·*▪▫○●◦✓✔■□◆◇▶▷►→]|\d{1,2}[.)]|[가-하][.)]|\(\d{1,2}\))\s*/u;
+// 공문서 글머리 ㆍ‧∙ 와 영문 소문자 o 글머리("o 학력 제한 없음")도 지운다
+const BULLET = /^\s*(?:[-–•·*▪▫○●◦✓✔■□◆◇▶▷►→ㆍ‧∙]|o(?=\s)|\d{1,2}[.)]|[가-하][.)]|\(\d{1,2}\))\s*/u;
 
 /** 머리글 줄인지: 짧고, 머리글 말이 있고, 끝이 문장이 아니다 */
 function headerOf(line: string): Section | undefined {
   // "접수 기간: 2026.11.20 ~ …"처럼 머리글 뒤에 내용이 붙어도 앞부분만 본다
   const head = line.split(/[:：]/u)[0] ?? line;
-  const t = head.replace(/[[\]【】<>《》■□◆◇#*]/gu, ' ').trim();
+  const t = head.replace(/[[\]【】<>《》■□◆◇#*()（）]/gu, ' ').trim();
   if (t.length > 30) return undefined;
   for (const [sec, re] of HEADERS) if (re.test(t)) return sec;
   return undefined;
@@ -97,11 +99,14 @@ export function parsePostingRules(chunks: Pick<Chunk, 'id' | 'text'>[], o: { tit
     }
     const text = clean(l.text);
     if (text.length < 3 || text.length > 200) continue;
+    // 공공기관 공고의 짧은 갈래 머리말 "(공통)" "[사무]", 그리고 "※ 자세한 사항은 …" 안내는 항목이 아니다
+    if (/^[([（【][^()[\]（）【】]{1,20}[)\]）】]$/u.test(text) || /^※/u.test(text)) continue;
     if (sec === 'must' || sec === 'pref') {
       // 한 줄에 "SQL, Python 가능자"처럼 여러 개면 그대로 한 항목 (원문 문장 단위)
       requirements.push({ text, kind: sec, chunkId: l.chunkId, quote: l.text });
     } else if (sec === 'duties' && duties.length < 3) duties.push(text);
-    else if (sec === 'stages' && !findDates(text, o.today).length) stages.push(...text.split(/\s*(?:→|->|>|›|»|⇒|→)\s*/u).map((s) => s.trim()).filter((s) => s.length > 1));
+    // 전형 절차 칸의 "~확인해 주시기 바랍니다." 같은 안내 문장은 단계가 아니다
+    else if (sec === 'stages' && !findDates(text, o.today).length && !/(니다|세요|바람)\.?$/u.test(text)) stages.push(...text.split(/\s*(?:→|->|>|›|»|⇒|→)\s*/u).map((s) => s.trim()).filter((s) => s.length > 1));
   }
   // 머리글이 없는 공고: "~가능자", "~우대" 같은 줄을 모은다
   if (!requirements.length) {
@@ -122,7 +127,7 @@ export function parsePostingRules(chunks: Pick<Chunk, 'id' | 'text'>[], o: { tit
     ?? '';
   const fromHead = head
     .replace(/\(주\)|㈜|주식회사/gu, ' ').replace(company ? new RegExp(company.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'u') : /$^/u, ' ')
-    .replace(/\b20\d{2}(년|학년도)?\b/gu, ' ').replace(/\([^)]*\)/gu, ' ')
+    .replace(/\b20\d{2}(년|학년도)?\b/gu, ' ').replace(/\([^)]*\)/gu, ' ').replace(/\[\s*\]/gu, ' ')
     .replace(/(채용\s*공고|채용|모집|공고|상반기|하반기|recruit(ment)?|hiring)/giu, ' ')
     .replace(/\s+/gu, ' ').trim();
   const role = all.match(/(?:모집\s*(?:부문|분야|직무)|채용\s*(?:부문|분야|직무)|직무|포지션|position|role)\s*[:：]\s*([^\n]{2,60})/iu)?.[1]?.trim()

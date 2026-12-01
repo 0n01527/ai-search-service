@@ -150,3 +150,25 @@ describe('내 경험과 맞는 순', () => {
     expect(r.ok && r.value.jobs[0]!.match).toMatchObject({ it: true, newcomer: true });
   });
 });
+
+describe('실제 공공기관 공고 꼴 해석 (2026-12 실제 응답에서)', () => {
+  const j = toPublicJob(row({
+    instNm: '한국예시연구원', recrutPbancTtl: '[한국예시연구원] 임시직(AI 에이전트) 채용공고(1127)',
+    aplyQlfcCn: '(공통)\no 해당 분야 학사 학위 이상 소지자\nㆍ정보보안 관련 자격 소지자\n※ 기타 자세한 사항은 붙임 공고문 파일 참조\n[우대]\nㆍ정보보안 분야 근무 경력 2년 이상',
+    prefCondCn: '', prefCn: '', scrnprcdrMthdExpln: '서류전형-전문성 평가\n면접-종합 평가\n합격배수 등 기타 사항은 공고문을 확인해주시기 바랍니다.',
+  }))!;
+  const p = parsePostingRules([{ id: asChunkId('pj:0'), text: publicJobText(j) }], { title: j.title, today: '2026-12-01' });
+  it('괄호 머리말·※ 안내는 빼고, 글머리 기호를 지우고, [우대] 아래는 우대', () => {
+    expect(p.requirements.map((r) => [r.kind, r.text])).toEqual([
+      ['must', '해당 분야 학사 학위 이상 소지자'],
+      ['must', '정보보안 관련 자격 소지자'],
+      ['pref', '정보보안 분야 근무 경력 2년 이상'],
+    ]);
+  });
+  it('전형 절차에 안내 문장·원문 링크·출처가 섞이지 않는다', () => {
+    expect(p.stages).toEqual(['서류전형-전문성 평가', '면접-종합 평가']);
+  });
+  it('직무 이름에 빈 괄호가 남지 않는다', () => {
+    expect(p.role).toBe('임시직');
+  });
+});
