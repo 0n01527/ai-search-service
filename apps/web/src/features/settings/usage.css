@@ -1,7 +1,7 @@
-/* 사용량 대시보드 (FR-29). 막대 색은 dataviz 검사기로 확인: 밝은 #0A8C80 / 어두운 #1FA89A (명도·채도·대비 통과) */
-.usage { --bar: #0A8C80; }  /* 막대·사용 비율 줄 한 계열 */
-:root[data-theme='dark'] .usage { --bar: #1FA89A; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .usage { --bar: #1FA89A; } }
+/* 사용량 대시보드 (FR-29). 막대 색은 가을 팔레트의 단풍색: 밝은 #C4501B / 어두운 #E8834F */
+.usage { --bar: #C4501B; }  /* 막대·사용 비율 줄 한 계열 (가을 단풍) */
+:root[data-theme='dark'] .usage { --bar: #E8834F; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .usage { --bar: #E8834F; } }
 
 /* 읽는 순서: 한 줄 요약 → 카드 셋(누가 했나) → 무엇에 썼나 + 날마다 → 접힌 자세한 숫자 */
 .usage-lead { font-size: 16px; margin: 2px 0 14px; color: var(--ink); }

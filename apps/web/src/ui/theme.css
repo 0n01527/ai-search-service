@@ -171,7 +171,7 @@ body .first-drop{border:3px dashed var(--frame);border-radius:var(--r-l);backgro
 body .first-drop svg{stroke:var(--teal)}
 body .section-h{margin:36px 0 14px}
 body .section-h h2{font-size:18px}
-body .career-strip .stat{display:flex;flex-direction:column;gap:4px}
+body .career-strip .stat{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 body .deadlines li a{font-weight:700}
 @media (max-width:900px){body .home-hero{grid-template-columns:1fr}body .home-hero h1{font-size:34px}body .drop{max-width:none}}
 
@@ -256,3 +256,10 @@ body .chip.comp-chip{background:var(--g);color:var(--on-fill);border-color:var(-
 /* 홈: 오늘 할 일의 첫 번째는 "가장 먼저" — 크게, 은행잎 바탕 */
 body .today-item:first-child{background:color-mix(in srgb,var(--but) 30%,var(--sheet));box-shadow:6px 6px 0 var(--edge);padding:18px 18px}
 body .today-item:first-child h3{font-size:17px}
+
+/* 탭은 한 줄로: 좁은 화면에서 글자가 두 줄로 깨지지 않게, 넘치면 탭 줄 안에서만 옆으로 */
+body .seg-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}
+body .seg-tabs button{white-space:nowrap;flex:0 0 auto}
+@media (max-width:480px){body .seg-tabs button{padding:8px 12px}}
+/* 휴대폰 위쪽 아이콘 줄: 지금 화면 아이콘이 흐리게 묻히던 것 → 옆 메뉴와 같은 노란 칸 */
+body .mobile-more a[aria-current="page"]{background:var(--but);color:var(--on-fill);border-radius:10px}

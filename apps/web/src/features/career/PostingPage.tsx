@@ -66,7 +66,7 @@ export function PostingPage() {
             <Link className="btn primary" to={`/interview/${encodeURIComponent(id)}`}><FormattedMessage id="career.posting.interview" /></Link>
             <Link className="btn" to={`/essay?posting=${encodeURIComponent(id)}`}><FormattedMessage id="nav.essay" /></Link>
             <button className="btn" onClick={() => setEditing(true)}><FormattedMessage id="career.posting.edit" /></button>
-            <Link className="btn ghost" to={`/items/${encodeURIComponent(id)}`}><FormattedMessage id="career.posting.source" /></Link>
+            <Link className="btn" to={`/items/${encodeURIComponent(id)}`}><FormattedMessage id="career.posting.source" /></Link>
           </div>
         </div>
       </header>

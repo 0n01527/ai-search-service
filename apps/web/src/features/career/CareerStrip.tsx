@@ -28,13 +28,13 @@ export function CareerStrip() {
           ) : <p style={{ margin: '6px 0 0' }}><Link to="/postings"><FormattedMessage id="home.career.addPosting" /></Link></p>}
         </div>
         <div className="stat">
+          <span><FormattedMessage id="home.career.exps" /></span>
           <b>{exps.isPending ? '…' : <FormattedMessage id="home.career.expCount" values={{ n: exps.data?.length ?? 0 }} />}</b>
-          <span><FormattedMessage id="home.career.exps" /></span>{' '}
           <Link to="/experiences"><FormattedMessage id="home.career.openExps" /></Link>
         </div>
         <div className="stat">
-          <b>{postings.isPending ? '…' : <FormattedMessage id="home.career.activeCount" values={{ n: active, total: cards.length }} />}</b>
           <span><FormattedMessage id="home.career.active" /></span>
+          <b>{postings.isPending ? '…' : <FormattedMessage id="home.career.activeCount" values={{ n: active, total: cards.length }} />}</b>
         </div>
       </div>
     </>
