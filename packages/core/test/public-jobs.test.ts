@@ -13,8 +13,18 @@ describe('공공기관 공고 응답 해석', () => {
     const r = parsePublicJobs(JSON.stringify({ resultCode: 200, resultMsg: '성공', totalCount: 2, result: [row(), row({ recrutPblntSn: 290002, srcUrl: 'javascript:alert(1)' })] }));
     expect(r.total).toBe(2);
     expect(r.jobs[0]).toMatchObject({ id: '290001', institution: '한국예시공단', start: '2026-11-25', end: '2026-12-10', headcount: 3, ongoing: true });
-    // http(s)가 아닌 원문 링크는 버리고 잡알리오 상세 주소를 쓴다
-    expect(r.jobs[1]!.url).toBe('https://job.alio.go.kr/recruitview.do?idx=290002');
+    // 원문은 언제나 잡알리오 상세, srcUrl은 http(s)일 때만 기관 홈페이지로
+    expect(r.jobs[0]!.url).toBe('https://job.alio.go.kr/recruitview.do?idx=290001');
+    expect(r.jobs[0]!.homepage).toBe('https://job.alio.go.kr/recruitview.do?idx=290001');
+    expect(r.jobs[1]!.homepage).toBe('');
+  });
+  it('실제 응답 꼴: 우대 두 칸을 합치고 \r·None을 지운다', () => {
+    const j = toPublicJob(row({ srcUrl: 'https://www.ex.co.kr', prefCondCn: '직무관련 자격증 우대', prefCn: '자세한 내용은 공고문 참조', aplyQlfcCn: 'o 학력 제한 없음\r\no 결격사유 없는 자\r', scrnprcdrMthdExpln: 'None' }))!;
+    expect(j.preference).toBe('직무관련 자격증 우대\n자세한 내용은 공고문 참조');
+    expect(j.qualification).toBe('o 학력 제한 없음\no 결격사유 없는 자');
+    expect(j.process).toBe('');
+    expect(j.homepage).toBe('https://www.ex.co.kr');
+    expect(publicJobText(j)).toContain('기관 홈페이지: https://www.ex.co.kr');
   });
   it('제목이나 번호가 없는 줄은 건너뛴다', () => {
     expect(toPublicJob({ instNm: 'x' })).toBeNull();

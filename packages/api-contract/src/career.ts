@@ -71,7 +71,7 @@ export interface TrendDto { competencyId: string; name: string; count: number; p
 
 /** GitHub 포트폴리오 (2026-12) */
 /** 공공기관 실제 공고 (공공데이터포털 「재정경제부_공공기관 채용정보 조회서비스」) */
-export interface PublicJobDto { id: string; institution: string; title: string; start: string | null; end: string | null; recruitType: string; hireTypes: string; regions: string; ncs: string; education: string; headcount: number | null; qualification: string; preference: string; process: string; url: string; ongoing: boolean }
+export interface PublicJobDto { id: string; institution: string; title: string; start: string | null; end: string | null; recruitType: string; hireTypes: string; regions: string; ncs: string; education: string; headcount: number | null; qualification: string; preference: string; process: string; url: string; homepage: string; ongoing: boolean }
 export interface PublicJobsDto { jobs: PublicJobDto[]; total: number; fetched: number; source: { name: string; portal: string; license: string; url: string } }
 export interface GithubRepoDto { name: string; fullName: string; description: string; language: string | null; stars: number; fork: boolean; pushedAt: string; htmlUrl: string; topics: string[]; homepage: string | null }
 export type RepoCheckIdDto = 'readme' | 'run' | 'stack' | 'visual' | 'story' | 'tests' | 'ci' | 'commits' | 'messages' | 'recent' | 'description' | 'own';

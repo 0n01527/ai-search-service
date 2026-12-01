@@ -27,7 +27,10 @@ export interface PublicJob {
   qualification: string;
   preference: string;
   process: string;
+  /** 잡알리오 공고 상세 (원문) */
   url: string;
+  /** 기관 홈페이지 (API의 srcUrl) */
+  homepage: string;
   ongoing: boolean;
 }
 
@@ -40,7 +43,7 @@ export function ymd(v: unknown): string | null {
   const m = String(v ?? '').replace(/\D/gu, '').match(/^(\d{4})(\d{2})(\d{2})/u);
   return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
-const str = (v: unknown, max = 2000): string => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').replace(/\r/gu, '').replace(/[ \t]+/gu, ' ').trim().slice(0, max);
+const str = (v: unknown, max = 2000): string => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').replace(/\r/gu, '').replace(/^None$/u, '').replace(/[ \t]+/gu, ' ').trim().slice(0, max);
 
 /** 응답 한 줄 → PublicJob. 필드가 빠져 있어도 깨지지 않는다 */
 export function toPublicJob(r: Record<string, unknown>): PublicJob | null {
@@ -62,10 +65,12 @@ export function toPublicJob(r: Record<string, unknown>): PublicJob | null {
     education: str(r.acbgCondNmLst, 120),
     headcount: Number.isFinite(n) && n > 0 ? n : null,
     qualification: str(r.aplyQlfcCn),
-    preference: str(r.prefCondCn),
+    // 우대 조건(짧은 요약)과 우대 내용(자세한 글)이 따로 온다
+    preference: [...new Set([str(r.prefCondCn), str(r.prefCn)].filter((x) => x && x !== 'None'))].join('\n'),
     process: str(r.scrnprcdrMthdExpln, 1000),
-    // 원문 링크는 http(s)만. 없으면 잡알리오 상세 주소
-    url: /^https?:\/\//iu.test(src) ? src : `https://job.alio.go.kr/recruitview.do?idx=${encodeURIComponent(id)}`,
+    // 원문은 잡알리오 공고 상세. srcUrl은 기관 홈페이지라 따로 둔다(http(s)만)
+    url: `https://job.alio.go.kr/recruitview.do?idx=${encodeURIComponent(id)}`,
+    homepage: /^https?:\/\//iu.test(src) ? src : '',
     ongoing: str(r.ongoingYn, 2).toUpperCase() !== 'N',
   };
 }
@@ -129,6 +134,7 @@ export function publicJobText(j: PublicJob): string {
     j.process && `전형 절차\n${j.process}`,
     '',
     `원문: ${j.url}`,
+    j.homepage && `기관 홈페이지: ${j.homepage}`,
     `출처: ${PUBLIC_JOBS_SOURCE.portal} 「${PUBLIC_JOBS_SOURCE.name}」 (${PUBLIC_JOBS_SOURCE.license})`,
   ].filter((x) => typeof x === 'string').join('\n').replace(/\n{3,}/gu, '\n\n').trim();
 }
