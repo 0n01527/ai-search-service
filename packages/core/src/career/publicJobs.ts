@@ -95,9 +95,12 @@ export function parsePublicJobs(body: string): { jobs: PublicJob[]; total: numbe
   return { jobs, total: Number.isFinite(total) ? total : jobs.length };
 }
 
-/** 컴퓨터공학 쪽 공고인지: NCS 정보통신 또는 제목·자격에 IT 낱말 */
-const IT_WORDS = /(정보\s*통신|전산|정보\s*기술|정보\s*보안|\bIT\b|ICT|소프트웨어|\bSW\b|개발자?|프로그래|데이터|빅데이터|인공지능|\bAI\b|클라우드|네트워크|시스템\s*(운영|관리|개발)|보안|디지털)/iu;
-export const isItJob = (j: PublicJob) => IT_WORDS.test(`${j.ncs} ${j.title} ${j.recruitType}`);
+/**
+ * 컴퓨터공학 쪽 공고인지: NCS가 정보통신이거나, 제목(기관 이름은 뺀다)에 IT 직무 낱말.
+ * "보안"만으로는 경비직, "개발"만으로는 기관 이름(○○개발)이 걸려서 더 좁은 낱말만 본다.
+ */
+const IT_WORDS = /(전산|정보\s*(기술|보안|화|시스템|통신)|\bIT\b|ICT|소프트웨어|\bSW\b|개발자|(웹|앱|SW|시스템|서비스|플랫폼|프로그램)\s*개발|프로그래|빅데이터|데이터\s*(분석|엔지니어|관리)|인공지능|\bAI\b|클라우드|네트워크|사이버|보안\s*(관제|엔지니어|운영))/iu;
+export const isItJob = (j: PublicJob) => /정보\s*통신/u.test(j.ncs) || IT_WORDS.test(j.title.split(j.institution).join(' '));
 
 export interface PublicJobFilter { q?: string; itOnly?: boolean; newcomer?: boolean }
 export function filterPublicJobs(jobs: PublicJob[], f: PublicJobFilter, today: string): PublicJob[] {

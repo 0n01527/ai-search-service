@@ -62,6 +62,15 @@ describe('공공기관 공고 거르기', () => {
     expect(filterPublicJobs(jobs, { q: '시설' }, '2026-12-01').map((j) => j.id)).toEqual(['2']);
     expect(isItJob(jobs[1]!)).toBe(false);
   });
+  it('IT 판별: 경비 "보안"·기관 이름 "개발"은 빼고, 전산·AI·정보보안은 넣는다', () => {
+    const j = (t: string, inst = '한국예시공단', ncs = '사업관리') => toPublicJob(row({ recrutPbancTtl: t, instNm: inst, ncsCdNmLst: ncs }))!;
+    expect(isItJob(j('2026년 임시직원 채용(간호사, 업무보조, 보안)'))).toBe(false);
+    expect(isItJob(j('한국체육산업개발(주) 지원직 채용공고', '한국체육산업개발(주)'))).toBe(false);
+    expect(isItJob(j('박사후 연수연구원(첨단방사선AI융합연구팀) 채용'))).toBe(true);
+    expect(isItJob(j('전산직 신입 채용'))).toBe(true);
+    expect(isItJob(j('정보보안 관제 인력 채용'))).toBe(true);
+    expect(isItJob(j('시설 유지보수 채용', '한국예시공단', '정보통신'))).toBe(true);
+  });
 });
 
 describe('가져오기 본문', () => {
