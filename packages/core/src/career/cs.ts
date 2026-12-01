@@ -77,10 +77,14 @@ export function pickCsTopics(a: { reqs: Pick<Requirement, 'text' | 'competencyId
   const max = a.max ?? 2;
   const want: string[] = [];
   for (const r of a.reqs) for (const k of [r.competencyId, ...tagCompetencies(r.text)]) if (k && !want.includes(k)) want.push(k);
-  const scored = CS_TOPICS.map((t, i) => ({ t, score: t.competencies.reduce((s, c) => s + (want.includes(c) ? 10 - Math.min(9, want.indexOf(c)) : 0), 0), i }))
-    .filter((x) => x.score > 0).sort((x, y) => y.score - x.score || x.i - y.i).map((x) => x.t);
+  // 공고 기술과 겹칠수록, 그리고 그 직무 면접에서 가장 흔히 묻는 주제(직무 기본)일수록 먼저
+  const typical = roleDefaults(a.role);
+  const scored = CS_TOPICS.map((t, i) => {
+    const fit = t.competencies.reduce((s, c) => s + (want.includes(c) ? 10 - Math.min(9, want.indexOf(c)) : 0), 0);
+    return { t, score: fit + (fit && typical.includes(t.id) ? 15 : 0), i };
+  }).filter((x) => x.score > 0).sort((x, y) => y.score - x.score || x.i - y.i).map((x) => x.t);
   const out: CsTopic[] = [];
-  for (const t of [...scored, ...roleDefaults(a.role).map((id) => BY_ID.get(id)!)]) {
+  for (const t of [...scored, ...typical.map((id) => BY_ID.get(id)!)]) {
     if (out.length >= max) break;
     if (!out.some((o) => o.id === t.id || o.area === t.area)) out.push(t);
   }

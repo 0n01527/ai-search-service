@@ -25,6 +25,10 @@ describe('CS 기본기 문제 은행', () => {
     expect(t[0]!.area).toBe('db');
     expect(t[1]!.area).not.toBe('db');
   });
+  it('백엔드 공고(Java·SQL)면 DB 인덱스와 프로세스·스레드처럼 그 직무에서 흔한 주제가 먼저', () => {
+    const t = pickCsTopics({ reqs: [req('Java 또는 Python으로 웹 API를 만들어 본 경험', 'java'), req('SQL로 데이터를 다룰 수 있는 분', 'sql'), req('Docker 배포 경험', 'cloud')], role: '백엔드 개발 (신입)' });
+    expect(t.map((x) => x.id)).toEqual(['db-index', 'os-process-thread']);
+  });
   it('기술 요구가 없으면 직무 이름으로 기본 주제', () => {
     expect(pickCsTopics({ reqs: [req('성실한 분')], role: '프론트엔드 개발자' }).map((t) => t.id)).toEqual(['net-url-flow', 'web-cors']);
     expect(pickCsTopics({ reqs: [], role: '' })).toHaveLength(2);
