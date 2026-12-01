@@ -461,6 +461,9 @@ export async function listPostingCards(d: CareerDeps, user: User): Promise<Posti
   const t = today(d);
   const out: PostingCard[] = [];
   for (const p of postings) {
+    // 휴지통에 있는 자료에서 나온 공고는 어디에도 보이지 않는다 (오늘 할 일·추천·지도 포함)
+    const item = await d.items.get(user.id, p.itemId);
+    if (!item || item.trashedAt !== null) continue;
     const [reqs, ms] = await Promise.all([d.career.listRequirements(user.id, p.itemId), d.career.listMatches(user.id, p.itemId)]);
     out.push({ posting: p, application: appBy.get(p.itemId) ?? { postingId: p.itemId, userId: user.id, stage: 'interested', dates: {}, memo: '', updatedAt: 0 }, readiness: readiness(reqs, ms), dDay: dDay(p.deadline, t), requirementCount: reqs.length });
   }

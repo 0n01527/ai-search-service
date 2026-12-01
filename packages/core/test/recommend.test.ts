@@ -38,6 +38,12 @@ describe('오늘 할 일 추천', () => {
     const r = await todayActions(deps(), user);
     expect(r.map((a) => a.kind)).toEqual(['add_experience', 'add_posting']);
   });
+  it('휴지통에 넣은 공고는 오늘 할 일에 나오지 않는다', async () => {
+    const d = await world();
+    await d.items.update(user.id, asItemId('p1'), { trashedAt: 1 });
+    const r = await todayActions(d, user);
+    expect(r.some((a) => a.target.postingId === 'p1')).toBe(false);
+  });
   it('마감이 가까운데 지원 전이면 맨 위에, 이유(회사·D-day·준비도)와 함께', async () => {
     const r = await todayActions(await world(), user);
     expect(r[0]).toMatchObject({ kind: 'apply_deadline', target: { postingId: 'p1' }, params: { company: '호서테크', dDay: 3 } });
