@@ -34,3 +34,14 @@ describe('도토리 창고', () => {
     expect(within(shelf).getByText('데이터·AI')).toBeInTheDocument();
   });
 });
+
+import { acornPile } from '../src/features/storage/StoragePage';
+describe('창고 속 도토리 배치', () => {
+  it.each([[3, { w: 150, h: 110 }], [6, { w: 230, h: 160 }], [12, { w: 270, h: 185 }], [40, { w: 300, h: 210 }]])('%i개는 벽 안쪽에, 줄마다 가운데로', (n, shape) => {
+    const pile = acornPile(n, shape);
+    const left = 160 - shape.w / 2 + 14, right = 160 + shape.w / 2 - 14;
+    for (const a of pile) { expect(a.x - 9 * 1.15).toBeGreaterThanOrEqual(left); expect(a.x + 9 * 1.15).toBeLessThanOrEqual(right); }
+    const first = pile.filter((a) => a.y === pile[0]!.y);
+    expect((first[0]!.x + first[first.length - 1]!.x) / 2).toBeCloseTo(160);
+  });
+});

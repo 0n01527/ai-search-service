@@ -16,6 +16,22 @@ const AcornDot = ({ x, y, r = 1 }: { x: number; y: number; r?: number }) => (
   </g>
 );
 
+/** 창고 안 도토리 크기와 간격 (벽과 겹치지 않게, 줄마다 가운데로) */
+const ACORN_R = 1.15;
+const GAP = 24;
+export function acornPile(n: number, shape: { w: number; h: number }): { x: number; y: number }[] {
+  const inner = shape.w - 28 - 16; // 벽 두께 14씩 + 양옆 여유 8씩
+  const cols = Math.max(1, Math.floor(inner / GAP));
+  const rows = Math.max(1, Math.floor((shape.h - 70) / (GAP * 0.9)));
+  const shown = Math.min(n, cols * rows);
+  const out: { x: number; y: number }[] = [];
+  for (let row = 0; row * cols < shown; row++) {
+    const inRow = Math.min(cols, shown - row * cols);
+    for (let c = 0; c < inRow; c++) out.push({ x: 160 + (c - (inRow - 1) / 2) * GAP, y: 226 - 13 * ACORN_R - row * GAP * 0.9 });
+  }
+  return out;
+}
+
 /** 단계마다 창고 크기 (나무 구멍 → 바구니 → 나무 창고 → 큰 창고 → 도토리 성) */
 const SHAPES = [
   { w: 150, h: 110 }, { w: 190, h: 130 }, { w: 230, h: 160 }, { w: 270, h: 185 }, { w: 300, h: 210 },
@@ -41,8 +57,7 @@ export function StoragePage() {
   }));
   // 볼 빵빵: 단계마다 볼이 커지고 몸이 살짝 통통해진다
   const cheek = 0.7 + lv.level * 0.16;
-  const shown = Math.min(n, 30);
-  const cols = Math.max(4, Math.round(shape.w / 26));
+  const pile = acornPile(n, shape);
 
   return (
     <div className="page storage">
@@ -60,14 +75,10 @@ export function StoragePage() {
             <span className="cheek l" style={{ transform: `scale(${cheek})` }} />
             <span className="cheek r" style={{ transform: `scale(${cheek})` }} />
           </div>
-          <svg className="st-barn" viewBox="0 0 320 240" style={{ width: `${(shape.w / 300) * 100}%` }}>
+          <svg className="st-barn" viewBox={`${160 - shape.w / 2 - 4} ${230 - shape.h - 4} ${shape.w + 8} ${shape.h + 8}`} style={{ width: `${(shape.w / 300) * 100}%` }}>
             <path d={`M${160 - shape.w / 2} 230V${230 - shape.h + 40}L160 ${230 - shape.h}L${160 + shape.w / 2} ${230 - shape.h + 40}V230Z`} fill="#C9703A" stroke="#3B2414" strokeWidth="4" strokeLinejoin="round" />
             <path d={`M${160 - shape.w / 2 + 14} 226V${230 - shape.h + 50}L160 ${230 - shape.h + 16}L${160 + shape.w / 2 - 14} ${230 - shape.h + 50}V226Z`} fill="#FFE8C8" />
-            {Array.from({ length: shown }, (_, i) => {
-              const row = Math.floor(i / cols), col = i % cols;
-              const x = 160 - ((cols - 1) * 24) / 2 + col * 24 + (row % 2 ? 12 : 0);
-              return <AcornDot key={i} x={Math.min(x, 160 + shape.w / 2 - 26)} y={208 - row * 20} />;
-            })}
+            {pile.map((a, i) => <AcornDot key={i} x={a.x} y={a.y} r={ACORN_R} />)}
           </svg>
         </div>
         <div className="st-info">
