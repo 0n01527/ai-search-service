@@ -129,7 +129,7 @@ export function parsePostingRules(chunks: Pick<Chunk, 'id' | 'text'>[], o: { tit
     ?? '';
   const fromHead = head
     .replace(/\(주\)|㈜|주식회사/gu, ' ').replace(company ? new RegExp(company.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'u') : /$^/u, ' ')
-    .replace(/\b20\d{2}(년|학년도)?\b/gu, ' ').replace(/\([^)]*\)/gu, ' ').replace(/\[\s*\]/gu, ' ')
+    .replace(/(?<![0-9])20\d{2}\s*(?:학년도|년도|년)?(?![0-9])/gu, ' ').replace(/\([^)]*\)/gu, ' ').replace(/\[\s*\]/gu, ' ')
     .replace(/(채용\s*공고|채용|모집|공고|상반기|하반기|recruit(ment)?|hiring)/giu, ' ')
     .replace(/\s+/gu, ' ').trim();
   const role = all.match(/(?:모집\s*(?:부문|분야|직무)|채용\s*(?:부문|분야|직무)|직무|포지션|position|role)\s*[:：]\s*([^\n]{2,60})/iu)?.[1]?.trim()

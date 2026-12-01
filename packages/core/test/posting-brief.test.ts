@@ -38,3 +38,11 @@ describe('지원 조건', () => {
   it.each(['임용일 기준 만 34세 이하 청년', '임용 예정일부터 근무 가능', '직무 관련 학과 전공', '공단 인사규정 결격사유에 해당하지 않음'])('%s → 조건', (t) => expect(isCondition(t)).toBe(true));
   it.each(['SQL 가능자', 'Python 데이터 분석 경험', '협업 도구 사용 경험'])('%s → 경험으로 채움', (t) => expect(isCondition(t)).toBe(false));
 });
+
+describe('제목에서 연도 빼기', () => {
+  it('"2027년 제1차 신규직원" → "년"이 남지 않는다', () => {
+    const p = parsePostingRules([{ id: 'c0' as never, text: '2027년 제1차 신규직원 제한경쟁 채용' }], { title: 't', today: '2026-12-01' });
+    expect(p.role.startsWith('년')).toBe(false);
+    expect(p.role).toContain('제1차 신규직원');
+  });
+});
