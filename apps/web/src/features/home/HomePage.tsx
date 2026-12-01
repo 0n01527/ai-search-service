@@ -11,6 +11,9 @@ import { PasteModal } from '../ingest/PasteModal';
 import { CareerStrip } from '../career/CareerStrip';
 import { Mascot } from '../../ui/Mascot';
 
+/** 완료 표정을 보여 주는 시간 */
+export const DONE_HOLD_MS = 3500;
+
 const EXAMPLES = ['home.example.1', 'home.example.2', 'home.example.3', 'home.example.4'];
 
 /** 홈: 큰 검색창, 드롭 카드, 예시 검색어, 처리 중·최근 항목, 통계 (FR-01·05) */
@@ -30,7 +33,16 @@ export function HomePage() {
   const camRef = useRef<HTMLInputElement>(null);
   const busy = tasks.some((t) => t.stage !== 'done' && t.stage !== 'error' && t.stage !== 'awaiting');
   // 도큐리 표정: 올리는 중 > 실패가 있음 > 다 끝남 > 평소
-  const mood = busy ? 'upload' : tasks.some((t) => t.stage === 'error') ? 'error' : tasks.length && tasks.every((t) => t.stage === 'done') ? 'done' : 'idle';
+  const allDone = !busy && tasks.length > 0 && tasks.every((t) => t.stage === 'done');
+  // "다 정리했어요!"는 끝난 순간 잠깐만 (계속 떠 있으면 어색하다). 몇 초 뒤 평소 표정으로 돌아간다
+  const doneKey = allDone ? tasks.map((t) => t.key).join(',') : '';
+  const [quietKey, setQuietKey] = useState('');
+  useEffect(() => {
+    if (!doneKey) return;
+    const t = setTimeout(() => setQuietKey(doneKey), DONE_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [doneKey]);
+  const mood = busy ? 'upload' : tasks.some((t) => t.stage === 'error') ? 'error' : allDone && quietKey !== doneKey ? 'done' : 'idle';
 
   // 처리 중이면 최근 목록도 조금씩 새로 고친다
   useEffect(() => {

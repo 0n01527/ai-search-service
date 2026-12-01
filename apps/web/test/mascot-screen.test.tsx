@@ -18,6 +18,17 @@ describe('도큐리', () => {
     // 드롭 카드와 휴대폰용 상태 줄 둘 다 같은 표정 (화면 폭에 따라 하나만 보인다)
     const done = await screen.findAllByText('다 정리했어요!', {}, { timeout: 8000 });
     expect(done.map(mood)).toEqual(['done', 'done']);
+    // 끝난 뒤 잠깐만 보이고 평소 표정으로 돌아간다 (계속 떠 있으면 어색하다)
+    await waitFor(() => expect(screen.queryByText('다 정리했어요!')).toBeNull(), { timeout: 6000 });
+    expect(mood(screen.getByText('자료 주세요!'))).toBe('idle');
+  }, 20000);
+  it('로고를 누르면 찾기 처음 화면으로 간다', async () => {
+    const api = mockApiClient({ signedIn: true, processMs: 0 });
+    render(<App container={tc(api)} memory={['/storage']} locale="ko" />);
+    const logos = await screen.findAllByRole('link', { name: '잡도리 처음 화면(찾기)으로' });
+    expect(logos.length).toBeGreaterThan(0);
+    fireEvent.click(logos[0]!);
+    expect(await screen.findByText('자료 주세요!')).toBeInTheDocument();
   });
   it('빈 화면에는 평소 표정, 없는 자료(오류)에는 오류 표정. 그림은 화면 읽기에서 숨긴다', async () => {
     const api = mockApiClient({ signedIn: true, processMs: 0 });

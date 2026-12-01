@@ -4,6 +4,7 @@
  *  - 코딩 테스트: 풀이 기록을 내가 적고, 유형별로 혼자 풀 수 있는지·다시 풀 차례를 본다 (기록은 이 브라우저에만)
  *  - GitHub 포트폴리오: 공개 저장소를 서버가 읽어 README·커밋·테스트·CI를 점검하고 공고 요구와 비교
  */
+import { githubLogin } from './githubLogin';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -247,7 +248,7 @@ function GithubPrep() {
     onSuccess: (e) => { void qc.invalidateQueries({ queryKey: careerKey('experiences') }); toast(intl.formatMessage({ id: 'prep.gh.carded' }, { title: e.title }), 'done'); },
     onError: (e) => toast(errText(e), 'error'),
   });
-  const submit = (e: React.FormEvent) => { e.preventDefault(); const v = typed.trim().replace(/^https?:\/\/github\.com\//iu, '').split('/')[0] ?? ''; setLogin(v); setRepo(null); };
+  const submit = (e: React.FormEvent) => { e.preventDefault(); setLogin(githubLogin(typed)); setRepo(null); };
   return (
     <section aria-labelledby="gh-h">
       <h2 id="gh-h" className="sr"><FormattedMessage id="prep.tab.github" /></h2>

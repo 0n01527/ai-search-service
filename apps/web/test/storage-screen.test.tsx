@@ -26,7 +26,7 @@ describe('도토리 창고', () => {
     expect(await screen.findByText('2단계 · 도토리 바구니')).toBeInTheDocument();
     expect(screen.getByText('도토리 4개')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: '다음 단계까지' })).toHaveAttribute('aria-valuenow', '33');
-    expect(screen.getByText(/2개 더 모으면 나무 창고로 넓어져요/u)).toBeInTheDocument();
+    expect(screen.getByText(/2개 더 모으면 나무 창고 단계로 넓어져요/u)).toBeInTheDocument();
   });
   it('갈래별 도토리: 경험이 있는 역량 수를 갈래마다 보여 준다', async () => {
     render(<App container={tc(await withCards(1))} memory={['/storage']} locale="ko" />);

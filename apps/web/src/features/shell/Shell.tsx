@@ -1,4 +1,4 @@
-import { NavLink, Outlet, Navigate, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, Navigate, useNavigate } from 'react-router';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useAuthActions, useMe } from '../auth/session';
 import { BrandMark, IconBoard, IconCard, IconLibrary, IconLogout, IconChat, IconCode, IconMap, IconPen, IconPlus, IconPosting, IconSearch, IconSettings, IconAcorn } from '../../ui/icons';
@@ -43,10 +43,11 @@ export function Shell() {
     <IngestProvider>
     <div className="app">
       <aside className="rail">
-        <div className="brand">
+        {/* 로고를 누르면 찾기 처음 화면으로 */}
+        <Link className="brand" to="/" aria-label={label('nav.toHome')}>
           <BrandMark />
           <div><b><FormattedMessage id="app.name" /></b><small><FormattedMessage id="app.tagline" /></small></div>
-        </div>
+        </Link>
         <nav className="nav" aria-label={label('nav.main')}>
           {NAV.map(({ to, id, Icon, ...rest }) => (
             <NavLink key={to} to={to} end={'end' in rest} title={label(id)}>
@@ -67,7 +68,7 @@ export function Shell() {
       </aside>
       <main>
         <div className="mobile-top">
-          <div className="row"><BrandMark /><b><FormattedMessage id="app.name" /></b></div>
+          <Link className="row brand-mini" to="/" aria-label={label('nav.toHome')}><BrandMark /><b><FormattedMessage id="app.name" /></b></Link>
           <nav className="row mobile-more" aria-label={label('nav.more')}>
             {NAV.filter((n) => !TABS.includes(n.to)).map(({ to, id, Icon }) => (
               <NavLink key={to} to={to} className="btn ghost" title={label(id)}><Icon /><span className="sr">{label(id)}</span></NavLink>

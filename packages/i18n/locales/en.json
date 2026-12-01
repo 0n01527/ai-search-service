@@ -3,6 +3,7 @@
   "app.tagline": "Your own job-prep workspace",
   "nav.main": "Main menu",
   "nav.home": "Search",
+  "nav.toHome": "Jobdori home (Search)",
   "nav.library": "Library",
   "nav.universe": "Knowledge universe",
   "nav.storage": "Acorn storage",
