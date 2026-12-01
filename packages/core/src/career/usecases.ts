@@ -407,9 +407,12 @@ export async function refreshInterview(d: CareerDeps, user: User, postingId: Ite
   const rules = await ruleQuestions(d, user, postingId);
   if (!rules.ok) return rules;
   const now = d.clock.now();
-  const fresh = rules.value.filter((q) => !kept.some((k) => k.text === q.text));
+  // 같은 질문 = 글이 같거나, 같은 종류로 같은 요구 항목·경험 카드를 묻는 것. 답은 그대로 두고 글만 새 판으로 바꾼다 (예전 조사 오류 등)
+  const same = (k: InterviewQuestion, q: Omit<InterviewQuestion, 'id' | 'ord'>) =>
+    k.text === q.text || (k.kind === q.kind && !!k.source.requirementId && k.source.requirementId === q.source.requirementId && k.source.experienceId === q.source.experienceId);
+  const fresh = rules.value.filter((q) => !kept.some((k) => same(k, q)));
   const qs: InterviewQuestion[] = [
-    ...kept.map((q, i) => ({ ...q, ord: i })),
+    ...kept.map((k, i) => ({ ...k, text: (k.by === 'rules' && rules.value.find((q) => same(k, q))?.text) || k.text, ord: i })),
     // 답을 남긴 질문과 같은 시각이어도 id가 겹치지 않게 새 id를 붙인다 (':q' 앞이 공고 id라는 형식은 지킨다)
     ...fresh.map((q, i): InterviewQuestion => ({ ...q, id: `${postingId}:q${kept.length + i}:${d.ids.next()}`, ord: kept.length + i })),
   ];

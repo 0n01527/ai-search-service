@@ -330,6 +330,15 @@ describe('유스케이스: 공고·경험 → 갭 분석 → 면접 → 보드',
     expect(qs.filter((q) => q.text === first.text)).toHaveLength(1); // 같은 질문은 두 번 나오지 않는다
     expect(qs.map((q) => q.ord)).toEqual(qs.map((_, i) => i));
     expect(r.value.refining).toBe(false); // 답이 있으면 Claude 결과는 쓰지 않으니 맡기지도 않는다
+    // 답을 쓴 질문의 글이 예전 판(조사만 다름)이어도 같은 요구 항목을 묻는 새 질문과 겹치지 않고, 글은 새 판으로
+    const withReq = r.value.questions.find((q) => q.source.requirementId && q.kind === 'job' && !q.answer)!;
+    await answerQuestion(d, user, asItemId('post'), withReq.id, '스키마를 설계했어요');
+    await d.career.saveQuestion({ ...(await d.career.listQuestions(U, asItemId('post'))).find((q) => q.id === withReq.id)!, text: withReq.text.replace('과 관련해', '와 관련해') + ' (예전 판)' });
+    const r2 = await refreshInterview(d, user, asItemId('post'));
+    if (!r2.ok) throw new Error();
+    const sameReq = r2.value.questions.filter((q) => q.kind === 'job' && q.source.requirementId === withReq.source.requirementId && q.source.experienceId === withReq.source.experienceId);
+    expect(sameReq).toHaveLength(1);
+    expect(sameReq[0]).toMatchObject({ id: withReq.id, answer: '스키마를 설계했어요', text: withReq.text });
     expect((await d.career.listQuestions(U, asItemId('post'))).length).toBe(qs.length);
   });
   it('용도를 바꾸면 그 자료의 해석을 지우고 다시 한다', async () => {
