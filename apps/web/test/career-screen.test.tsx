@@ -49,7 +49,8 @@ describe('공고 → 갭 분석', () => {
     // 요약 칸에도 같은 공고 링크가 있어서, 탑승권 카드를 고른다
     const link = (await screen.findAllByRole('link', { name: /호서테크/u })).find((l) => l.classList.contains('ticket'))!;
     // 읽어 주는 D-day 칩 + 장식인 탑승권 조각(화면 읽기에서 숨김)
-    expect(within(link).getAllByText(/D-\d+/u)).toHaveLength(2);
+    expect(within(link).getByText(/마감 \d+일 전/u)).toBeInTheDocument();
+    expect(within(link).getByText(/D-\d+/u)).toBeInTheDocument();
     expect(link.querySelector('.stub')).toHaveAttribute("aria-hidden", "true");
     expect(within(link).getByRole('meter', { name: '준비도' })).toBeInTheDocument();
     await userEvent.click(link);

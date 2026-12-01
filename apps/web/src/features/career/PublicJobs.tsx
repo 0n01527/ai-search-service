@@ -23,6 +23,8 @@ export function PublicJobs() {
   const [it, setIt] = useState(true);
   const [newcomer, setNewcomer] = useState(false);
   const [forMe, setForMe] = useState(true);
+  // 정렬: 마감 빠른 순(기본) / 내 경험과 맞는 순
+  const [sort, setSort] = useState<'end' | 'match'>('end');
   const [taken, setTaken] = useState<Set<string>>(new Set());
   const list = useQuery({ queryKey: ['career', 'public-jobs', q, it, newcomer, forMe], queryFn: () => api.career.publicJobs({ q, it, newcomer, forMe }), enabled: open, staleTime: 10 * 60_000, retry: false });
   const off = list.error instanceof ApiError && list.error.code === 'public_jobs_off';
@@ -71,8 +73,13 @@ export function PublicJobs() {
                 {forMe && <> · <FormattedMessage id={list.data.forMe ? 'career.pj.forMeOn' : 'career.pj.forMeNone'} values={{ n: list.data.experiences }} /></>}
               </p>
               {!list.data.jobs.length && <p className="muted"><FormattedMessage id="career.pj.none" /></p>}
+              <div className="pj-sort" role="group" aria-label={intl.formatMessage({ id: 'career.pj.sort' })}>
+                <span><FormattedMessage id="career.pj.sort" /></span>
+                <button type="button" className={`chip toggle${sort === 'end' ? ' on' : ''}`} aria-pressed={sort === 'end'} onClick={() => setSort('end')}><FormattedMessage id="career.pj.sort.end" /></button>
+                <button type="button" className={`chip toggle${sort === 'match' ? ' on' : ''}`} aria-pressed={sort === 'match'} onClick={() => setSort('match')}><FormattedMessage id="career.pj.sort.match" /></button>
+              </div>
               <ul className="pj-list">
-                {list.data.jobs.map((j) => (
+                {(sort === 'end' ? [...list.data.jobs].sort((a, b) => (a.end ?? '9999').localeCompare(b.end ?? '9999')) : list.data.jobs).map((j) => (
                   <li key={j.id}>
                     <div className="pj-main">
                       <span className="pj-org">{j.institution}</span>

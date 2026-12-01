@@ -76,8 +76,7 @@ body .field input:focus,body .field select:focus,body .field textarea:focus,body
 body .search input{border:var(--bw) solid var(--frame);border-radius:18px;box-shadow:var(--pop);font-weight:600}
 body .search input:focus{box-shadow:var(--pop),0 0 0 4px var(--teal-soft)}
 body .examples button{border:1.5px solid var(--frame);border-radius:999px;font-weight:650;background:var(--sheet);color:var(--ink)}
-body .examples button:nth-child(odd){rotate:-1deg}
-body .examples button:nth-child(even){rotate:1deg}
+body .examples button{rotate:0deg}
 body .examples button:hover{background:var(--but);color:var(--on-fill)}
 
 /* ---------- 칩은 스티커 ---------- */

@@ -90,7 +90,7 @@ function CsPrep() {
       </div>
       <div className="tags" role="group" aria-label={intl.formatMessage({ id: 'prep.cs.area' })}>
         <button className={`chip toggle${area === '' ? ' on' : ''}`} aria-pressed={area === ''} onClick={() => setArea('')}><FormattedMessage id="prep.all" /></button>
-        {CS_AREAS.map((a) => <button key={a.key} className={`chip toggle${area === a.key ? ' on' : ''}`} aria-pressed={area === a.key} onClick={() => setArea(a.key)}>{a[loc]}</button>)}
+        {CS_AREAS.map((a) => <button key={a.key} className={`chip toggle cs-filter area-${a.key}${area === a.key ? ' on' : ''}`} aria-pressed={area === a.key} onClick={() => setArea(a.key)}>{a[loc]}</button>)}
       </div>
       <ul className="cs-list">
         {list.map((t) => {
@@ -98,9 +98,9 @@ function CsPrep() {
           const a = answers[t.id]?.text ?? '';
           const isOpen = open === t.id;
           return (
-            <li key={t.id} className={`cs-item${isOpen ? ' open' : ''}`}>
+            <li key={t.id} className={`cs-item area-${t.area}${isOpen ? ' open' : ''}`}>
               <button className="cs-q" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : t.id)}>
-                <span className="chip">{areaName(t.area)}</span>
+                <span className="chip cs-area">{areaName(t.area)}</span>
                 {forPosting.includes(t.id) && <span className="chip comp-chip g-cs"><FormattedMessage id="prep.cs.forPosting" /></span>}
                 <b>{t.q[loc]}</b>
                 {a.trim() && <span className="cs-done" aria-label={intl.formatMessage({ id: 'prep.cs.written' })}>✓</span>}

@@ -71,3 +71,21 @@
 .prep>section>p.muted,.prep>p.muted{max-width:68ch}
 .prep-tools .gh-form{display:flex;align-items:flex-end;gap:10px}
 .prep-tools .gh-form .field{margin:0}
+/* 분야별 색 (은은하게): 왼쪽 띠 + 분야 칩 */
+.cs-item{--area:#c9b9a6;--area-bg:#f6f1ea;border-left-width:6px;border-left-color:var(--area)}
+.area-os{--area:#7aa6d8;--area-bg:#e8f1fb}
+.area-network{--area:#6fb59a;--area-bg:#e6f5ee}
+.area-db{--area:#e0a35a;--area-bg:#fcf0de}
+.area-ds{--area:#a98bd6;--area-bg:#f1ebfa}
+.area-web{--area:#e58a7a;--area-bg:#fdeae6}
+.area-lang{--area:#d4b84a;--area-bg:#faf4d8}
+.area-security{--area:#8a9aa8;--area-bg:#edf0f3}
+.area-arch{--area:#5fb3c2;--area-bg:#e3f4f7}
+.cs-area{background:var(--area-bg);border-color:var(--area);color:var(--ink)}
+.cs-filter{border-color:var(--area)}
+.cs-filter.on{background:var(--area-bg);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--area)}
+body .cs-list .cs-item{border-left-width:8px;border-left-color:var(--area)}
+body .cs-list .cs-q .chip.cs-area{background:var(--area-bg);border-color:var(--area);color:var(--ink)}
+body .tags .chip.cs-filter{border-color:var(--area);background:var(--sheet)}
+body .tags .chip.cs-filter.on{background:var(--area-bg);color:var(--ink);box-shadow:inset 0 0 0 2px var(--area)}
+body .cs-list .cs-item:hover{background:color-mix(in srgb,var(--area-bg) 55%,var(--sheet))}

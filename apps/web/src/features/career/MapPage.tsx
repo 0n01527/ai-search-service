@@ -10,7 +10,7 @@ import { COMPETENCY_GROUPS, competencyGroup, groupScores } from '@dmi/core';
 import { careerKey } from './common';
 import { compName } from './ExperiencesPage';
 
-const RW = 460, RH = 430, RX = RW / 2, RY = RH / 2 + 2, RR = 104;
+const RW = 460, RH = 450, RX = RW / 2, RY = RH / 2, RR = 100;
 /** 육각형 꼭짓점: 위에서 시작해 시계 방향 */
 const vertex = (i: number, r: number) => {
   const a = -Math.PI / 2 + (i / COMPETENCY_GROUPS.length) * Math.PI * 2;
@@ -46,6 +46,7 @@ export function MapPage() {
   const gName = (g: (typeof COMPETENCY_GROUPS)[number]) => (intl.locale.startsWith('ko') ? g.name : g.nameEn);
   const summary = COMPETENCY_GROUPS.map((g) => `${gName(g)} ${scores[g.key].pct ?? '-'}${scores[g.key].pct === null ? '' : '%'}`).join(', ');
   const sel = nodes.find((n) => n.competency.id === picked) ?? null;
+  const selGroup = sel ? competencyGroup(sel.competency.id, sel.competency.kind) : null;
   const name = (n: MapNodeDto) => compName(n.competency, intl.locale, n.competency.id);
   const holes = nodes.filter((n) => n.required === 'must' && !n.experiences.length);
   const top = (trends.data ?? []).slice(0, 8);
@@ -68,14 +69,15 @@ export function MapPage() {
       </header>
 
       <div className="map-layout">
+        <div className="map-left">
         <figure className="map-figure">
           <svg className="radar" viewBox={`0 0 ${RW} ${RH}`} role="img" aria-label={intl.formatMessage({ id: 'career.map.radar' }, { s: summary })}>
             {[0.25, 0.5, 0.75, 1].map((k) => <polygon key={k} points={poly(COMPETENCY_GROUPS.map(() => RR * k))} className={`grid${k === 1 ? ' outer' : ''}`} />)}
             {COMPETENCY_GROUPS.map((g, i) => { const [x, y] = vertex(i, RR); return <line key={g.key} x1={RX} y1={RY} x2={x} y2={y} className="axis" />; })}
             <polygon points={poly(COMPETENCY_GROUPS.map((g) => (RR * (scores[g.key].pct ?? 0)) / 100))} className="mine" />
-            {COMPETENCY_GROUPS.map((g, i) => { const [x, y] = vertex(i, (RR * (scores[g.key].pct ?? 0)) / 100); return <circle key={g.key} cx={x} cy={y} r={5} className={`pt g-${g.key}`} />; })}
+            {COMPETENCY_GROUPS.map((g, i) => { const [x, y] = vertex(i, (RR * (scores[g.key].pct ?? 0)) / 100); return <circle key={g.key} cx={x} cy={y} r={selGroup === g.key ? 8 : 5} className={`pt g-${g.key}${selGroup === g.key ? ' sel' : ''}`} />; })}
             {COMPETENCY_GROUPS.map((g, i) => {
-              const [x, y] = vertex(i, RR + 30);
+              const [x, y] = vertex(i, RR + 34);
               const sc = scores[g.key];
               const nm = gName(g);
               const cut = nm.length > 6 ? nm.indexOf('·') : -1;
@@ -83,7 +85,7 @@ export function MapPage() {
               const total = lines.length + 1;
               const first = y < RY - 20 ? -(total - 1) * 1.15 : y > RY + 20 ? 0.9 : -((total - 1) * 1.15) / 2 + 0.35;
               return (
-                <text key={g.key} x={x} y={y} textAnchor={Math.abs(x - RX) < 4 ? 'middle' : x > RX ? 'start' : 'end'} className={sc.pct === null ? 'lab off' : 'lab'}>
+                <text key={g.key} x={x} y={y} textAnchor={Math.abs(x - RX) < 4 ? 'middle' : x > RX ? 'start' : 'end'} className={`lab${sc.pct === null ? ' off' : ''}${selGroup === g.key ? ' sel' : ''}`}>
                   {/* 긴 이름은 첫 '·'에서 두 줄로. 위쪽 꼭짓점은 글을 위로, 아래쪽은 아래로 쌓아 꼭짓점을 가리지 않는다 */}
                   {lines.map((part, k) => <tspan key={k} x={x} dy={k === 0 ? `${first}em` : '1.15em'}>{part}</tspan>)}
                   <tspan x={x} dy="1.15em" className="lab-n">{sc.pct === null ? '–' : `${sc.pct}%`}</tspan>
@@ -93,6 +95,35 @@ export function MapPage() {
           </svg>
           <figcaption className="map-legend"><FormattedMessage id={posting ? 'career.map.basis.posting' : 'career.map.basis.all'} /></figcaption>
         </figure>
+        {/* 고른 역량은 육각형 바로 아래에 (멀리 떨어져 있지 않게) */}
+        <div className="map-sel">
+          {sel ? (
+          <div className="map-panel" aria-live="polite">
+            <h2>{name(sel)}</h2>
+            <p className="muted">
+              <FormattedMessage id={sel.competency.kind === 'common' ? 'career.map.common' : 'career.map.job'} />
+              {' · '}<FormattedMessage id="career.map.demand" values={{ n: sel.demand }} />
+            </p>
+            {sel.required && <p className={`kind kind-${sel.required}`}><FormattedMessage id={`career.map.required.${sel.required}`} /></p>}
+            {sel.experiences.length
+              ? <ul className="plain">{sel.experiences.map((e) => <li key={e.id}><Link to={`/experiences/${encodeURIComponent(e.id)}`}>{e.title}</Link></li>)}</ul>
+              : <p><FormattedMessage id="career.map.noExp" /> <Link to="/experiences"><FormattedMessage id="career.gap.addExp" /></Link></p>}
+            {sel.competency.kind !== 'common' && (
+              <form className="merge-row" onSubmit={(e) => { e.preventDefault(); if (into) merge.mutate({ from: sel.competency.id, into }); }}>
+                <label htmlFor="merge-into"><FormattedMessage id="career.map.mergeLabel" /></label>
+                <div className="row">
+                  <select id="merge-into" value={into} onChange={(e) => setInto(e.target.value)}>
+                    <option value="">{intl.formatMessage({ id: 'career.map.mergePick' })}</option>
+                    {nodes.filter((n) => n.competency.id !== sel.competency.id).map((n) => <option key={n.competency.id} value={n.competency.id}>{name(n)}</option>)}
+                  </select>
+                  <button className="btn sm" disabled={!into || merge.isPending}><FormattedMessage id="career.map.merge" /></button>
+                </div>
+              </form>
+            )}
+          </div>
+        ) : <p className="muted map-panel"><FormattedMessage id="career.map.pickHint" /></p>}
+        </div>
+        </div>
 
         <section className="grp-bars" aria-label={intl.formatMessage({ id: 'career.map.groups' })}>
           {COMPETENCY_GROUPS.map((g) => {
@@ -128,31 +159,7 @@ export function MapPage() {
 
       <div className="map-under">
         <aside className="map-side">
-          {sel ? (
-            <div className="map-panel" aria-live="polite">
-              <h2>{name(sel)}</h2>
-              <p className="muted">
-                <FormattedMessage id={sel.competency.kind === 'common' ? 'career.map.common' : 'career.map.job'} />
-                {' · '}<FormattedMessage id="career.map.demand" values={{ n: sel.demand }} />
-              </p>
-              {sel.required && <p className={`kind kind-${sel.required}`}><FormattedMessage id={`career.map.required.${sel.required}`} /></p>}
-              {sel.experiences.length
-                ? <ul className="plain">{sel.experiences.map((e) => <li key={e.id}><Link to={`/experiences/${encodeURIComponent(e.id)}`}>{e.title}</Link></li>)}</ul>
-                : <p><FormattedMessage id="career.map.noExp" /> <Link to="/experiences"><FormattedMessage id="career.gap.addExp" /></Link></p>}
-              {sel.competency.kind !== 'common' && (
-                <form className="merge-row" onSubmit={(e) => { e.preventDefault(); if (into) merge.mutate({ from: sel.competency.id, into }); }}>
-                  <label htmlFor="merge-into"><FormattedMessage id="career.map.mergeLabel" /></label>
-                  <div className="row">
-                    <select id="merge-into" value={into} onChange={(e) => setInto(e.target.value)}>
-                      <option value="">{intl.formatMessage({ id: 'career.map.mergePick' })}</option>
-                      {nodes.filter((n) => n.competency.id !== sel.competency.id).map((n) => <option key={n.competency.id} value={n.competency.id}>{name(n)}</option>)}
-                    </select>
-                    <button className="btn sm" disabled={!into || merge.isPending}><FormattedMessage id="career.map.merge" /></button>
-                  </div>
-                </form>
-              )}
-            </div>
-          ) : <p className="muted map-panel"><FormattedMessage id="career.map.pickHint" /></p>}
+
 
           {posting && (
             <div className="map-panel">
