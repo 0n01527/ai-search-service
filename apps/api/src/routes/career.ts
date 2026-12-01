@@ -1,7 +1,7 @@
 /** 취업 준비 API (설계서 8장): 공고 · 경험 카드 · 갭 분석 · 면접 · 지원 현황 · 역량 지도 */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { knownValue, analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, refreshInterview, PRACTICE_STYLES, githubRepos, githubRepoReport, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
+import { knownValue, analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, refreshInterview, PRACTICE_STYLES, githubRepos, githubRepoReport, publicJobs, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
 import type { Application, CareerDoc, Experience, GapView, InterviewQuestion, Item, ItemId, Match, Posting, Requirement, User } from '@dmi/core';
 import { drillBody, practiceNoteBody, answerQuestionBody, applicationBody, createExperienceBody, essayBody, experienceBody, matchBody, mergeBody, patchPostingBody, patchRequirementBody, purposeBody } from '@dmi/api-contract';
 import type { ApplicationDto, CareerDocDto, ExperienceDto, GapDto, MatchDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
@@ -252,6 +252,11 @@ export const careerRoutes = new Hono<AppEnv>()
   .get('/career/github/repos/:owner/:name', async (c) => {
     const posting = c.req.query('posting');
     const r = await githubRepoReport(deps(c), me(c), c.req.param('owner'), c.req.param('name'), posting ? asItemId(posting) : undefined);
+    return r.ok ? c.json(r.value) : fail(c, r.error);
+  })
+  // 공공기관 실제 공고 (공공데이터포털 공식 API, 서버가 apis.data.go.kr만 부른다)
+  .get('/career/public-jobs', async (c) => {
+    const r = await publicJobs(deps(c), { q: (c.req.query('q') ?? '').slice(0, 60), itOnly: c.req.query('it') === '1', newcomer: c.req.query('newcomer') === '1' });
     return r.ok ? c.json(r.value) : fail(c, r.error);
   })
   .get('/career/map', async (c) => {

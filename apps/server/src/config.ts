@@ -16,6 +16,8 @@ export interface ServerConfig {
   jobIntervalMs: number;
   videoFetch: boolean;
   githubFetch: boolean;
+  /** 공공데이터포털 인증키 (공공기관 실제 공고). 없으면 그 기능만 꺼진다 */
+  dataGoKrKey: string;
   https: boolean;
 }
 
@@ -44,6 +46,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     jobIntervalMs: Number(env.DMI_JOB_INTERVAL_MS ?? 5_000),
     videoFetch: env.VIDEO_FETCH !== 'off',
     githubFetch: env.GITHUB_FETCH !== 'off',
+    dataGoKrKey: (env.DATA_GO_KR_KEY ?? '').trim(),
     https: env.DMI_HTTPS === '1',
   };
 }

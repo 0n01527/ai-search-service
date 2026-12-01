@@ -7,6 +7,7 @@ import { useContainer } from '../../providers';
 import { useTasks } from '../ingest/IngestProvider';
 import { AddSource, DDay, ReadinessBar, StageName, TicketStub, careerKey } from './common';
 import { Mascot } from '../../ui/Mascot';
+import { PublicJobs } from './PublicJobs';
 import { POSTING_CHIPS, byDeadline, chipCounts, filterPostings, initialOf, levelOf } from './postingsView';
 import type { PostingChip, PostingSort, PostingView } from './postingsView';
 
@@ -93,6 +94,7 @@ export function PostingsPage() {
           )}
         </>
       )}
+      <PublicJobs />
       <JobTools />
     </div>
   );

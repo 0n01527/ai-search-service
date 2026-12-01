@@ -31,6 +31,7 @@ export function openRuntime(cfg: ServerConfig): Runtime {
     D1_METER: 'off',
     VIDEO_FETCH: cfg.videoFetch ? 'on' : 'off',
     GITHUB_FETCH: cfg.githubFetch ? 'on' : 'off',
+    DATA_GO_KR_KEY: cfg.dataGoKrKey,
   };
   const e5 = cfg.embedder === 'e5' ? e5Embedder(transformersLoader(cfg.modelDir)) : null;
   // 요청마다 새로 만들 필요가 없다: 한 번 만들어 재사용 (Worker와 달리 프로세스가 계속 산다)

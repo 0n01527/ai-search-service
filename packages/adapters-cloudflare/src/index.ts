@@ -6,5 +6,6 @@ export * from './vectors';
 export * from './ai';
 export * from './video';
 export * from './github';
+export * from './publicJobs';
 export * from './d1-meter';
 export { d1Career } from './d1-career';

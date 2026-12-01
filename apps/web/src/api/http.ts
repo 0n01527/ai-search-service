@@ -1,4 +1,4 @@
-import type { GithubRepoDto, RepoReportDto, DrillDto, PracticeNoteDto, PracticeSegmentDto, RecommendDto, TodayActionDto, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto, TrendDto } from '@dmi/api-contract';
+import type { GithubRepoDto, PublicJobsDto, RepoReportDto, DrillDto, PracticeNoteDto, PracticeSegmentDto, RecommendDto, TodayActionDto, EssayDto, ApplicationDto, CareerDocDto, CompetencyDto, ExperienceDto, GapDto, InterviewDto, MapNodeDto, MatchDto, PostingCardDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto, TrendDto } from '@dmi/api-contract';
 import type { CommentDto, InboxItemDto, AnswerDto, AnswerJobDto, OpenShareDto, ShareDto, UniverseDto, UniverseVectorsDto, CategoryNodeDto, AdminSettingsDto, AiModeDto, JobDto, UsageSummaryDto, UsageReportDto, ExportManifestDto, CategoryDto, InviteDto, ItemDto, MemberDto, SearchResponse } from '@dmi/api-contract';
 import type { ApiClient } from './client';
 import { ApiError } from './client';
@@ -111,6 +111,7 @@ export function httpApiClient(base = ''): ApiClient {
       gap: (id) => call<GapDto>(`/api/career/postings/${e(id)}/gap`),
       setMatch: async (rid, verdict, experienceId) => (await call<{ match: MatchDto }>(`/api/career/matches/${e(rid)}`, { method: 'PUT', body: JSON.stringify({ verdict, experienceId }) })).match,
       interview: (id) => call<InterviewDto>(`/api/career/postings/${e(id)}/interview`, { method: 'POST' }),
+      publicJobs: (q) => call<PublicJobsDto>(`/api/career/public-jobs?q=${e(q.q ?? '')}${q.it ? '&it=1' : ''}${q.newcomer ? '&newcomer=1' : ''}`),
       githubRepos: async (login) => (await call<{ repos: GithubRepoDto[] }>(`/api/career/github/users/${e(login)}`)).repos,
       githubReport: (owner, name, postingId) => call<RepoReportDto>(`/api/career/github/repos/${e(owner)}/${e(name)}${postingId ? `?posting=${e(postingId)}` : ''}`),
       refreshInterview: (id) => call<InterviewDto>(`/api/career/postings/${e(id)}/interview/refresh`, { method: 'POST' }),

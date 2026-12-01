@@ -22,6 +22,8 @@ import type { RepoAnalysis } from './github';
 import { GithubError } from '../ports/io';
 import type { GithubReader, GithubRepoDetail, GithubRepoInfo } from '../ports/io';
 import { dDay, moveStage } from './board';
+import { PUBLIC_JOBS_SOURCE, PublicJobsError, filterPublicJobs } from './publicJobs';
+import type { PublicJob, PublicJobFilter, PublicJobsReader } from './publicJobs';
 import { guessPurpose, parsePostingRules } from './posting';
 import { buildExperiencePrompt, buildGapPrompt, buildInterviewPrompt, buildPostingPrompt, labels, parseExperienceOutput, parseGapOutput, parseInterviewOutput, parsePostingOutput } from './prompts';
 import type { CareerRepository } from './ports';
@@ -39,6 +41,8 @@ export interface CareerDeps {
   usage: UsageLedger;
   /** GitHub 공개 저장소 읽기 (없으면 포트폴리오 분석을 끈다) */
   github?: GithubReader;
+  /** 공공기관 실제 공고 (공공데이터포털 인증키가 있을 때만) */
+  publicJobs?: PublicJobsReader;
 }
 
 const today = (d: Pick<CareerDeps, 'clock'>) => utcDay(d.clock.now());
@@ -596,4 +600,22 @@ export async function githubRepoReport(d: CareerDeps, user: User, owner: string,
   const { readme, commits, files, ...rest } = detail;
   void files;
   return ok({ repo: { ...rest, readmeLength: readme.length, commitCount: commits.length }, analysis, posting, draft: repoToExperience(detail, analysis, user.locale) });
+}
+
+/** 공공기관 실제 공고: 접수 중인 것을 최대 200건 받아 거른다 (개발계정 하루 1,000회라 2번만 부른다) */
+export interface PublicJobsResult { jobs: PublicJob[]; total: number; fetched: number; source: typeof PUBLIC_JOBS_SOURCE }
+export async function publicJobs(d: CareerDeps, f: PublicJobFilter): Promise<Result<PublicJobsResult>> {
+  if (!d.publicJobs) return err('public_jobs_off');
+  try {
+    const first = await d.publicJobs.list(1, 100);
+    const all = [...first.jobs];
+    if (first.total > 100) all.push(...(await d.publicJobs.list(2, 100)).jobs);
+    // 공고 마감일은 한국 날짜 기준
+    const today = utcDay(d.clock.now() + 9 * 3_600_000);
+    const seen = new Set<string>();
+    const unique = all.filter((j) => !seen.has(j.id) && seen.add(j.id));
+    return ok({ jobs: filterPublicJobs(unique, f, today).slice(0, 60), total: first.total, fetched: unique.length, source: PUBLIC_JOBS_SOURCE });
+  } catch (e) {
+    return err(e instanceof PublicJobsError ? e.code : 'public_jobs_failed');
+  }
 }

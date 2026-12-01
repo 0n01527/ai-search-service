@@ -1,0 +1,140 @@
+/**
+ * 공공기관 실제 채용공고 (2026-12): 공공데이터포털 「재정경제부_공공기관 채용정보 조회서비스」(data.go.kr 15125273).
+ * 잡알리오(job.alio.go.kr)에 올라오는 공공기관 채용공시를 공식 오픈API로 받는다. 웹 페이지를 긁지 않는다.
+ * 이용허락범위 "제한 없음"·무료. 그래도 가져온 공고마다 출처와 원문 링크를 남긴다.
+ * 인증키는 사용자가 공공데이터포털에서 직접 발급받아 .env(DATA_GO_KR_KEY)에 넣는다. 키가 없으면 이 기능만 꺼진다.
+ */
+export const PUBLIC_JOBS_SOURCE = {
+  name: '재정경제부_공공기관 채용정보 조회서비스',
+  portal: '공공데이터포털',
+  license: '이용허락범위 제한 없음',
+  url: 'https://www.data.go.kr/data/15125273/openapi.do',
+} as const;
+
+export interface PublicJob {
+  id: string;
+  institution: string;
+  title: string;
+  /** YYYY-MM-DD */
+  start: string | null;
+  end: string | null;
+  recruitType: string;
+  hireTypes: string;
+  regions: string;
+  ncs: string;
+  education: string;
+  headcount: number | null;
+  qualification: string;
+  preference: string;
+  process: string;
+  url: string;
+  ongoing: boolean;
+}
+
+export class PublicJobsError extends Error {
+  constructor(readonly code: 'public_jobs_key' | 'public_jobs_rate' | 'public_jobs_failed') { super(code); }
+}
+
+/** 날짜 "20261215" · "2026-12-15" · "2026.12.15" → "2026-12-15" */
+export function ymd(v: unknown): string | null {
+  const m = String(v ?? '').replace(/\D/gu, '').match(/^(\d{4})(\d{2})(\d{2})/u);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+}
+const str = (v: unknown, max = 2000): string => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').replace(/\r/gu, '').replace(/[ \t]+/gu, ' ').trim().slice(0, max);
+
+/** 응답 한 줄 → PublicJob. 필드가 빠져 있어도 깨지지 않는다 */
+export function toPublicJob(r: Record<string, unknown>): PublicJob | null {
+  const id = str(r.recrutPblntSn, 40);
+  const title = str(r.recrutPbancTtl, 300);
+  if (!id || !title) return null;
+  const n = Number(r.recrutNope);
+  const src = str(r.srcUrl, 500);
+  return {
+    id,
+    institution: str(r.instNm, 120),
+    title,
+    start: ymd(r.pbancBgngYmd),
+    end: ymd(r.pbancEndYmd),
+    recruitType: str(r.recrutSeNm, 60),
+    hireTypes: str(r.hireTypeNmLst, 120),
+    regions: str(r.workRgnNmLst, 200),
+    ncs: str(r.ncsCdNmLst, 300),
+    education: str(r.acbgCondNmLst, 120),
+    headcount: Number.isFinite(n) && n > 0 ? n : null,
+    qualification: str(r.aplyQlfcCn),
+    preference: str(r.prefCondCn),
+    process: str(r.scrnprcdrMthdExpln, 1000),
+    // 원문 링크는 http(s)만. 없으면 잡알리오 상세 주소
+    url: /^https?:\/\//iu.test(src) ? src : `https://job.alio.go.kr/recruitview.do?idx=${encodeURIComponent(id)}`,
+    ongoing: str(r.ongoingYn, 2).toUpperCase() !== 'N',
+  };
+}
+
+/** 응답 본문(JSON 또는 게이트웨이 오류 XML) → 공고 목록. 인증·한도 오류는 코드로 던진다 */
+export function parsePublicJobs(body: string): { jobs: PublicJob[]; total: number } {
+  const t = body.trim();
+  if (!t.startsWith('{')) {
+    // 공공데이터포털 게이트웨이는 인증 오류를 XML로 돌려준다 (요청이 JSON이어도)
+    if (/SERVICE_KEY|SERVICE_ACCESS_DENIED|PERMISSION_DENIED|DEADLINE_HAS_EXPIRED|returnReasonCode>\s*(20|30|31)\b/u.test(t)) throw new PublicJobsError('public_jobs_key');
+    if (/LIMITED_NUMBER_OF_SERVICE_REQUESTS|returnReasonCode>\s*22\b/u.test(t)) throw new PublicJobsError('public_jobs_rate');
+    throw new PublicJobsError('public_jobs_failed');
+  }
+  let j: Record<string, unknown>;
+  try { j = JSON.parse(t) as Record<string, unknown>; } catch { throw new PublicJobsError('public_jobs_failed'); }
+  const code = Number(j.resultCode ?? 200);
+  if (code !== 200 && code !== 0) throw new PublicJobsError(code === 401 || code === 403 ? 'public_jobs_key' : 'public_jobs_failed');
+  const body2 = (j.response as { body?: { items?: { item?: unknown }; totalCount?: unknown } } | undefined)?.body;
+  const raw = Array.isArray(j.result) ? j.result : Array.isArray(body2?.items?.item) ? body2!.items!.item as unknown[] : [];
+  const jobs = raw.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object').map(toPublicJob).filter((x): x is PublicJob => x !== null);
+  const total = Number(j.totalCount ?? body2?.totalCount ?? jobs.length);
+  return { jobs, total: Number.isFinite(total) ? total : jobs.length };
+}
+
+/** 컴퓨터공학 쪽 공고인지: NCS 정보통신 또는 제목·자격에 IT 낱말 */
+const IT_WORDS = /(정보\s*통신|전산|정보\s*기술|정보\s*보안|\bIT\b|ICT|소프트웨어|\bSW\b|개발자?|프로그래|데이터|빅데이터|인공지능|\bAI\b|클라우드|네트워크|시스템\s*(운영|관리|개발)|보안|디지털)/iu;
+export const isItJob = (j: PublicJob) => IT_WORDS.test(`${j.ncs} ${j.title} ${j.recruitType}`);
+
+export interface PublicJobFilter { q?: string; itOnly?: boolean; newcomer?: boolean }
+export function filterPublicJobs(jobs: PublicJob[], f: PublicJobFilter, today: string): PublicJob[] {
+  const words = (f.q ?? '').toLowerCase().split(/\s+/u).filter(Boolean);
+  return jobs
+    .filter((j) => j.ongoing && (!j.end || j.end >= today))
+    .filter((j) => !f.itOnly || isItJob(j))
+    .filter((j) => !f.newcomer || /신입|무관/u.test(`${j.recruitType} ${j.title}`))
+    .filter((j) => words.every((w) => `${j.title} ${j.institution} ${j.ncs} ${j.regions}`.toLowerCase().includes(w)))
+    .sort((a, b) => (a.end ?? '9999').localeCompare(b.end ?? '9999'));
+}
+
+/**
+ * 가져오기용 본문: 공고 분석기가 읽는 꼴(기업명·접수 기간·지원 자격·우대 사항)로 바꾸고
+ * 맨 아래에 원문 링크와 출처·이용허락범위를 붙인다. 공고 문구는 바꾸지 않고 잘라 쓰지도 않는다(상한만 둔다).
+ */
+export function publicJobText(j: PublicJob): string {
+  const meta = [
+    j.recruitType && `채용 구분: ${j.recruitType}`,
+    j.hireTypes && `고용 형태: ${j.hireTypes}`,
+    j.regions && `근무지: ${j.regions}`,
+    j.ncs && `직무(NCS): ${j.ncs}`,
+    j.education && `학력: ${j.education}`,
+    j.headcount && `모집 인원: ${j.headcount}명`,
+  ].filter(Boolean);
+  return [
+    j.title,
+    `기업명: ${j.institution}`,
+    `접수 기간: ${j.start ?? '미정'} ~ ${j.end ?? '미정'}`,
+    ...meta,
+    '',
+    j.qualification && `지원 자격\n${j.qualification}`,
+    j.preference && `우대 사항\n${j.preference}`,
+    j.process && `전형 절차\n${j.process}`,
+    '',
+    `원문: ${j.url}`,
+    `출처: ${PUBLIC_JOBS_SOURCE.portal} 「${PUBLIC_JOBS_SOURCE.name}」 (${PUBLIC_JOBS_SOURCE.license})`,
+  ].filter((x) => typeof x === 'string').join('\n').replace(/\n{3,}/gu, '\n\n').trim();
+}
+
+/** 바깥 API를 읽는 포트. 어댑터는 apis.data.go.kr 주소로 고정한다 */
+export interface PublicJobsReader {
+  /** 접수 중인 공고 한 쪽 (rows ≤ 100) */
+  list(page: number, rows: number): Promise<{ jobs: PublicJob[]; total: number }>;
+}

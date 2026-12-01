@@ -1,5 +1,5 @@
 /** 조립 루트: 구체 어댑터를 아는 유일한 곳 (P3). 설정(env)으로 어댑터를 고른다 */
-import { d1Career, d1Comments, d1Inbox, d1Answers, d1Shares, d1ItemLinks, d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1RunnerPresence, workersAiModel, d1BruteForceIndex, htmlRewriterFetcher, youtubeFetcher, githubFetcher, meterD1, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
+import { d1Career, d1Comments, d1Inbox, d1Answers, d1Shares, d1ItemLinks, d1Categories, d1Chunks, d1DailyCounters, d1Invites, d1Items, d1Jobs, d1KeywordIndex, d1RateLimiter, d1Sessions, d1Settings, d1Users, d1Usage, d1RunnerPresence, workersAiModel, d1BruteForceIndex, htmlRewriterFetcher, youtubeFetcher, githubFetcher, alioFetcher, meterD1, kvBlobs, vectorizeIndex, workersAiEmbedder, pbkdf2Hasher, randomIds, randomTokens, systemClock, webCryptoHasher } from '@dmi/adapters-cloudflare';
 import { createQuotaPolicy } from '@dmi/core';
 import type { Embedder, LanguageModel, VectorIndex } from '@dmi/core';
 import { hashEmbedder, rulesModel } from '@dmi/adapters-local';
@@ -76,6 +76,8 @@ export function buildDeps(raw: Record<string, unknown>): Deps {
     videos: env.VIDEO_FETCH === 'off' ? undefined : youtubeFetcher(),
     // GitHub 공개 저장소 (포트폴리오 분석). GITHUB_FETCH=off면 끈다
     github: env.GITHUB_FETCH === 'off' ? undefined : githubFetcher(),
+    // 공공기관 실제 공고 (공공데이터포털 인증키가 있을 때만)
+    publicJobs: typeof env.DATA_GO_KR_KEY === 'string' && env.DATA_GO_KR_KEY.trim() ? alioFetcher(env.DATA_GO_KR_KEY.trim()) : undefined,
     vectors: pickVectorIndex(env),
     embedder: pickEmbedder(env),
     usage: d1Usage(env.DB),
