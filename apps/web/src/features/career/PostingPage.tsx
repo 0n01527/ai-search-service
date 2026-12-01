@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { GapRowDto, PostingDto, StageDto, VerdictDto } from '@dmi/api-contract';
+import { CONDITION_RE } from '@dmi/core';
 import { useContainer } from '../../providers';
 import { Modal } from '../../ui/Modal';
 import { useToast } from '../../ui/Toast';
@@ -97,17 +98,12 @@ export function PostingPage() {
               <p className="note"><FormattedMessage id="career.readiness.note" /></p>
               {g.refining && <p className="refining" role="status"><FormattedMessage id="career.gap.refining" /></p>}
             </div>
+            {g.rows.length > 0 && <GapPlain rows={g.rows} hasExps={(exps.data ?? []).length > 0} />}
             {!g.rows.length && <div className="empty"><Mascot mood="idle" size={84} /><FormattedMessage id="career.gap.noReqs" /></div>}
             {g.rows.length > 0 && !(exps.data ?? []).length && <p className="hint"><FormattedMessage id="career.gap.noExps" /> <Link to="/experiences"><FormattedMessage id="career.gap.addExp" /></Link></p>}
             <ol className="gap-rows">
               {g.rows.map((r) => <GapRow key={r.requirement.id} row={r} exps={exps.data ?? []} busy={judge.isPending} onJudge={(verdict, exp) => judge.mutate({ rid: r.requirement.id, verdict, exp })} />)}
             </ol>
-            {g.nextSteps.length > 0 && (
-              <div className="next-steps taped">
-                <h3><FormattedMessage id="career.gap.next" /></h3>
-                <ul>{g.nextSteps.map((s) => <li key={s}>{s}</li>)}</ul>
-              </div>
-            )}
           </>
         )}
       </section>
@@ -116,6 +112,53 @@ export function PostingPage() {
     </div>
   );
 
+}
+
+/** 지원 자격 같은 '조건' 항목: 경험으로 채우는 게 아니라 해당되는지 스스로 확인할 것 */
+const CONDITION = CONDITION_RE;
+
+/** 갭 분석을 사람 말로: 갖춘 것 / 보완할 것 / 내가 확인할 조건, 그리고 먼저 할 일 */
+export function GapPlain({ rows, hasExps }: { rows: GapRowDto[]; hasExps: boolean }) {
+  const cond = rows.filter((r) => CONDITION.test(r.requirement.text));
+  const rest = rows.filter((r) => !cond.includes(r));
+  const v = (r: GapRowDto) => r.match?.verdict ?? 'missing';
+  const met = rest.filter((r) => v(r) === 'met');
+  const part = rest.filter((r) => v(r) === 'partial');
+  const miss = rest.filter((r) => v(r) === 'missing');
+  // 먼저 할 일: 필수 부족 → 필수 부분 → 우대 부족 순으로 3개
+  const first = [...miss.filter((r) => r.requirement.kind === 'must'), ...part.filter((r) => r.requirement.kind === 'must'), ...miss.filter((r) => r.requirement.kind === 'pref'), ...part.filter((r) => r.requirement.kind === 'pref')].slice(0, 3);
+  const short = (t: string) => (t.length > 46 ? `${t.slice(0, 45)}…` : t);
+  const col = (id: string, cls: string, list: GapRowDto[], extra?: (r: GapRowDto) => string | null) => (
+    <div className={`gp-col ${cls}`}>
+      <h3><FormattedMessage id={id} values={{ n: list.length }} /></h3>
+      {list.length ? <ul>{list.map((r) => <li key={r.requirement.id}><span className={`kind kind-${r.requirement.kind}`}><FormattedMessage id={`career.req.${r.requirement.kind}`} /></span> {short(r.requirement.text)}{extra?.(r) ? <small> — {extra(r)}</small> : null}</li>)}</ul> : <p className="muted"><FormattedMessage id="career.plain.none" /></p>}
+    </div>
+  );
+  return (
+    <div className="gap-plain" aria-label="한눈에 보기">
+      <div className="gp-cols">
+        {col('career.plain.met', 'gp-met', met, (r) => r.experience?.title ?? null)}
+        {col('career.plain.fix', 'gp-fix', [...miss, ...part], (r) => (v(r) === 'partial' ? '조금 부족' : null))}
+        {cond.length > 0 && col('career.plain.cond', 'gp-cond', cond)}
+      </div>
+      {first.length > 0 && (
+        <div className="gp-first">
+          <h3><FormattedMessage id="career.plain.first" /></h3>
+          <ol>
+            {first.map((r) => (
+              <li key={r.requirement.id}>
+                <b>{short(r.requirement.text)}</b>
+                <span>{v(r) === 'partial'
+                  ? <FormattedMessage id="career.plain.doPartial" values={{ exp: r.experience?.title ?? '' }} />
+                  : <FormattedMessage id={hasExps ? 'career.plain.doMissing' : 'career.plain.doNoExp'} />}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {cond.length > 0 && <p className="gp-note"><FormattedMessage id="career.plain.condNote" /></p>}
+    </div>
+  );
 }
 
 function GapRow({ row, exps, busy, onJudge }: { row: GapRowDto; exps: { id: string; title: string }[]; busy: boolean; onJudge: (v: VerdictDto, exp: string | null) => void }) {

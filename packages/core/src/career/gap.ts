@@ -58,11 +58,16 @@ export interface Readiness {
   must: { total: number; met: number; partial: number };
   pref: { total: number; met: number; partial: number };
 }
-export function readiness(reqs: Pick<Requirement, 'id' | 'kind'>[], matches: Pick<Match, 'requirementId' | 'verdict'>[]): Readiness {
+/** 지원 자격 같은 '조건' 항목: 경험으로 채우는 게 아니라 해당되는지 스스로 확인할 것 (준비도에서 뺀다) */
+export const CONDITION_RE = /(학력|졸업|학위|전공자|자격증|면허|소지자|연령|나이|병역|군필|결격|거주|해당자|국가유공|보훈|장애인|취업지원대상|채용\s*제한|외국어\s*성적|토익|TOEIC|어학)/iu;
+export const isCondition = (text: string): boolean => CONDITION_RE.test(text);
+
+export function readiness(reqs: (Pick<Requirement, 'id' | 'kind'> & { text?: string })[], matches: Pick<Match, 'requirementId' | 'verdict'>[]): Readiness {
   const by = new Map(matches.map((m) => [m.requirementId, m.verdict]));
   const out: Readiness = { score: 0, must: { total: 0, met: 0, partial: 0 }, pref: { total: 0, met: 0, partial: 0 } };
   let got = 0; let full = 0;
   for (const r of reqs) {
+    if (r.text && isCondition(r.text)) continue;
     const w = r.kind === 'must' ? 2 : 1;
     const v = by.get(r.id) ?? 'missing';
     const b = out[r.kind];

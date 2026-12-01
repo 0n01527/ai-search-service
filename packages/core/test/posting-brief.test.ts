@@ -12,3 +12,12 @@ describe('하게 될 일 단서', () => {
     expect(p.duties).toEqual(['API 개발']);
   });
 });
+
+import { readiness } from '../src/career/gap';
+describe('준비도에서 지원 조건은 뺀다', () => {
+  it('학력·자격증 같은 조건 항목은 점수에 들어가지 않는다', () => {
+    const r = readiness([{ id: 'a', kind: 'must', text: '학력 무관, 고등학교 졸업 이상' }, { id: 'b', kind: 'must', text: 'SQL 가능자' }], [{ requirementId: 'b', verdict: 'met' }]);
+    expect(r.score).toBe(1);
+    expect(r.must.total).toBe(1);
+  });
+});

@@ -58,8 +58,10 @@ describe('공고 → 갭 분석', () => {
     // 원문 근거는 형광펜으로
     expect(screen.getAllByText('SQL로 데이터를 다룰 수 있는 분', { selector: 'mark' }).length).toBeGreaterThan(0);
     expect(screen.getByText(/합격 가능성을 뜻하지 않아요/u)).toBeInTheDocument();
-    expect(screen.getAllByText('필수').length).toBe(3);
-    expect(screen.getByRole('heading', { name: '다음에 할 일' })).toBeInTheDocument();
+    expect(document.querySelectorAll('.gap-rows .kind-must').length).toBe(3);
+    // 한눈에 보기: 갖춘 것 / 보완할 것, 그리고 먼저 할 일
+    expect(screen.getByRole('heading', { name: /보완할 것/u })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '먼저 할 일' })).toBeInTheDocument();
   });
   it('판정을 바꾸면 "내가 정함"이 붙는다', async () => {
     const { api } = await seeded();

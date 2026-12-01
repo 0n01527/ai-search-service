@@ -98,9 +98,9 @@ export function AddSource({ purpose }: { purpose: Exclude<PurposeDto, 'other'> }
   );
 }
 
-/** 누가 정했는지: 규칙·Claude·나 */
+/** 누가 정했는지: Claude·나. 기본값인 '규칙'은 보여 줘도 뜻이 없어 숨긴다 (사용자 의견) */
 export function ByTag({ by }: { by: 'rules' | 'claude' | 'me' | null }) {
-  if (!by) return null;
+  if (!by || by === 'rules') return null;
   return <span className={`by by-${by}`}><FormattedMessage id={`career.by.${by}`} /></span>;
 }
 
