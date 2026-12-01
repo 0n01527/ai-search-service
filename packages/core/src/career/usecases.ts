@@ -365,23 +365,60 @@ export async function setMatch(d: CareerDeps, user: User, requirementId: string,
 }
 
 // ---------- 면접 ----------
-export async function prepareInterview(d: CareerDeps, user: User, postingId: ItemId): Promise<Result<{ questions: InterviewQuestion[]; refining: boolean }>> {
-  const have = await d.career.listQuestions(user.id, postingId);
-  const jobId = asJobId(`${postingId}:career_interview:0`);
-  if (have.length) {
-    const j = await d.jobs.get(jobId);
-    return ok({ questions: have, refining: !!j && (j.status === 'queued' || j.status === 'leased') });
-  }
+/** 이 공고의 면접 질문 다듬기 작업 중 가장 최근 것 (처음 만들 때 :0, 다시 만들 때마다 :시각) */
+async function latestInterviewJob(d: CareerDeps, u: UserId, postingId: ItemId) {
+  const first = await d.jobs.get(asJobId(`${postingId}:career_interview:0`));
+  const recent = (await d.jobs.list(u, 100)).filter((j) => j.kind === 'career_interview' && j.itemId === postingId);
+  return [first, ...recent].filter((j): j is Job => !!j).sort((x, y) => y.createdAt - x.createdAt)[0] ?? null;
+}
+const busy = (j: Job | null) => !!j && (j.status === 'queued' || j.status === 'leased');
+
+/** 규칙으로 질문을 만든다 (공고 요구·갭 판정·경험 카드에서) */
+async function ruleQuestions(d: CareerDeps, user: User, postingId: ItemId): Promise<Result<Omit<InterviewQuestion, 'id' | 'ord'>[]>> {
   const gap = await analyzeGap(d, user, postingId);
   if (!gap.ok) return gap;
   const exps = new Map((await d.career.listExperiences(user.id)).map((e) => [e.id, e]));
   const verdicts = new Map(gap.value.rows.map((r) => [r.requirement.id, { verdict: r.match?.verdict ?? 'missing' as Verdict, experienceId: r.match?.experienceId ?? null }]));
   const now = d.clock.now();
-  const qs = interviewQuestionsRules({ reqs: gap.value.rows.map((r) => r.requirement), verdicts, exps, company: gap.value.posting.company, role: gap.value.posting.role, locale: user.locale })
-    .map((q, i): InterviewQuestion => ({ id: `${postingId}:q${i}:${now}`, userId: user.id, postingId, ord: i, ...q, answer: '', feedback: [], by: 'rules', updatedAt: now }));
+  return ok(interviewQuestionsRules({ reqs: gap.value.rows.map((r) => r.requirement), verdicts, exps, company: gap.value.posting.company, role: gap.value.posting.role, locale: user.locale })
+    .map((q) => ({ userId: user.id, postingId, ...q, answer: '', feedback: [], by: 'rules' as DecidedBy, updatedAt: now })));
+}
+
+export async function prepareInterview(d: CareerDeps, user: User, postingId: ItemId): Promise<Result<{ questions: InterviewQuestion[]; refining: boolean }>> {
+  const have = await d.career.listQuestions(user.id, postingId);
+  if (have.length) return ok({ questions: have, refining: busy(await latestInterviewJob(d, user.id, postingId)) });
+  const rules = await ruleQuestions(d, user, postingId);
+  if (!rules.ok) return rules;
+  const now = d.clock.now();
+  const qs = rules.value.map((q, i): InterviewQuestion => ({ ...q, id: `${postingId}:q${i}:${now}`, ord: i }));
   await d.career.replaceQuestions(user.id, postingId, qs);
   let refining = false;
-  if (await claudeOn(d, user.id)) { await enqueue(d, { id: jobId, userId: user.id, itemId: postingId, kind: 'career_interview', payload: { postingId } }); refining = true; }
+  if (await claudeOn(d, user.id)) { await enqueue(d, { id: `${postingId}:career_interview:0`, userId: user.id, itemId: postingId, kind: 'career_interview', payload: { postingId } }); refining = true; }
+  return ok({ questions: qs, refining });
+}
+
+/**
+ * 질문 다시 만들기: 공고·경험 카드가 바뀌었거나 예전 판 질문일 때. 이미 답을 쓴 질문은 답과 함께 그대로 두고 맨 앞에 남긴다.
+ * 답을 쓴 질문이 하나도 없으면 Claude에게 다시 다듬게 한다 (답이 있으면 Claude 결과는 어차피 쓰지 않는다).
+ */
+export async function refreshInterview(d: CareerDeps, user: User, postingId: ItemId): Promise<Result<{ questions: InterviewQuestion[]; refining: boolean }>> {
+  const old = await d.career.listQuestions(user.id, postingId);
+  const kept = old.filter((q) => q.answer.trim()).sort((x, y) => x.ord - y.ord);
+  const rules = await ruleQuestions(d, user, postingId);
+  if (!rules.ok) return rules;
+  const now = d.clock.now();
+  const fresh = rules.value.filter((q) => !kept.some((k) => k.text === q.text));
+  const qs: InterviewQuestion[] = [
+    ...kept.map((q, i) => ({ ...q, ord: i })),
+    // 답을 남긴 질문과 같은 시각이어도 id가 겹치지 않게 새 id를 붙인다 (':q' 앞이 공고 id라는 형식은 지킨다)
+    ...fresh.map((q, i): InterviewQuestion => ({ ...q, id: `${postingId}:q${kept.length + i}:${d.ids.next()}`, ord: kept.length + i })),
+  ];
+  await d.career.replaceQuestions(user.id, postingId, qs);
+  let refining = false;
+  if (!kept.length && !busy(await latestInterviewJob(d, user.id, postingId)) && (await claudeOn(d, user.id))) {
+    await enqueue(d, { id: `${postingId}:career_interview:${now}`, userId: user.id, itemId: postingId, kind: 'career_interview', payload: { postingId } });
+    refining = true;
+  }
   return ok({ questions: qs, refining });
 }
 

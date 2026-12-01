@@ -616,7 +616,7 @@ function mockVector(text: string): Float32Array {
 const none = async () => { throw new ApiError('not_found', {}, 404); };
 /** 취업 저장소 없이 만든 가짜 API: 목록은 비어 있고 하나를 열면 없다 */
 const emptyCareer: CareerApi = {
-  postings: async () => [], posting: none, patchPosting: none, patchRequirement: none, gap: none, setMatch: none, interview: none, answer: none, move: none,
+  postings: async () => [], posting: none, patchPosting: none, patchRequirement: none, gap: none, setMatch: none, interview: none, refreshInterview: none, answer: none, move: none,
   experiences: async () => [], experience: none, createExperience: none, patchExperience: none, deleteExperience: none,
   competencies: async () => [], map: async () => [], trends: async () => [], doc: async () => null, setPurpose: none, essay: none, mergeCompetency: none, today: async () => [], recommend: none, drill: none, practice: async () => [], notes: async () => [], addNote: none, deleteNote: none,
 };

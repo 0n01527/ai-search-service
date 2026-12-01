@@ -152,6 +152,13 @@ with sync_playwright() as p:
                 pg.locator('.question textarea').first.fill('저는 MySQL 스키마를 설계했고 조회 시간을 3초에서 0.4초로 줄였습니다.' if ko else 'I designed the MySQL schema and cut query time from 3s to 0.4s.')
                 pg.locator('.question button.btn').first.click()
                 pg.wait_for_selector('.feedback li', timeout=10000)
+                # 질문 다시 만들기: 답을 쓴 질문은 답과 함께 남는다
+                n_before = pg.locator('.question').count()
+                pg.get_by_role('button', name='질문 다시 만들기' if ko else 'Make new questions').click()
+                pg.wait_for_selector('.toast.on', timeout=10000)
+                assert '0.4' in pg.locator('.question textarea').first.input_value(), '다시 만들었더니 쓴 답이 사라졌다'
+                assert pg.locator('.question').count() >= n_before - 1, '다시 만든 질문 수가 너무 적다'
+                report[f'refresh-{tag}'] = pg.locator('.question').count()
                 nav(pg, '/board')
                 pg.wait_for_selector('.board-card', timeout=15000)
                 pg.locator('.board-card button').nth(1).click()

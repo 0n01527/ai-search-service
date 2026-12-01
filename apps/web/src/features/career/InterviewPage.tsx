@@ -18,6 +18,15 @@ export function InterviewPage() {
     queryKey: careerKey('interview', postingId), queryFn: () => api.career.interview(postingId),
     refetchInterval: (q) => (q.state.data?.refining ? 5000 : false),
   });
+  const intl = useIntl();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const errText = useErrorText();
+  const refresh = useMutation({
+    mutationFn: () => api.career.refreshInterview(postingId),
+    onSuccess: (data) => { qc.setQueryData(careerKey('interview', postingId), data); toast(intl.formatMessage({ id: 'career.interview.refreshed' }), 'done'); },
+    onError: (e) => toast(errText(e), 'error'),
+  });
   const p = posting.data?.posting;
   return (
     <div className="page career narrow">
@@ -25,9 +34,12 @@ export function InterviewPage() {
       <h1><FormattedMessage id="career.interview.title" /></h1>
       {p && <p className="lead">{[p.company, p.role].filter(Boolean).join(' · ')}</p>}
       <p className="note"><FormattedMessage id="career.interview.lead" /></p>
-      <p className="row" style={{ marginTop: 10 }}>
+      <p className="row interview-actions" style={{ marginTop: 10 }}>
         <Link className="btn" to="/practice?mode=drill"><FormattedMessage id="career.practice.drill" /></Link>
         <Link className="btn" to={`/practice?mode=mock&posting=${encodeURIComponent(postingId)}`}><FormattedMessage id="career.practice.mock" /></Link>
+        <button type="button" className="btn" onClick={() => refresh.mutate()} disabled={refresh.isPending || !qs.data} title={intl.formatMessage({ id: 'career.interview.refreshHint' })}>
+          <FormattedMessage id="career.interview.refresh" />
+        </button>
       </p>
       {qs.isError && <div className="empty" role="alert"><Mascot mood="error" size={84} /><FormattedMessage id="career.posting.notFound" /></div>}
       {qs.data?.refining && <p className="refining" role="status"><FormattedMessage id="career.interview.refining" /></p>}

@@ -9,6 +9,10 @@ describe('번역 카탈로그', () => {
   it('모든 API 오류 코드에 문구가 있다', () => {
     for (const l of SUPPORTED_LOCALES) for (const code of ERROR_CODES) expect(CATALOGS[l][`errors.${code}`], `${l} errors.${code}`).toBeTruthy();
   });
+  it('처리 대기열의 모든 작업 종류에 이름이 있다 (core JobKind와 같게 유지)', () => {
+    const kinds = ['embed', 'classify', 'extract', 'fetch', 'answer', 'reclassify', 'purge', 'career', 'career_ai', 'career_gap', 'career_interview'];
+    for (const l of SUPPORTED_LOCALES) for (const k of kinds) expect(CATALOGS[l][`queue.kind.${k}`], `${l} queue.kind.${k}`).toBeTruthy();
+  });
   it('키는 화면.요소 형식', () => {
     for (const k of keys('ko')) expect(k).toMatch(/^[a-z][a-zA-Z]*(\.[A-Za-z0-9_-]+)+$/u);
   });

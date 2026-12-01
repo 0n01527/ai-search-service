@@ -3,7 +3,7 @@ import {
   analyzeGap, answerQuestion, asChunkId, asItemId, asJobId, asUserId, buildCareerTask, careerMap, completeCareerTask, createExperience,
   dDay, enforceEvidence, experienceText, extractExperienceRules, findDates, findSkills, guessPurpose, hasBannedClaim, interviewQuestionsRules,
   listPostingCards, locateQuote, moveApplication, parseExperienceOutput, parseGapOutput, parsePostingOutput, parsePostingRules, patchExperience,
-  prepareInterview, readiness, registerCareerDoc, reviewAnswerRules, roleTrends, runCareerJob, setMatch, setPurpose, tagCompetencies,
+  prepareInterview, refreshInterview, readiness, registerCareerDoc, reviewAnswerRules, roleTrends, runCareerJob, setMatch, setPurpose, tagCompetencies,
   suggestForEssay, reviewEssayRules, mergeCompetencies, ensureCompetencies,
 } from '@dmi/core';
 import type { CareerDeps, Chunk, Experience, Job, Requirement } from '@dmi/core';
@@ -312,6 +312,25 @@ describe('유스케이스: 공고·경험 → 갭 분석 → 면접 → 보드',
     const m = await moveApplication(d, user, asItemId('post'), 'applied', '자소서 제출');
     expect(m.ok && m.value).toMatchObject({ stage: 'applied', dates: { applied: '2026-11-27' }, memo: '자소서 제출' });
     expect((await moveApplication(d, user, asItemId('nope'), 'applied')).ok).toBe(false);
+  });
+  it('질문 다시 만들기: 답을 쓴 질문은 답과 함께 맨 앞에 남고, 나머지는 새 규칙 질문으로 바뀐다', async () => {
+    const d = await seeded();
+    const p = await prepareInterview(d, user, asItemId('post'));
+    if (!p.ok) throw new Error();
+    const first = p.value.questions[2]!;
+    await answerQuestion(d, user, asItemId('post'), first.id, '주문 API를 만들었고 응답을 0.4초로 줄였어요');
+    // 예전 판 질문처럼 보이게 하나를 바꿔 둔다
+    const stale = p.value.questions[0]!;
+    await d.career.saveQuestion({ ...stale, text: '예전 판 질문' });
+    const r = await refreshInterview(d, user, asItemId('post'));
+    if (!r.ok) throw new Error();
+    const qs = r.value.questions;
+    expect(qs[0]).toMatchObject({ id: first.id, answer: '주문 API를 만들었고 응답을 0.4초로 줄였어요', ord: 0 });
+    expect(qs.map((q) => q.text)).not.toContain('예전 판 질문');
+    expect(qs.filter((q) => q.text === first.text)).toHaveLength(1); // 같은 질문은 두 번 나오지 않는다
+    expect(qs.map((q) => q.ord)).toEqual(qs.map((_, i) => i));
+    expect(r.value.refining).toBe(false); // 답이 있으면 Claude 결과는 쓰지 않으니 맡기지도 않는다
+    expect((await d.career.listQuestions(U, asItemId('post'))).length).toBe(qs.length);
   });
   it('용도를 바꾸면 그 자료의 해석을 지우고 다시 한다', async () => {
     const d = await seeded();

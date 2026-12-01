@@ -97,6 +97,8 @@ export interface CareerApi {
   gap(postingId: string): Promise<GapDto>;
   setMatch(requirementId: string, verdict: VerdictDto, experienceId: string | null): Promise<MatchDto>;
   interview(postingId: string): Promise<InterviewDto>;
+  /** 질문 다시 만들기 (답을 쓴 질문은 남긴다) */
+  refreshInterview(postingId: string): Promise<InterviewDto>;
   answer(questionId: string, answer: string): Promise<QuestionDto>;
   move(postingId: string, stage: StageDto, memo?: string): Promise<ApplicationDto>;
   experiences(): Promise<ExperienceDto[]>;

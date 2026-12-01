@@ -111,6 +111,7 @@ export function httpApiClient(base = ''): ApiClient {
       gap: (id) => call<GapDto>(`/api/career/postings/${e(id)}/gap`),
       setMatch: async (rid, verdict, experienceId) => (await call<{ match: MatchDto }>(`/api/career/matches/${e(rid)}`, { method: 'PUT', body: JSON.stringify({ verdict, experienceId }) })).match,
       interview: (id) => call<InterviewDto>(`/api/career/postings/${e(id)}/interview`, { method: 'POST' }),
+      refreshInterview: (id) => call<InterviewDto>(`/api/career/postings/${e(id)}/interview/refresh`, { method: 'POST' }),
       answer: async (qid, answer) => (await call<{ question: QuestionDto }>(`/api/career/questions/${e(qid)}/answer`, { method: 'PUT', body: JSON.stringify({ answer }) })).question,
       move: async (id, stage, memo) => (await call<{ application: ApplicationDto }>(`/api/career/applications/${e(id)}`, { method: 'PUT', body: JSON.stringify({ stage, memo }) })).application,
       experiences: async () => (await call<{ experiences: ExperienceDto[] }>('/api/career/experiences')).experiences,

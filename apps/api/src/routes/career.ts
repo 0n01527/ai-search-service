@@ -1,7 +1,7 @@
 /** 취업 준비 API (설계서 8장): 공고 · 경험 카드 · 갭 분석 · 면접 · 지원 현황 · 역량 지도 */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { knownValue, analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
+import { knownValue, analyzeGap, answerQuestion, asItemId, careerMap, createExperience, ensureCompetencies, drillTurn, addPracticeNote, deletePracticeNote, listPracticeNotes, listPostingCards, mergeCompetencies, practiceFor, recommendForPosting, todayActions, moveApplication, patchExperience, prepareInterview, refreshInterview, roleTrends, setMatch, setPurpose, suggestForEssay } from '@dmi/core';
 import type { Application, CareerDoc, Experience, GapView, InterviewQuestion, Item, ItemId, Match, Posting, Requirement, User } from '@dmi/core';
 import { drillBody, practiceNoteBody, answerQuestionBody, applicationBody, createExperienceBody, essayBody, experienceBody, matchBody, mergeBody, patchPostingBody, patchRequirementBody, purposeBody } from '@dmi/api-contract';
 import type { ApplicationDto, CareerDocDto, ExperienceDto, GapDto, MatchDto, PostingDetailDto, PostingDto, QuestionDto, RequirementDto } from '@dmi/api-contract';
@@ -162,6 +162,12 @@ export const careerRoutes = new Hono<AppEnv>()
     const p = await postingOf(c);
     if (!p) return fail(c, { code: 'not_found' });
     const r = await prepareInterview(deps(c), me(c), p.posting.itemId);
+    return r.ok ? c.json({ questions: r.value.questions.sort((a, b) => a.ord - b.ord).map(qDto), refining: r.value.refining }) : fail(c, r.error);
+  })
+  .post('/career/postings/:id/interview/refresh', async (c) => {
+    const p = await postingOf(c);
+    if (!p) return fail(c, { code: 'not_found' });
+    const r = await refreshInterview(deps(c), me(c), p.posting.itemId);
     return r.ok ? c.json({ questions: r.value.questions.sort((a, b) => a.ord - b.ord).map(qDto), refining: r.value.refining }) : fail(c, r.error);
   })
   .put('/career/questions/:id/answer', async (c) => {
