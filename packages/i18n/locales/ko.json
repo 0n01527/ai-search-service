@@ -424,6 +424,7 @@
   "career.by.claude": "Claude",
   "career.by.me": "내가 정함",
   "career.readiness.label": "준비도",
+  "career.readiness.onlyCond": "지원 조건만 있는 공고예요 (아래에서 직접 확인)",
   "career.readiness.must": "필수 {total}개 중 충족 {met} · 부분 {partial}",
   "career.readiness.note": "준비도는 공고의 요구 항목과 내 경험 카드가 얼마나 겹치는지입니다 (필수 2점·우대 1점, 부분 충족은 절반). 합격 가능성을 뜻하지 않아요.",
   "career.req.must": "필수",

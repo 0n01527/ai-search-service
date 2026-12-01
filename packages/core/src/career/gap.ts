@@ -59,7 +59,7 @@ export interface Readiness {
   pref: { total: number; met: number; partial: number };
 }
 /** 지원 자격 같은 '조건' 항목: 경험으로 채우는 게 아니라 해당되는지 스스로 확인할 것 (준비도에서 뺀다) */
-export const CONDITION_RE = /(만\s*\d+\s*세|\d+\s*세\s*(?:이하|이상|미만)|임용\s*(?:예정)?일|근무\s*가능|학력|졸업|학위|전공|자격증|면허|소지자|연령|나이|병역|군필|결격|거주|해당자|국가유공|보훈|장애인|취업지원대상|채용\s*제한|외국어\s*성적|토익|TOEIC|어학)/iu;
+export const CONDITION_RE = /(경력\s*\d+\s*(?:년|개월)\s*이상|자격\s*(?:보유|소지|취득자)|만\s*\d+\s*세|\d+\s*세\s*(?:이하|이상|미만)|임용\s*(?:예정)?일|근무\s*가능|학력|졸업|학위|전공|자격증|면허|소지자|연령|나이|병역|군필|결격|거주|해당자|국가유공|보훈|장애인|취업지원대상|채용\s*제한|외국어\s*성적|토익|TOEIC|어학)/iu;
 export const isCondition = (text: string): boolean => CONDITION_RE.test(text);
 
 export function readiness(reqs: (Pick<Requirement, 'id' | 'kind'> & { text?: string })[], matches: Pick<Match, 'requirementId' | 'verdict'>[]): Readiness {

@@ -48,11 +48,13 @@ export function TicketStub({ d }: { d: number | null }) {
 export function ReadinessBar({ r, compact = false }: { r: ReadinessDto; compact?: boolean }) {
   const intl = useIntl();
   const pct = Math.round(r.score * 100);
+  // 지원 조건만 있는 공고(경험으로 채울 항목이 없음)는 0%가 아니라 '—'
+  const none = r.must.total + r.pref.total === 0;
   return (
     <div className={`readiness${compact ? ' compact' : ''}`}>
       <div className="readiness-top">
-        <b>{pct}%</b>
-        <span><FormattedMessage id="career.readiness.must" values={{ met: r.must.met, partial: r.must.partial, total: r.must.total }} /></span>
+        <b>{none ? '—' : `${pct}%`}</b>
+        <span>{none ? <FormattedMessage id="career.readiness.onlyCond" /> : <FormattedMessage id="career.readiness.must" values={{ met: r.must.met, partial: r.must.partial, total: r.must.total }} />}</span>
       </div>
       <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={intl.formatMessage({ id: 'career.readiness.label' })}>
         <i style={{ width: `${pct}%` }} />

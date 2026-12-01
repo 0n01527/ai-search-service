@@ -424,6 +424,7 @@
   "career.by.claude": "Claude",
   "career.by.me": "Set by me",
   "career.readiness.label": "Readiness",
+  "career.readiness.onlyCond": "Only eligibility items (check below)",
   "career.readiness.must": "Required: {met} met, {partial} partly, of {total}",
   "career.readiness.note": "Readiness is how much the posting's requirements overlap your experience cards (required 2 points, preferred 1, partly met counts half). It is not a chance of being hired.",
   "career.req.must": "Required",
