@@ -156,7 +156,7 @@ export interface PublicJobsReader {
  *  - 직무: 내 경험이 IT 쪽일 때, 공고 제목이 IT 직무면 +3, 여러 직무 중 정보통신이 끼어 있기만 하면 +1
  *  - 겹치는 역량: 공고 글(제목·직무 분류·자격·우대)에 나오는 역량 중 내 카드에 있는 것마다 +2
  *  - 신입 가능: +1
- *  - 석·박사를 요구하는 공고(박사후 연구원 등): −4, 학부생·신입이 지원하기 어렵다
+ *  - 석·박사를 요구하는 공고(박사후 연구원 등): −4, 정렬에서도 맨 뒤로 보낸다 (학부생·신입이 지원하기 어렵다)
  */
 export interface PublicJobMatch { score: number; it: boolean; /** 제목부터 IT 직무 (아니면 직무 분류에 정보통신이 끼어 있을 뿐) */ itTitle: boolean; shared: string[]; newcomer: boolean; degree: boolean }
 export interface MyProfile {

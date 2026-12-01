@@ -637,8 +637,9 @@ export async function publicJobs(d: CareerDeps, user: User, f: PublicJobFilter):
       const p = await myProfile(d, user);
       experiences = p.experiences;
       if (experiences) {
+        // 석·박사 요구 공고는 점수와 상관없이 맨 뒤로 (학부생·신입이 지원하기 어렵다).
         // 점수가 같으면 filterPublicJobs의 마감 순을 그대로 둔다 (sort는 안정 정렬)
-        jobs = jobs.map((j) => ({ ...j, match: matchPublicJob(j, p.me) })).sort((a, b) => b.match!.score - a.match!.score);
+        jobs = jobs.map((j) => ({ ...j, match: matchPublicJob(j, p.me) })).sort((a, b) => Number(a.match!.degree) - Number(b.match!.degree) || b.match!.score - a.match!.score);
       }
     }
     return ok({ jobs: jobs.slice(0, 60), total: first.total, fetched: unique.length, source: PUBLIC_JOBS_SOURCE, forMe: !!f.forMe && experiences > 0, experiences });

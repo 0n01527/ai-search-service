@@ -138,13 +138,15 @@ describe('내 경험과 맞는 순', () => {
     const reader: PublicJobsReader = { async list() { return { total: 2, jobs: [
       toPublicJob(row({ recrutPblntSn: 1, recrutPbancTtl: '시설관리 경력', ncsCdNmLst: '건설', recrutSeNm: '경력', prefCondCn: '', pbancEndYmd: '20261203' }))!,
       toPublicJob(row({ recrutPblntSn: 2, recrutPbancTtl: '전산직 신입', prefCondCn: 'SQL 우대', pbancEndYmd: '20261220' }))!,
+      // 겹치는 역량이 많아 점수는 높아도 석·박사 요구라 맨 뒤
+      toPublicJob(row({ recrutPblntSn: 3, recrutPbancTtl: '박사후 연구원(데이터·AI) 채용', acbgCondNmLst: '박사', prefCondCn: 'SQL, 데이터 분석', pbancEndYmd: '20261205' }))!,
     ] }; } };
     const d = { clock: { now: () => Date.UTC(2026, 11, 1, 3) }, publicJobs: reader, career, ids: { next: () => 'x' } } as unknown as CareerDeps;
     const none = await publicJobs(d, u, { forMe: true });
-    expect(none.ok && [none.value.forMe, none.value.jobs.map((j) => j.id)]).toEqual([false, ['1', '2']]);
+    expect(none.ok && [none.value.forMe, none.value.jobs.map((j) => j.id)]).toEqual([false, ['1', '3', '2']]);
     await career.saveExperience({ id: 'e1', userId: u.id, itemId: null, ord: 0, title: 'DB 팀 프로젝트', period: '', role: '', star: { s: '', t: '', a: '', r: '' }, skills: [], competencyIds: [sql], evidence: [], edited: [], updatedAt: 0 } as unknown as Experience);
     const r = await publicJobs(d, u, { forMe: true });
-    expect(r.ok && [r.value.forMe, r.value.experiences, r.value.jobs.map((j) => j.id)]).toEqual([true, 1, ['2', '1']]);
+    expect(r.ok && [r.value.forMe, r.value.experiences, r.value.jobs.map((j) => j.id)]).toEqual([true, 1, ['2', '1', '3']]);
     expect(r.ok && r.value.jobs[0]!.match).toMatchObject({ it: true, newcomer: true });
   });
 });
