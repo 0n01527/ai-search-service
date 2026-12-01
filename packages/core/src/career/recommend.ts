@@ -4,6 +4,7 @@
  * - 공고 맞춤 추천: 요구 역량이 겹치는 다른 공고, 부족한 역량을 메울 수 있는 내 자료
  * 문구는 화면이 만든다 (여기서는 종류와 값만): 한·영 모두 같은 추천이 나오게.
  */
+import { liveExperiences } from './live';
 import type { ItemId, User } from '../domain/types';
 import { analyzeGap, ensureCompetencies, listPostingCards } from './usecases';
 import type { CareerDeps, PostingCard } from './usecases';
@@ -48,7 +49,7 @@ async function materialsByCompetency(d: CareerDeps, user: User, exps: Experience
 
 /** 오늘 할 일 추천: 많아야 limit개, 이유(params)와 함께 */
 export async function todayActions(d: CareerDeps, user: User, limit = 6): Promise<TodayAction[]> {
-  const [cards, exps, comps] = await Promise.all([listPostingCards(d, user), d.career.listExperiences(user.id), ensureCompetencies(d, user.id)]);
+  const [cards, exps, comps] = await Promise.all([listPostingCards(d, user), liveExperiences(d, user.id), ensureCompetencies(d, user.id)]);
   const name = (id: string) => { const c = comps.find((x) => x.id === id); return (user.locale === 'en' ? c?.nameEn : undefined) ?? c?.name ?? id; };
   const out: TodayAction[] = [];
   if (!cards.length) out.push({ id: 'add_posting', kind: 'add_posting', score: 90, target: {}, params: {} });
@@ -138,7 +139,7 @@ export async function recommendForPosting(d: CareerDeps, user: User, postingId: 
   }
   similar.sort((a, b) => b.score - a.score || (a.dDay ?? 1e9) - (b.dDay ?? 1e9));
   const materials: MaterialHint[] = [];
-  const byComp = await materialsByCompetency(d, user, await d.career.listExperiences(user.id));
+  const byComp = await materialsByCompetency(d, user, await liveExperiences(d, user.id));
   // 필수 먼저, 부족 → 부분 순
   const holes = gap.value.rows
     .filter((r) => r.requirement.competencyId && (r.match?.verdict ?? 'missing') !== 'met')

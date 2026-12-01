@@ -2,6 +2,7 @@
  * 취업 준비 유스케이스 (설계서 6·7장). 규칙으로 바로 결과를 만들고(빠르고 비용 0), Claude가 켜져 있으면 작업을 걸어 다듬는다.
  * 사람이 고친 것(경험 카드 칸, 판정)은 AI가 덮지 않는다.
  */
+import { liveExperiences } from './live';
 import type { ChunkId, ItemId, Job, JobId, Locale, User, UserId } from '../domain/types';
 import { asJobId } from '../domain/types';
 import { cosine, utcDay } from '../domain/util';
@@ -307,7 +308,7 @@ interface GapCtx {
 async function gapContext(d: CareerDeps, u: UserId, postingId: ItemId): Promise<GapCtx | null> {
   const posting = await d.career.getPosting(u, postingId);
   if (!posting) return null;
-  const [reqs, exps, matches, meta] = await Promise.all([d.career.listRequirements(u, postingId), d.career.listExperiences(u), d.career.listMatches(u, postingId), d.career.getGapMeta(u, postingId)]);
+  const [reqs, exps, matches, meta] = await Promise.all([d.career.listRequirements(u, postingId), liveExperiences(d, u), d.career.listMatches(u, postingId), d.career.getGapMeta(u, postingId)]);
   const sortedReqs = [...reqs].sort((a, b) => a.ord - b.ord);
   const sortedExps = [...exps].sort((a, b) => a.id.localeCompare(b.id));
   const fingerprint = gapFingerprint(sortedReqs, sortedExps);
@@ -338,8 +339,9 @@ export async function analyzeGap(d: CareerDeps, user: User, postingId: ItemId): 
   const comps = new Map((await ensureCompetencies(d, user.id)).map((c) => [c.id, c]));
   let { matches, meta } = ctx;
   if (!meta || meta.fingerprint !== ctx.fingerprint) {
-    const mine = new Map(matches.filter((m) => m.by === 'me' && ctx.reqs.some((r) => r.id === m.requirementId)).map((m) => [m.requirementId, m]));
     const expMap = new Map(ctx.exps.map((e) => [e.id, e]));
+    // 내가 정한 판정도, 근거 카드가 휴지통에 들어갔으면 다시 판정한다
+    const mine = new Map(matches.filter((m) => m.by === 'me' && ctx.reqs.some((r) => r.id === m.requirementId) && (!m.experienceId || expMap.has(m.experienceId))).map((m) => [m.requirementId, m]));
     const now = d.clock.now();
     const name = (id: string) => (user.locale === 'en' ? comps.get(id)?.nameEn : undefined) ?? comps.get(id)?.name ?? id;
     const fresh = ctx.reqs.map((r): Match => mine.get(r.id) ?? { ...judgeRules(r, ctx.candidateIds.get(r.id) ?? [], expMap, name, user.locale), userId: user.id, updatedAt: now });
@@ -369,7 +371,7 @@ export async function analyzeGap(d: CareerDeps, user: User, postingId: ItemId): 
 
 /** 내 판정: AI가 다시 덮지 않는다 (by: me). 경험 없이 "충족"은 받지 않는다 */
 export async function setMatch(d: CareerDeps, user: User, requirementId: string, verdict: Verdict, experienceId: string | null): Promise<Result<Match>> {
-  const exps = await d.career.listExperiences(user.id);
+  const exps = await liveExperiences(d, user.id);
   if (experienceId && !exps.some((e) => e.id === experienceId)) return err('not_found');
   if (verdict === 'met' && !experienceId) return err('VALIDATION', { field: 'experienceId' });
   const postingId = requirementId.split(':r')[0] as ItemId;
@@ -393,7 +395,7 @@ const busy = (j: Job | null) => !!j && (j.status === 'queued' || j.status === 'l
 async function ruleQuestions(d: CareerDeps, user: User, postingId: ItemId): Promise<Result<Omit<InterviewQuestion, 'id' | 'ord'>[]>> {
   const gap = await analyzeGap(d, user, postingId);
   if (!gap.ok) return gap;
-  const exps = new Map((await d.career.listExperiences(user.id)).map((e) => [e.id, e]));
+  const exps = new Map((await liveExperiences(d, user.id)).map((e) => [e.id, e]));
   const verdicts = new Map(gap.value.rows.map((r) => [r.requirement.id, { verdict: r.match?.verdict ?? 'missing' as Verdict, experienceId: r.match?.experienceId ?? null }]));
   const now = d.clock.now();
   return ok(interviewQuestionsRules({ reqs: gap.value.rows.map((r) => r.requirement), verdicts, exps, company: gap.value.posting.company, role: gap.value.posting.role, locale: user.locale })
@@ -507,7 +509,7 @@ export async function createExperience(d: CareerDeps, user: User, patch: Experie
 export interface MapNode { competency: Competency; experiences: Pick<Experience, 'id' | 'title'>[]; required: 'must' | 'pref' | null; demand: number }
 /** 역량 지도: 역량마다 내 경험(행성)과, 고른 공고가 요구하는지(밝기), 모든 공고에서 몇 번 나왔는지 */
 export async function careerMap(d: CareerDeps, user: User, postingId?: ItemId): Promise<MapNode[]> {
-  const [comps, exps, all] = await Promise.all([ensureCompetencies(d, user.id), d.career.listExperiences(user.id), d.career.allRequirements(user.id)]);
+  const [comps, exps, all] = await Promise.all([ensureCompetencies(d, user.id), liveExperiences(d, user.id), d.career.allRequirements(user.id)]);
   const req = postingId ? all.filter((r) => r.postingId === postingId) : [];
   return comps.map((c) => {
     const mine = req.filter((r) => r.competencyId === c.id);
@@ -551,7 +553,7 @@ export interface EssaySuggestion { experience: Pick<Experience, 'id' | 'title' |
  * 글은 내가 쓴다. 여기서는 고를 카드와 점검만 준다 (LLM 0번).
  */
 export async function suggestForEssay(d: CareerDeps, user: User, a: { question: string; postingId?: ItemId; limit?: number; draft?: string }): Promise<{ suggestions: EssaySuggestion[]; feedback: string[] }> {
-  const exps = await d.career.listExperiences(user.id);
+  const exps = await liveExperiences(d, user.id);
   const q = a.question.trim().slice(0, 1000);
   const want = new Set(tagCompetencies(q));
   const must = new Set<string>();
@@ -617,7 +619,7 @@ export interface PublicJobsResult {
 }
 const IT_GROUPS = new Set(['dev', 'data', 'cs', 'infra']);
 async function myProfile(d: CareerDeps, user: User): Promise<{ me: MyProfile; experiences: number }> {
-  const [exps, list] = await Promise.all([d.career.listExperiences(user.id), ensureCompetencies(d, user.id)]);
+  const [exps, list] = await Promise.all([liveExperiences(d, user.id), ensureCompetencies(d, user.id)]);
   const byId = new Map(list.map((c) => [c.id, c]));
   const have = new Map<string, string>();
   for (const e of exps) for (const id of e.competencyIds) { const c = byId.get(id); if (c) have.set(id, c.name); }

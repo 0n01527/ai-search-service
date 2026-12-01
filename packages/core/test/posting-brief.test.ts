@@ -21,3 +21,20 @@ describe('준비도에서 지원 조건은 뺀다', () => {
     expect(r.must.total).toBe(1);
   });
 });
+
+import { liveExperiences } from '../src/career/live';
+import { isCondition } from '../src/career/gap';
+describe('휴지통에 든 자료의 경험 카드는 쓰지 않는다', () => {
+  it('자료가 휴지통이거나 없으면 빼고, 직접 만든 카드는 둔다', async () => {
+    const e = (id: string, itemId: string | null) => ({ id, itemId }) as never;
+    const d = {
+      career: { listExperiences: async () => [e('a', 'live'), e('b', 'trash'), e('c', null), e('d', 'gone')] },
+      items: { get: async (_u: unknown, id: string) => (id === 'live' ? { trashedAt: null } : id === 'trash' ? { trashedAt: 1 } : null) as never },
+    };
+    expect((await liveExperiences(d as never, 'u' as never)).map((x) => x.id)).toEqual(['a', 'c']);
+  });
+});
+describe('지원 조건', () => {
+  it.each(['임용일 기준 만 34세 이하 청년', '임용 예정일부터 근무 가능', '직무 관련 학과 전공', '공단 인사규정 결격사유에 해당하지 않음'])('%s → 조건', (t) => expect(isCondition(t)).toBe(true));
+  it.each(['SQL 가능자', 'Python 데이터 분석 경험', '협업 도구 사용 경험'])('%s → 경험으로 채움', (t) => expect(isCondition(t)).toBe(false));
+});

@@ -1,4 +1,5 @@
 /** 대화형 면접 연습 유스케이스: 꼬리질문 훈련, 20분 모의 대화 순서 (LLM 0번, 저장하지 않음: 연습 기록은 브라우저에만) */
+import { liveExperiences } from './live';
 import type { ItemId, User } from '../domain/types';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
@@ -22,5 +23,5 @@ export async function practiceFor(d: CareerDeps, user: User, postingId?: ItemId,
   const posting = postingId ? await d.career.getPosting(user.id, postingId) : null;
   if (postingId && !posting) return err('not_found');
   const must = postingId ? (await d.career.listRequirements(user.id, postingId)).filter((r) => r.kind === 'must').sort((x, y) => x.ord - y.ord) : [];
-  return ok(practicePlan({ locale: user.locale, exps: await d.career.listExperiences(user.id), must, style, company: posting?.company || undefined, role: posting?.role }));
+  return ok(practicePlan({ locale: user.locale, exps: await liveExperiences(d, user.id), must, style, company: posting?.company || undefined, role: posting?.role }));
 }
