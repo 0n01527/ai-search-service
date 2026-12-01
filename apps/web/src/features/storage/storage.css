@@ -24,3 +24,4 @@
 @media (max-width:760px){.st-hero{grid-template-columns:1fr}.st-scene{min-height:200px}.st-dk{width:110px}}
 :root[data-theme="dark"] .st-hero{background:linear-gradient(180deg,#3A2618,#2A1D14)}
 :root[data-theme="dark"] .st-info,:root[data-theme="dark"] .st-next{color:var(--ink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .st-hero{background:linear-gradient(180deg,#3A2618,#2A1D14)}:root:not([data-theme="light"]) .st-info,:root:not([data-theme="light"]) .st-next{color:var(--ink)}}
