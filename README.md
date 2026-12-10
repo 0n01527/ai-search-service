@@ -28,6 +28,15 @@
 
 마스코트 **도큐리**(도큐먼트 + 도토리, 자료를 모으는 다람쥐)가 평소·올릴 때·완료·오류 표정으로 화면 상태를 같이 알려 준다 ([디자인 시스템](docs/design-system.md)).
 
+## 기말 프로젝트 제출 자료 (2026.12.02 발표)
+
+| 자료 | 링크 |
+|---|---|
+| 기말 발표 자료 PDF | [presentation/잡도리_기말발표.pdf](presentation/잡도리_기말발표.pdf) |
+| 발표 대본 | [presentation/잡도리_발표대본.md](presentation/잡도리_발표대본.md) |
+| 개발 과정 (날짜별 단계) | [아래 '개발 과정'](#개발-과정-커밋-기록으로-보기) |
+| 전체 커밋 기록 | [commits/main](https://github.com/0n01527/ai-search-service/commits/main/) |
+
 ## 켜기 (Windows, Docker Desktop)
 
 1. Docker Desktop을 켠다.
@@ -79,6 +88,21 @@ packages/
 
 설계 원칙과 작업 규칙은 [`CLAUDE.md`](CLAUDE.md), 설계 요약은 [`docs/design.md`](docs/design.md)
 (원본: [설계서](https://claude.ai/artifact/T4UzUE2JUviPTdu5sSNUqn) · [SRS+PRD](https://claude.ai/artifact/3wZxT4cbovnVdwrajysRRg)).
+
+## 개발 과정 (커밋 기록으로 보기)
+
+전체 과정은 [커밋 기록](https://github.com/0n01527/ai-search-service/commits/main/)에 그대로 남아 있다. 작업 하나에 커밋 하나, 모든 커밋은 `npm run check`(린트·타입·테스트)를 통과한 뒤에만 남겼다.
+
+| 날짜 | 단계 | 무엇을 했나 |
+| --- | --- | --- |
+| 11/20 | 처음 구상 | Docker Compose 뼈대, 드롭 API, 작업 큐, HTML 프로토타입 |
+| 11/22 ~ 11/25 | 1판: 자료 검색 서비스 (DropMyInfo) | Day 1~59 계획대로: 모노레포·규칙 검사 → 도메인·포트·계약 테스트 → 로그인 → 업로드·글자 뽑기(PDF·HWP·OCR) → 임베딩·하이브리드 검색 → 분류·노트북 러너 → 3D 지식 우주 → 내보내기·PWA·다국어 → 전체 E2E·보안 점검 |
+| 11/27 | 방향 전환: 취업 준비 | 내 PC판(Node + SQLite + Docker)으로 옮기고, 공고 해석·경험 카드·갭 분석·면접·지원 보드 추가 |
+| 11/29 ~ 11/30 | 기능 늘리기·실제 점검 | 추천, 대화 연습, 새 디자인, 마스코트 도큐리, 노트북 실제 브라우저·실제 Claude 점검에서 나온 문제 고치기, 이름을 잡도리로 |
+| 12/01 | 채용 동향·실제 공고 | 2026 채용 흐름 반영(AI 활용 역량 질문·자소서 점검), 공공데이터포털 공식 API로 실제 공공기관 공고, 경험과 맞는 순 추천 |
+| 12/02 | 발표 전 다듬기 | 갭 분석을 사람 말로(갖춘 것·보완할 것·지원 조건), 공고에 '하게 될 일', 휴지통 자료 제외, 여백·정렬·도토리 창고 |
+
+1판의 Day 계획과 설계 문서는 [지난 판 문서](docs/archive/)에, 노트북에서 실제로 확인하고 고친 기록은 [내 PC에서 확인할 것](docs/laptop-todo.md)에 있다.
 
 ## 개발
 
